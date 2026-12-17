@@ -12,28 +12,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.util.*
 
 suspend fun Downloader.downloadIndex(
     context: Context,
     repo: Repo,
     fileName: String,
     url: String,
-    diff: Boolean = false,
     clean: Boolean = false,
     onProgress: ProgressListener? = null,
 ): File = withContext(Dispatchers.IO) {
     val indexFile = Cache.getIndexFile(context, "repo_${repo.id}_$fileName")
-    // downloadToFile resumes by appending from the current file length — correct for an interrupted
-    // release download, but wrong for a full index re-download. A *complete* index can be left in the
-    // cache when the database is reset (e.g. a schema migration wipes the catalog but the cache dir
-    // survives); appending the freshly downloaded index onto that stale file produces a corrupt index
-    // that fails to parse, so the catalog stays empty. Callers doing a full download pass clean=true
-    // to start from an empty file. This is safe here because we only reach a full download when the
-    // index actually changed (the entry/diff check already handled "up to date"), so the server
-    // returns the whole index, never a 304.
+    // Only a partial full index can be resumed. Entry jars and diffs must start empty.
     DiagnosticLog.log(
-        "download ${indexFile.name}: ${indexFile.length()} bytes already there, clean=$clean, diff=$diff",
+        "download ${indexFile.name}: ${indexFile.length()} bytes already there, clean=$clean",
     )
     if (clean) indexFile.delete()
     val response = downloadToFile(
@@ -49,9 +40,9 @@ suspend fun Downloader.downloadIndex(
                     )
                 }
             }
-            if (repo.versionInfo != null && repo.versionInfo.timestamp > 0L && !diff) {
-                ifModifiedSince(Date(repo.versionInfo.timestamp))
-            }
+            // The signed index timestamp isn't an HTTP Last-Modified value. A 304 would
+            // leave us without the body we need, even for an unchanged entry.jar.
+            "Cache-Control" headsWith "no-cache"
         },
     )
     DiagnosticLog.log(

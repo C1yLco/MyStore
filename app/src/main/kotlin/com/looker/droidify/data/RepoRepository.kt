@@ -382,12 +382,14 @@ class RepoRepository @Inject constructor(
         onState: (SyncState) -> Unit,
     ): FetchedIndex {
         var success = false
+        var verifiedEntry = false
         var parsedFingerprint: Fingerprint? = null
         var parsedIndex: IndexV2? = null
         val label = DiagnosticLog.repoLabel(repo)
         val handleState: (SyncState) -> Unit = { state ->
             onState(state)
             when (state) {
+                is SyncState.JarParsing.Success -> verifiedEntry = true
                 is SyncState.JsonParsing.Success -> {
                     parsedFingerprint = state.fingerprint
                     parsedIndex = state.index
@@ -411,7 +413,9 @@ class RepoRepository @Inject constructor(
             }
         }
         v2Syncable.sync(repo, beforeReading, handleState)
-        if (!success) {
+        // Once a signed entry is available, retry a stale or inconsistent snapshot instead
+        // of replacing the catalogue with a potentially different v1 snapshot.
+        if (!success && !verifiedEntry) {
             // Plenty of repos (many small or unmaintained ones, e.g. NanoDroid) never published the
             // newer v2 "entry.jar" index and only ever will serve the legacy v1 index-v1.jar. Without
             // this fallback those repos silently failed to sync forever, and their catalogue stayed

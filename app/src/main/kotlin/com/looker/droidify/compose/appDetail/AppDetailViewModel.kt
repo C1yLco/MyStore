@@ -215,7 +215,7 @@ class AppDetailViewModel @Inject constructor(
     /** The changelog page, read in the app when the app's changelog link allows it ([linkedChangelog]). */
     val changelog = ChangelogPage(
         viewModelScope,
-        PageTranslation(viewModelScope, translationManager, settingsRepository, context, "Changelog"),
+        PageTranslation(viewModelScope, translationManager, settingsRepository, context, "Changelog", newestFirst = true),
     )
 
     fun openChangelog(linked: LinkedChangelog) = changelog.load { externalApi.fetchLinkedChangelogHtml(linked) }
@@ -549,7 +549,7 @@ class AppDetailViewModel @Inject constructor(
      *  [installOrUpdate]. */
     private val _preferredRepoId = MutableStateFlow<Int?>(null)
 
-    /** Choose which repo the install/update action pulls from when several offer this app. */
+    /** Choose the repository for a first install when several offer this app. */
     fun setPreferredRepo(repoId: Int) {
         _preferredRepoId.value = repoId
     }
@@ -1072,12 +1072,13 @@ class AppDetailViewModel @Inject constructor(
         if (apkDownloads.isRunning(packageName)) return
         val current = state.value as? AppDetailState.Success ?: return
         // When several repos offer this app, install the best release of the one followed for its
-        // updates, or of the one the user picked via the version tabs; otherwise pick across all repos.
+        // updates. Browsing an older repo tab must not redirect Update to an already installed
+        // release. The tab still chooses the source for a first install and individual rows remain selectable.
         // Either way, [selectForDevice] picks the release that actually runs on this device's CPU/SDK
         // (installing e.g. the arm64 VLC APK on an x86 device fails with NO_MATCHING_ABIS). Fall back to
         // the full set if the chosen repo has nothing installable here.
         val preferredRepoId = (updateSource.value.followed as? FollowedSource.Repository)?.repoId
-            ?: _preferredRepoId.value
+            ?: _preferredRepoId.value.takeIf { installedInfo.value == null }
         val pool = if (preferredRepoId == null) {
             // Signed with the installed copy's key when any repository publishes one (see automaticBuild).
             current.packages.preferringInstalledKey(installedInfo.value?.signer)

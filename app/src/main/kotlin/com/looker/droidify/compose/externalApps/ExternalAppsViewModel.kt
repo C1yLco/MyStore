@@ -145,6 +145,9 @@ class ExternalAppsViewModel @Inject constructor(
     val homeTabsStyle: StateFlow<HomeTabsStyle> =
         settingsRepository.get { homeTabsStyle }.asStateFlow(HomeTabsStyle.ICONS_AND_TEXT)
 
+    /** Whether an account page's tabs follow a horizontal swipe, as the home's do (see Settings' page swiping). */
+    val pageSwiping: StateFlow<Boolean> = settingsRepository.get { homeScreenSwiping }.asStateFlow(false)
+
     /** Enabled external apps whose latest release is recent (last [RECENT_WINDOW_DAYS] days), newest
      *  first — so they can join the catalogue's "recently updated" discovery row (same on phone and TV).
      *  Apps added before release dates were captured (null [ExternalApp.latestReleaseAt]) simply don't
@@ -506,8 +509,8 @@ class ExternalAppsViewModel @Inject constructor(
 
     fun showOriginalAccountDescription() = accountDescriptionTranslator.showOriginal()
 
-    private fun pageTranslation(label: String) =
-        PageTranslation(viewModelScope, translationManager, settingsRepository, context, label)
+    private fun pageTranslation(label: String, newestFirst: Boolean = false) =
+        PageTranslation(viewModelScope, translationManager, settingsRepository, context, label, newestFirst)
 
     /** Recent releases of the app shown on the detail screen, for the "choose a version to install"
      *  list — the external-app equivalent of the F-Droid catalogue's version list. Null while loading;
@@ -565,6 +568,11 @@ class ExternalAppsViewModel @Inject constructor(
     /** Every source's releases fetched so far, by key: see [releaseHistoryOf]. */
     private val releaseHistories = MutableStateFlow<Map<String, List<Release>>>(emptyMap())
 
+    private val _prereleaseChoices = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** Which of those sources offer a pre-release choice ([ReleaseHistory.hasPrereleaseChoice]), by key. */
+    val prereleaseChoices: StateFlow<Map<String, Boolean>> = _prereleaseChoices
+
     /**
      * [appKey]'s releases, for a list other than the page's own: the tab an app's version list gives each
      * tracked source of the same package, where several can be built at once. Null until fetched (see
@@ -582,7 +590,7 @@ class ExternalAppsViewModel @Inject constructor(
      *  whether it went to the provider. */
     private fun fetchReleaseHistory(app: ExternalApp, limit: Int, onFetched: (ReleaseHistory) -> Unit): Boolean {
         val cached = releaseHistoryCache[app.key]
-        cached?.let { entry -> releaseHistories.update { it + (app.key to entry.history.releases) } }
+        cached?.let { entry -> publishHistory(app.key, entry.history) }
         val fresh = cached != null && SystemClock.elapsedRealtime() - cached.fetchedAt < README_FRESHNESS_MS
         val cacheAnswersThis = cached != null &&
             (cached.limit >= limit || cached.history.releases.size < cached.limit)
@@ -590,10 +598,15 @@ class ExternalAppsViewModel @Inject constructor(
         viewModelScope.launch {
             val history = externalApi.releaseHistory(app, limit)
             releaseHistoryCache[app.key] = ReleaseHistoryCacheEntry(SystemClock.elapsedRealtime(), limit, history)
-            releaseHistories.update { it + (app.key to history.releases) }
+            publishHistory(app.key, history)
             onFetched(history)
         }
         return true
+    }
+
+    private fun publishHistory(appKey: String, history: ReleaseHistory) {
+        releaseHistories.update { it + (appKey to history.releases) }
+        _prereleaseChoices.update { it + (appKey to history.hasPrereleaseChoice) }
     }
 
     private fun showReleaseHistory(history: ReleaseHistory?) {
@@ -759,7 +772,7 @@ class ExternalAppsViewModel @Inject constructor(
     }
 
     /** The changelog dialog's content and its translation. Reset by [dismissChangelog]. */
-    val changelog = ChangelogPage(viewModelScope, pageTranslation("Changelog"))
+    val changelog = ChangelogPage(viewModelScope, pageTranslation("Changelog", newestFirst = true))
 
     private val changelogHtmlCache = mutableMapOf<String, Pair<Long, String?>>()
 

@@ -180,6 +180,7 @@
     <string name="transfer_receive_title">Receive data</string>
     <string name="transfer_receive_row_DESC">Copy another device\'s data onto this one (local network only)</string>
     <string name="transfer_receive_DESC">On the other device, open \"Send my data\", then type this code there.</string>
+    <string name="transfer_receive_qr_DESC">Or scan this with Omnify on the other device.</string>
     <string name="transfer_code_label">Code</string>
     <string name="transfer_send_action">Send</string>
     <string name="transfer_starting">Preparing…</string>
@@ -189,11 +190,7 @@
     <string name="transfer_done">Done. The data has been applied.</string>
     <string name="transfer_sent">Data sent.</string>
     <string name="transfer_what_to_send">What to send</string>
-    <string name="transfer_confirm_DESC">Another device has sent you this. Nothing is applied until you accept.</string>
-    <string name="transfer_confirm_item_FORMAT">•  %1$s</string>
-    <string name="transfer_apply_action">Apply</string>
     <string name="transfer_decline_action">Refuse</string>
-    <string name="transfer_declined">Refused. Nothing was applied.</string>
     <string name="transfer_new_code">New code</string>
     <string name="transfer_no_network">This device isn\'t on a local network. Connect to Wi-Fi and try again.</string>
     <string name="transfer_abandoned">Too many wrong codes. Get a new code to try again.</string>
@@ -263,6 +260,7 @@
     <string name="show_original">Show original</string>
     <string name="translating">Translating…</string>
     <string name="translation_failed">Couldn\'t translate</string>
+    <string name="translate_older_versions">Translate older versions</string>
     <string name="translation_section">Translation</string>
     <string name="translation_engine">Translation engine</string>
     <string name="translation_engine_none">None (disabled)</string>
@@ -294,6 +292,7 @@
     <string name="explore_carousels_add">Add</string>
     <string name="home_menu_repositories_summary">Your repositories and external sources</string>
     <string name="home_menu_settings_summary">Appearance, updates and installation</string>
+    <string name="home_menu_scan_summary">Add a source, or pair or send data to another device, from its QR code.</string>
     <string name="date_favourited">Date favourited</string>
     <string name="date_installed">Date installed</string>
     <string name="hide_app">Hide app</string>
@@ -657,6 +656,8 @@
     <string name="sync">Sync</string>
     <string name="screenshot">Screenshot</string>
     <string name="close">Close</string>
+    <string name="clear_search">Clear search</string>
+    <string name="close_search">Close search</string>
     <string name="categories">Categories</string>
     <string name="website">Project website</string>
     <string name="prefs_language_title">Language</string>
@@ -819,6 +820,7 @@
     <string name="external_account_adding">Discovering the account\'s apps…</string>
     <string name="external_include_forks">Include forks</string>
     <string name="add_source_title">Add a source</string>
+    <string name="add_source_short">Add source</string>
     <string name="add_source_fdroid">F-Droid repository</string>
     <string name="add_source_fdroid_desc">A catalogue you sync to browse and install many apps from one address (the usual F-Droid repositories).</string>
     <string name="add_source_external">Single app</string>
@@ -827,6 +829,15 @@
     <string name="add_source_account_desc">Add every app of an account at once (e.g. github.com/owner): one row that expands to all of its apps.</string>
     <string name="add_source_obtainium">Import from Obtainium</string>
     <string name="add_source_obtainium_desc">Follow the apps of an Obtainium export (GitHub, GitLab and Codeberg ones)</string>
+    <string name="scan_qr">Scan a QR code</string>
+    <string name="scan_qr_short">Scan QR</string>
+    <string name="scan_qr_hint">Point at the QR code of a project or a repository</string>
+    <string name="scan_qr_tip">Tip: on a computer, most browsers (Chrome, Firefox, Edge, Brave, Vivaldi) make a QR code of the page you\'re on, from a right click, their Share menu or the address bar.</string>
+    <string name="scan_qr_unknown">This QR code doesn\'t lead to a project or a repository</string>
+    <string name="scan_qr_camera_needed">Omnify needs the camera to read QR codes. Nothing is recorded or sent anywhere.</string>
+    <string name="scan_qr_allow">Allow the camera</string>
+    <string name="scan_qr_open_settings">Open the app\'s settings</string>
+    <string name="add_source_scan_desc">Add a project or a repository by pointing at its QR code, such as the one your browser makes for a page.</string>
     <string name="obtainium_import_result">Obtainium: %1$d added, %2$d already followed, %3$d not supported</string>
     <string name="install_failed_signature_mismatch">%1$s is already installed from a different source. Uninstall it first, then install this version.</string>
     <string name="install_failed_version_downgrade">A newer version of %1$s is already installed. Uninstall it first, then install this older version.</string>

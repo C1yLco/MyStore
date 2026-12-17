@@ -290,6 +290,8 @@
     <string name="sync">Synchroniser</string>
     <string name="screenshot">Capture d\'écran</string>
     <string name="close">Fermer</string>
+    <string name="clear_search">Effacer la recherche</string>
+    <string name="close_search">Fermer la recherche</string>
     <string name="issue_tracker">Suivi des problèmes</string>
     <string name="translation">Traduction</string>
     <string name="proxy_restart_required">Redémarrage requis pour appliquer les changements.</string>
@@ -459,6 +461,7 @@
     <string name="explore_carousels_add">Ajouter</string>
     <string name="home_menu_repositories_summary">Vos dépôts et sources externes</string>
     <string name="home_menu_settings_summary">Apparence, mises à jour et installation</string>
+    <string name="home_menu_scan_summary">Ajouter une source, ou associer un appareil ou lui envoyer des données, depuis son QR code.</string>
     <string name="date_favourited">Date d\'ajout en favoris</string>
     <string name="date_installed">Date d\'installation</string>
     <string name="hide_app">Masquer l\'application</string>
@@ -521,6 +524,7 @@
     <string name="transfer_receive_title">Recevoir des données</string>
     <string name="transfer_receive_row_DESC">Copier les données d\'un autre appareil sur celui-ci (réseau local uniquement)</string>
     <string name="transfer_receive_DESC">Sur l\'autre appareil, ouvrez « Envoyer mes données », puis saisissez-y ce code.</string>
+    <string name="transfer_receive_qr_DESC">Ou scannez ce code avec Omnify sur l\'autre appareil.</string>
     <string name="transfer_code_label">Code</string>
     <string name="transfer_send_action">Envoyer</string>
     <string name="transfer_starting">Préparation…</string>
@@ -530,11 +534,7 @@
     <string name="transfer_done">Terminé. Les données ont été appliquées.</string>
     <string name="transfer_sent">Données envoyées.</string>
     <string name="transfer_what_to_send">Que faut-il envoyer ?</string>
-    <string name="transfer_confirm_DESC">Un autre appareil vous a envoyé ceci. Rien n\'est appliqué tant que vous n\'avez pas accepté.</string>
-    <string name="transfer_confirm_item_FORMAT">•  %1$s</string>
-    <string name="transfer_apply_action">Appliquer</string>
     <string name="transfer_decline_action">Refuser</string>
-    <string name="transfer_declined">Refusé. Rien n\'a été appliqué.</string>
     <string name="transfer_new_code">Nouveau code</string>
     <string name="transfer_no_network">Cet appareil n\'est sur aucun réseau local. Connectez-vous au Wi-Fi et réessayez.</string>
     <string name="transfer_abandoned">Trop de codes erronés. Demandez un nouveau code pour réessayer.</string>
@@ -604,6 +604,7 @@
     <string name="show_original">Voir l\'original</string>
     <string name="translating">Traduction…</string>
     <string name="translation_failed">Échec de la traduction</string>
+    <string name="translate_older_versions">Traduire les versions plus anciennes</string>
     <string name="translation_section">Traduction</string>
     <string name="translation_engine">Moteur de traduction</string>
     <string name="translation_engine_none">Aucun (désactivé)</string>
@@ -805,6 +806,7 @@
     <string name="external_account_adding">Découverte des applis du compte…</string>
     <string name="external_include_forks">Inclure les forks</string>
     <string name="add_source_title">Ajouter une source</string>
+    <string name="add_source_short">Ajouter source</string>
     <string name="add_source_fdroid">Dépôt F-Droid</string>
     <string name="add_source_fdroid_desc">Un catalogue que vous synchronisez pour parcourir et installer plein d\'applis depuis une seule adresse (les dépôts F-Droid classiques).</string>
     <string name="add_source_external">Une seule appli</string>
@@ -813,6 +815,15 @@
     <string name="add_source_account_desc">Ajoutez toutes les applis d\'un compte d\'un coup (ex. github.com/pseudo) : une seule ligne qui regroupe toutes ses applis.</string>
     <string name="add_source_obtainium">Importer depuis Obtainium</string>
     <string name="add_source_obtainium_desc">Suivre les applis d\'un export Obtainium (celles de GitHub, GitLab et Codeberg)</string>
+    <string name="scan_qr">Scanner un QR code</string>
+    <string name="scan_qr_short">Scanner QR</string>
+    <string name="scan_qr_hint">Visez le QR code d\'un projet ou d\'un dépôt</string>
+    <string name="scan_qr_tip">Astuce : sur un ordinateur, la plupart des navigateurs (Chrome, Firefox, Edge, Brave, Vivaldi) créent le QR code de la page ouverte, depuis un clic droit, leur menu Partager ou la barre d\'adresse.</string>
+    <string name="scan_qr_unknown">Ce QR code ne mène ni à un projet ni à un dépôt</string>
+    <string name="scan_qr_camera_needed">Omnify a besoin de la caméra pour lire les QR codes. Rien n\'est enregistré ni envoyé nulle part.</string>
+    <string name="scan_qr_allow">Autoriser la caméra</string>
+    <string name="scan_qr_open_settings">Ouvrir les réglages de l\'app</string>
+    <string name="add_source_scan_desc">Ajoutez un projet ou un dépôt en visant son QR code, comme celui que votre navigateur crée pour une page.</string>
     <string name="obtainium_import_result">Obtainium : %1$d ajoutées, %2$d déjà suivies, %3$d non prises en charge</string>
     <string name="install_failed_signature_mismatch">%1$s est déjà installé depuis une autre source. Désinstallez-le d\'abord, puis installez cette version.</string>
     <string name="install_failed_version_downgrade">Une version plus récente de %1$s est déjà installée. Désinstallez-la d\'abord, puis installez cette version plus ancienne.</string>

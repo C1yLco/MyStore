@@ -123,6 +123,7 @@ import com.looker.droidify.compose.appDetail.components.PackageItem
 import com.looker.droidify.compose.appList.AppMinimalIcon
 import com.looker.droidify.compose.components.BackButton
 import com.looker.droidify.compose.components.CertificateSection
+import com.looker.droidify.compose.components.LocalScrollAnchor
 import com.looker.droidify.compose.components.keepsScrollPlace
 import com.looker.droidify.compose.components.MutedButton
 import com.looker.droidify.compose.components.CountBadge
@@ -144,6 +145,7 @@ import com.looker.droidify.compose.components.HideAppAction
 import com.looker.droidify.compose.components.InstallConflictDialog
 import com.looker.droidify.compose.externalApps.ChangelogDialog
 import com.looker.droidify.compose.externalApps.PrereleaseInCard
+import com.looker.droidify.compose.externalApps.offersPrereleaseChoice
 import com.looker.droidify.compose.theme.SOURCE_SWITCH_MS
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
 import com.looker.droidify.compose.externalApps.ExternalSourceReleases
@@ -186,7 +188,7 @@ import com.looker.droidify.compose.theme.EmphasizedAccelerate
 import com.looker.droidify.compose.theme.EmphasizedDecelerate
 import com.looker.droidify.compose.theme.VERSION_LIST_SWAP_MS
 import com.looker.droidify.data.FollowedSource
-import com.looker.droidify.data.catalogueBuildIsOlder
+import com.looker.droidify.data.catalogueReleaseAdvances
 import com.looker.droidify.data.model.App
 import com.looker.droidify.data.model.minimal
 import com.looker.droidify.data.model.FilePath
@@ -899,13 +901,18 @@ private fun AppDetail(
     // entry's to update, and the two number their builds on unrelated terms, so the comparison below
     // says nothing at all about which is newer. That source's own update is offered instead. See the
     // ViewModel's own property for the whole story.
-    // catalogueBuildIsOlder is the backstop for a copy nothing here can account for at all, installed
+    // catalogueReleaseAdvances is the backstop for a copy nothing here can account for at all, installed
     // from a shop Omnify knows nothing about: it refuses a plain step backwards on the version each
     // publisher wrote, since that is the one number both sides are counting the same thing with.
     val externalUpdate = sources.updater?.takeIf { it.isUpdatePending(installedInfo?.version) }
     val updateAvailable = externalUpdate != null || (
         sources.updater == null && installedInfo != null && updateTarget != null &&
-            !catalogueBuildIsOlder(installedInfo.version, updateTarget.manifest.versionName) &&
+            catalogueReleaseAdvances(
+                installedInfo.version,
+                installedInfo.signer,
+                updateTarget.manifest.versionName,
+                updateTarget.manifest.signer,
+            ) &&
             installedInfo.versionCode < updateTarget.manifest.versionCode
         )
     // A tracked source's download of this app, when its update is the one this page runs.
@@ -1201,36 +1208,38 @@ private fun AppDetail(
                 ) {
                     headerCard()
                 }
-                AppDetailBody(
-                    app = app,
-                    scrollAnchor = scrollAnchor,
-                    installablePackage = installablePackage,
-                    packages = packages,
-                    customButtons = customButtons,
-                    pushCapabilityConfirmedAbsent = pushCapabilityConfirmedAbsent,
-                    onCustomButtonClick = onCustomButtonClick,
-                    onChangelogClick = onChangelogClick,
-                    description = description,
-                    descriptionTranslation = descriptionTranslation,
-                    supportedLanguages = supportedLanguages,
-                    sources = listSources,
-                    installableRepo = installableRepo,
-                    onSelectRepo = onSelectRepo,
-                    onVersionClick = { pkg, repo -> versionInstall.version = pkg to repo },
-                    categoryNames = categoryNames,
-                    onCategoryClick = onCategoryClick,
-                    onAnchorPositioned = { versionsAnchor = it },
-                    viewportPx = viewportPx,
-                    showSidebarSections = true,
-                    downloadStatus = downloadStatus,
-                    installing = installing,
-                    downloadTargetVersionCode = downloadTargetVersionCode,
-                    onCancel = onCancel,
-                    showIncompatibleVersions = showIncompatibleVersions,
-                    lastVersionFocusRequester = lastVersionFocusRequester,
-                    installedSignerRaw = installedSignerRaw,
-                    expectedSigners = expectedSigners,
-                )
+                CompositionLocalProvider(LocalScrollAnchor provides scrollAnchor) {
+                    AppDetailBody(
+                        app = app,
+                        scrollAnchor = scrollAnchor,
+                        installablePackage = installablePackage,
+                        packages = packages,
+                        customButtons = customButtons,
+                        pushCapabilityConfirmedAbsent = pushCapabilityConfirmedAbsent,
+                        onCustomButtonClick = onCustomButtonClick,
+                        onChangelogClick = onChangelogClick,
+                        description = description,
+                        descriptionTranslation = descriptionTranslation,
+                        supportedLanguages = supportedLanguages,
+                        sources = listSources,
+                        installableRepo = installableRepo,
+                        onSelectRepo = onSelectRepo,
+                        onVersionClick = { pkg, repo -> versionInstall.version = pkg to repo },
+                        categoryNames = categoryNames,
+                        onCategoryClick = onCategoryClick,
+                        onAnchorPositioned = { versionsAnchor = it },
+                        viewportPx = viewportPx,
+                        showSidebarSections = true,
+                        downloadStatus = downloadStatus,
+                        installing = installing,
+                        downloadTargetVersionCode = downloadTargetVersionCode,
+                        onCancel = onCancel,
+                        showIncompatibleVersions = showIncompatibleVersions,
+                        lastVersionFocusRequester = lastVersionFocusRequester,
+                        installedSignerRaw = installedSignerRaw,
+                        expectedSigners = expectedSigners,
+                    )
+                }
             }
         }
     }
@@ -1628,6 +1637,9 @@ private fun VersionsSection(
     val onFollowTab = sources.onFollowTab
     val sourcesShown = tabs.size > 1
     val shownTab = tabs.firstOrNull { it.source == selectedSource }
+    val shownExternal = shownTab?.external
+    val externalViewModel = sources.externalViewModel
+    val prereleaseChoices = externalViewModel?.prereleaseChoices?.collectAsStateWithLifecycle()?.value.orEmpty()
     Box(
         modifier = Modifier
             .onGloballyPositioned { coordinates ->
@@ -1650,6 +1662,18 @@ private fun VersionsSection(
                     { PrereleaseInCard(mode = choice.mode, onModeChange = choice.onModeChange) }
                 }
                 else -> titleAction.takeIf { selectedSource == openOn }
+                    ?: if (shownExternal != null && externalViewModel != null &&
+                        offersPrereleaseChoice(shownExternal.prereleases, prereleaseChoices[shownExternal.key] == true)
+                    ) {
+                        {
+                            PrereleaseInCard(
+                                mode = shownExternal.prereleases,
+                                onModeChange = { externalViewModel.setPrereleaseMode(shownExternal, it) },
+                            )
+                        }
+                    } else {
+                        null
+                    }
             },
             tabs = if (sourcesShown) {
                 {

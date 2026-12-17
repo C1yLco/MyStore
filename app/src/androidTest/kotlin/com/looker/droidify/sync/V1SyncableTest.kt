@@ -46,7 +46,7 @@ class V1SyncableTest {
     @Test
     fun benchmark_sync_v1() = runTest(dispatcher) {
         val output = benchmark(10) {
-            measureTimeMillis { syncable.sync(repo) { /* no-op */ } }
+            measureTimeMillis { syncable.sync(repo, beforeReading = {}) { /* no-op */ } }
         }
         println(output)
     }

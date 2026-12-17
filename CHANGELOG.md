@@ -1,5 +1,37 @@
 # 📋 Changelog
 
+## 🚀 v1.0.10-beta.11 (Unreleased)
+
+### ✨ Added
+- **A QR code to receive another device's data, or to pair with it, on Android TV**: the "Receive data" and "Paired devices" screens show one beside the code. Scanning it (with Omnify's scanner or the phone's camera) opens "Send my data" with the code already typed, or starts the pairing at once, so there is nothing to type with the remote. The code is still there for a device that cannot scan.
+- **"Scan a QR code" in the home's menu**: the three dots at the top of the home screen now open the scanner, besides the one in "Add a source" and the launcher's shortcut.
+- **Shortcuts on the launcher icon**: long-press Omnify to scan a QR code, add a source or open the updates.
+- **Scan a QR code to add a project or a repository**: point at the QR code your browser makes for a project's page (GitHub, GitLab, Codeberg or a self-hosted Gitea, Forgejo or GitLab), at the one Omnify's site shows, or at an F-Droid repository's (a private one too: its username and fingerprint come along), and it is added the way a shared link is (asking first if "Confirm before adding" is on). From "Add a source", or straight from the launcher: long-press the app's icon, then "Scan a QR code".
+- **A button to go back to the top of a changelog**: it shows once you have scrolled down, as on the app pages.
+- **A changelog translates its newest versions first**: a long history no longer has to be translated whole before it can be read. The newest versions are translated at once, and a "Translate older versions" button at the bottom takes the next ones, a few at a time.
+- **A cross to close the search**: at the right of the search field once something is typed, it empties the field and folds the search away in one tap.
+
+### 🔄 Changed
+- **Received data is applied as it arrives**: after another device sent its data, a second screen asked to apply or refuse it. That step is gone: the data is applied once it is in, since the code that was typed or scanned already says it is wanted.
+- **Omnify's caches have a size limit**: downloaded APKs, half-downloaded ones, temporary files and the repositories' indexes are trimmed, oldest first, when they pass 1 GB, 512 MB, 256 MB and 1 GB. Index files of a repository that no longer exists, and abandoned half-downloads, are removed, and a temporary file is no longer deleted within an hour of its making. Test builds also log how much space each folder holds (Diagnostics, "Storage …").
+- **Explore's categories open and close with an animation**: the apps fade in under the category while the rows below slide down, and the chevron turns over, instead of everything jumping at once.
+- **An update's percentage rides the ring**: while an app downloads, a small pill with its percentage travels along the ring around its icon, instead of sitting on top of the icon and hiding it. The icon is no longer dimmed, and the ring and the pill glide between readings. Phone and Android TV.
+
+### 🐛 Fixed
+- **Android TV: "Update all" takes the focus when an update shows up**: on the Updates tab, after "Check now" found something, the focus went back to the sidebar instead of the new "Update all" button.
+- **Android TV: Settings and Repositories open on their sidebar**: the focus went straight into the list. It now lands on the section shown, as on the home screen, and choosing a section (OK) moves it into that section's list.
+- **Android TV: removing a source keeps the focus in the list**: it went back to the sidebar. It now moves to the next source, or to the previous one when the last was removed.
+- **SmartTube and projects with many modules show their own logo and name**: when an app's module sits behind more than eight libraries, it was never read, so another module's launcher icon (or, once found, a name hidden behind `translatable="false"` or a CDATA wrapper) was shown instead. The app module called after the project is now read first, those two spellings of a name are understood, and when a project draws its icon in several build flavors (SmartTube keeps a teal template in `main` and ships a red one), the release flavor's is shown.
+- **Android TV: the focus stays on the sidebar until you leave it**: pressing Down from Search while the home was still loading threw the focus into the first card once the apps appeared, and choosing a section in the sidebar did the same. The focus now stays where you put it, and going right from Updates lands on "Check now".
+- **A repository's or an account's page follows a swipe between its tabs**: with Settings' page swiping on, Info and Apps could not be swiped between there, as they can on the home screen.
+- **A long changelog no longer stops a little under its top**: once translated, scrolling back up left the title half hidden and took several swipes to reach it. The page is now measured until its height stops changing.
+- **Offline (Mozilla) translation no longer gives up on a very long changelog**: a 600 KB one made its engine crash and nothing was translated. Long pages are now cut into parts the engine can hold, and a part it cannot read is translated piece by piece instead.
+- **The "Add a source" choice looks like the rest of the app**: its options take the Settings rows' look, an accent icon tile beside the name and explanation, instead of grey slabs.
+- **"Invalid address" no longer shows before anything is typed**: the Add repository page opens with a quiet empty field, and only flags an address once there is one.
+- **Pre-release choice on a project's tab of an app's versions**: when an app's versions card showed a GitHub, Codeberg or other project tab beside the repositories, the "Pre-releases" choice at the top right of the card was missing there. It is now offered on that tab, on phone and TV.
+- **Unfolding a section on an app page keeps the page where it is**: opening "Supported languages", "Signing certificate" or "Permissions" while scrolled down used to jump to the end of the list that unfolds, and back up when folded again. The section now opens downward from its row, and folds back in place.
+- **A tap right after going back no longer lands on the page just left**: for the moment that page fades away, it still took touches, so a quick tap on the next app of the list could press its "Install", a version or a link instead (a "Cancel / Install" dialog flashing, the browser opening). A screen that is leaving now ignores touches.
+
 ## 🚀 v1.0.9-beta.10 (2026-12-05)
 
 Choose where an app's updates come from and which file to install, a new header and settings, a quicker and more complete Android TV, and finished translations.

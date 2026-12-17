@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -42,16 +43,19 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -116,6 +121,7 @@ import com.looker.droidify.compose.components.animatedBackground
 import com.looker.droidify.compose.components.rememberTvTyping
 import com.looker.droidify.compose.components.tvActionFocusScale
 import com.looker.droidify.compose.components.tvBringIntoViewOnFocus
+import com.looker.droidify.compose.components.tvFocusScale
 import com.looker.droidify.compose.components.tvTypeOnOk
 import com.looker.droidify.compose.components.EMPTY_STATE_EXIT_MS
 import com.looker.droidify.compose.components.rememberDepartures
@@ -326,6 +332,7 @@ fun TvHomeScreen(
     }
 
     val railFocus = remember { FocusRequester() }
+    var railFocused by remember { mutableStateOf(false) }
     // A cold start puts the focus on the rail's Search button, and keeps it there until the remote is first
     // used (any key), so the home finishing its content does not move it to a card under the user's thumb.
     val searchFocus = remember { FocusRequester() }
@@ -353,9 +360,11 @@ fun TvHomeScreen(
         }
         PendingAppListTab.clear()
     }
-    // Entering a section hands focus to its content (the rail keeps the section highlighted), so the
-    // remote lands on a card instead of nowhere. During the cold-start loader the content has nothing
-    // focusable, so focus is parked on the rail instead — Android TV must always have a focused element
+    // Focus on the rail stays there when a section is chosen or its content has finished loading: the
+    // remote goes into the content when its user does, not when the content happens to be ready. When it
+    // sits anywhere else (a section asked for by a notification, the search field) it is handed to the
+    // content, so the remote lands on a card instead of nowhere. During the cold-start loader the content
+    // has nothing focusable, so focus is parked on the rail instead — Android TV must always have a focused element
     // or the first remote press ANRs the app. On return from a detail screen we first try to restore the
     // exact card that was opened (restoreRequester is attached to it), falling back to the section content.
     // Explore shows placeholder rows, as focusless as the loader, while what goes in them is read: the
@@ -397,6 +406,7 @@ fun TvHomeScreen(
             }
             if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("TV home: the opened card could not take the focus back")
         }
+        if (restoreFocusId == null && railFocused && section != TvSection.SEARCH) return@LaunchedEffect
         // Give hasFavourites a short quiet window to settle before ever requesting focus, instead of
         // requesting it against whatever's first right now and correcting visibly a beat later once
         // favourites actually appears above it. Capped at 200ms total so a stuck flow still leaves the
@@ -410,7 +420,6 @@ fun TvHomeScreen(
     // out of the app in one press. Only once focus is already on the rail does Back start the
     // double-press-to-exit flow: the first press toasts a hint, a second within the window closes the app.
     val scope = rememberCoroutineScope()
-    var railFocused by remember { mutableStateOf(false) }
     val railSectionFocus = remember { FocusRequester() }
     var armedToExit by remember { mutableStateOf(false) }
     val exitHint = stringResource(R.string.tv_press_back_again)
@@ -1040,6 +1049,10 @@ private const val TV_HOME_PREFS = "tv_home"
 private const val KEY_CATALOG_READY = "catalog_ready"
 
 private const val WEBVIEW_WARM_UP_DELAY_MS = 3_000L
+
+/** How long the Updates grid waits for "Update all" to come in and take the focus: this many tries, this far apart. */
+private const val UPDATE_ALL_FOCUS_TRIES = 20
+private const val UPDATE_ALL_FOCUS_RETRY_MS = 100L
 private const val SKELETON_ROWS = 3
 private const val SKELETON_CARDS = 6
 
@@ -1227,7 +1240,24 @@ private fun TvUpdates(
     restoreFocusId: String? = null,
     restoreRequester: FocusRequester = remember { FocusRequester() },
 ) {
-    val upToDateEntrance = rememberUpToDateEntrance(apps.isNotEmpty() || externalApps.isNotEmpty())
+    val hasUpdates = apps.isNotEmpty() || externalApps.isNotEmpty()
+    val upToDateEntrance = rememberUpToDateEntrance(hasUpdates)
+    // "Check now" is the focused thing of the up-to-date card, and the card gives way to the grid when it
+    // finds an update: "Update all" takes the focus over, rather than leaving it to fall back on the rail.
+    val updateAllFocus = remember { FocusRequester() }
+    var upToDateFocused by remember { mutableStateOf(false) }
+    val updatesFound by rememberUpdatedState(hasUpdates)
+    LaunchedEffect(hasUpdates) {
+        if (!hasUpdates || !upToDateFocused) return@LaunchedEffect
+        // The button comes in after the card has faded out.
+        repeat(UPDATE_ALL_FOCUS_TRIES) {
+            if (runCatching { updateAllFocus.requestFocus() }.isSuccess) {
+                upToDateFocused = false
+                return@LaunchedEffect
+            }
+            delay(UPDATE_ALL_FOCUS_RETRY_MS)
+        }
+    }
     TvAppGrid(
         title = stringResource(R.string.updates),
         apps = apps,
@@ -1239,7 +1269,13 @@ private fun TvUpdates(
         updating = updating,
         animateDepartures = true,
         empty = {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(bottom = TvOverscan)) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = TvOverscan)
+                    // Not once the updates are in: the card leaving takes its focus with it.
+                    .onFocusChanged { if (!updatesFound) upToDateFocused = it.hasFocus },
+            ) {
                 UpToDateState(
                     entrance = upToDateEntrance,
                     maxHeight = maxHeight,
@@ -1267,6 +1303,7 @@ private fun TvUpdates(
                     ),
                 ) {
                     UpdateAllButton(
+                        modifier = Modifier.focusRequester(updateAllFocus),
                         count = apps.size + externalApps.size,
                         isUpdating = isUpdatingAll,
                         batch = batch,
@@ -1466,6 +1503,14 @@ private fun TvSearchField(query: TextFieldState, queryEmpty: Boolean) {
                     .tvBringIntoViewOnFocus()
                     .onFocusChanged { focused = it.isFocused },
             )
+        }
+        if (!queryEmpty) {
+            // Laid out as the search icon's size, so the field keeps its height as the first letter is typed.
+            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                IconButton(onClick = query::clearText, modifier = Modifier.requiredSize(40.dp).tvFocusScale()) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_search))
+                }
+            }
         }
     }
 }

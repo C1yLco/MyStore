@@ -83,6 +83,7 @@ import com.looker.droidify.compose.components.aroundScroll
 import com.looker.droidify.compose.components.forFloatingBackground
 import com.looker.droidify.compose.components.tvBringIntoViewOnFocus
 import com.looker.droidify.compose.components.TvInitialFocus
+import com.looker.droidify.compose.components.rememberTvEnterContent
 import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.components.tvFocusFill
 import com.looker.droidify.compose.settings.SettingsViewModel.Companion.batteryHungrySyncIntervals
@@ -101,6 +102,8 @@ import com.looker.droidify.compose.settings.components.ThemeColorPickerDialog
 import com.looker.droidify.compose.settings.components.WarningBanner
 import com.looker.droidify.compose.settings.transfer.DeviceTransferReceiveDialog
 import com.looker.droidify.compose.settings.transfer.DeviceTransferSendDialog
+import com.looker.droidify.compose.settings.transfer.PendingPairingCode
+import com.looker.droidify.compose.settings.transfer.PendingTransferCode
 import com.looker.droidify.compose.settings.transfer.PairedDevicesDialog
 import com.looker.droidify.compose.tv.TvRail
 import com.looker.droidify.compose.tv.TvRailButton
@@ -293,12 +296,33 @@ fun SettingsScreen(
     // The two halves of a device-to-device transfer: sending types the code the receiving device
     // shows.
     var showTransferSend by remember { mutableStateOf(false) }
+    // The code of a receiving device's QR code, scanned: the send dialog opens with it already typed.
+    var scannedTransferCode by remember { mutableStateOf<String?>(null) }
+    val pendingTransferCode by PendingTransferCode.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingTransferCode) {
+        val code = pendingTransferCode ?: return@LaunchedEffect
+        scannedTransferCode = code
+        showTransferSend = true
+        PendingTransferCode.clear()
+    }
     var showTransferReceive by remember { mutableStateOf(false) }
     var showPairedDevices by remember { mutableStateOf(false) }
+    // The code of a device waiting to be paired, scanned: the pairing starts with it.
+    var scannedPairingCode by remember { mutableStateOf<String?>(null) }
+    val pendingPairingCode by PendingPairingCode.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingPairingCode) {
+        val code = pendingPairingCode ?: return@LaunchedEffect
+        scannedPairingCode = code
+        showPairedDevices = true
+        PendingPairingCode.clear()
+    }
 
-    // TV / D-pad: drop focus from the header into the settings list (the top bar won't on its own).
+    // TV / D-pad: the way from the header (the top bar won't on its own) and the sidebar into the list.
     val contentFocusRequester = remember { FocusRequester() }
-    TvInitialFocus(contentFocusRequester)
+    // A television opens on its sidebar, on the section shown, as the home does.
+    val sectionFocus = remember { FocusRequester() }
+    TvInitialFocus(sectionFocus)
+    val enterContent = rememberTvEnterContent(contentFocusRequester)
     val header = rememberCollapsibleHeader()
     // A television shows one section at a time, picked in a sidebar like the home's; a phone runs through
     // them all (null). Opened to fix the GitHub token, it starts on that token's section.
@@ -306,7 +330,6 @@ fun SettingsScreen(
         mutableStateOf(if (highlightGithubToken) SettingsSection.EXTERNAL_SOURCES else SettingsSection.PERSONALIZATION)
     }
     val shownSection = tvSection.takeIf { isTelevision }
-    val sectionFocus = remember { FocusRequester() }
     LaunchedEffect(shownSection) { if (shownSection != null) settingsListState.scrollToItem(0) }
 
     // On TV the accent wash spans the whole screen (behind the header too, so there's no seam), so the
@@ -346,7 +369,7 @@ fun SettingsScreen(
                         selected = section == tvSection,
                         labelLines = 2,
                         modifier = if (section == tvSection) Modifier.focusRequester(sectionFocus) else Modifier,
-                    ) { tvSection = section }
+                    ) { tvSection = section; enterContent() }
                 }
             }
         }
@@ -976,11 +999,23 @@ fun SettingsScreen(
     // chose to receive another device's data, and asking them to confirm the same thing again in
     // different words is what made this hard to follow.
     if (showTransferSend) {
-        DeviceTransferSendDialog(onDismiss = { showTransferSend = false })
+        DeviceTransferSendDialog(
+            initialCode = scannedTransferCode,
+            onDismiss = {
+                showTransferSend = false
+                scannedTransferCode = null
+            },
+        )
     }
 
     if (showPairedDevices) {
-        PairedDevicesDialog(onDismiss = { showPairedDevices = false })
+        PairedDevicesDialog(
+            initialCode = scannedPairingCode,
+            onDismiss = {
+                showPairedDevices = false
+                scannedPairingCode = null
+            },
+        )
     }
 
     if (showTransferReceive) {

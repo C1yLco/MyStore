@@ -546,7 +546,7 @@ class AppListViewModel @Inject constructor(
                 )
             }
             UpdatesState(
-                catalogue = rows,
+                catalogue = pending.withOfferedVersions(rows),
                 external = pending.external,
                 count = pending.count,
                 installedVersionCodes = pending.catalogue,

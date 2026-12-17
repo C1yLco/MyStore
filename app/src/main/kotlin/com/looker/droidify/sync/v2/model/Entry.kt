@@ -15,6 +15,7 @@ data class Entry(
 ) {
 
     fun getDiff(timestamp: Long?): EntryFile? {
+        require(timestamp == null || this.timestamp >= timestamp) { "Repository entry predates the local index" }
         return if (this.timestamp == timestamp) {
             null
         } else {

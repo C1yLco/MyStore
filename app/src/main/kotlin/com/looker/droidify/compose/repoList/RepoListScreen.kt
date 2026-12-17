@@ -148,6 +148,7 @@ import com.looker.droidify.compose.settings.components.ActionSettingItem
 import com.looker.droidify.compose.theme.AccentBarHeight
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.accentTopAppBarColors
+import com.looker.droidify.compose.shortcuts.canScanQrCodes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -158,6 +159,7 @@ fun RepoListScreen(
     onRepoClick: (Int) -> Unit,
     onBackClick: () -> Unit,
     onAddRepo: () -> Unit,
+    onScanQr: () -> Unit,
     onAccountClick: (String) -> Unit,
     onSourceClick: (String) -> Unit,
 ) {
@@ -183,6 +185,13 @@ fun RepoListScreen(
     }
 
     var showAddChooser by rememberSaveable { mutableStateOf(false) }
+    // The launcher's "Add a source" shortcut, read once.
+    val addChooserRequested by PendingAddSourceChooser.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(addChooserRequested) {
+        if (!addChooserRequested) return@LaunchedEffect
+        showAddChooser = true
+        PendingAddSourceChooser.clear()
+    }
     val importObtainium = rememberObtainiumImportPicker(externalViewModel)
     var showAddExternal by rememberSaveable { mutableStateOf(false) }
     var showAddAccount by rememberSaveable { mutableStateOf(false) }
@@ -501,6 +510,14 @@ fun RepoListScreen(
                 showAddChooser = false
                 selectedTab = RepoTab.EXTERNAL
                 importObtainium()
+            },
+            onChooseScan = if (LocalContext.current.canScanQrCodes()) {
+                {
+                    showAddChooser = false
+                    onScanQr()
+                }
+            } else {
+                null
             },
         )
     }
@@ -1199,8 +1216,8 @@ private fun ExternalAccountItem(
 }
 
 /** Asks which kind of source to add: an F-Droid repository, a single external repo/app, a whole
- *  external account (all of its apps) or an Obtainium export, explaining each, then routes to the
- *  matching add flow. */
+ *  external account (all of its apps), an Obtainium export or a QR code, explaining each, then routes
+ *  to the matching add flow. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddSourceChooserDialog(
@@ -1210,6 +1227,8 @@ internal fun AddSourceChooserDialog(
     onChooseAccount: () -> Unit,
     // Null where no file picker can reach the export (see hasFilePicker): the option is left out.
     onChooseObtainium: (() -> Unit)?,
+    // Null where no QR code can be scanned (see canScanQrCodes): the option is left out.
+    onChooseScan: (() -> Unit)? = null,
 ) {
     val options = buildList {
         add(
@@ -1235,6 +1254,9 @@ internal fun AddSourceChooserDialog(
                     onChooseObtainium,
                 ),
             )
+        }
+        if (onChooseScan != null) {
+            add(AddSourceChoice(R.drawable.ic_tabler_qrcode, R.string.scan_qr, R.string.add_source_scan_desc, onChooseScan))
         }
     }
     val isTelevision = LocalIsTelevision.current
@@ -1284,13 +1306,19 @@ internal fun AddSourceChooserDialog(
                     // Scrolls: the dialog caps its height, and on a small or large-font screen the last
                     // options would otherwise be squeezed out of sight.
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = 8.dp),
                     ) {
-                        options.forEach { AddSourceOption(it) }
+                        options.forEach { option ->
+                            ActionSettingItem(
+                                title = stringResource(option.title),
+                                description = stringResource(option.description),
+                                onClick = option.onClick,
+                                icon = painterResource(option.icon),
+                            )
+                        }
                     }
                 }
                 TextButton(
@@ -1315,40 +1343,7 @@ private class AddSourceChoice(
     val onClick: () -> Unit,
 )
 
-/** One tappable option (icon + bold title + explanation) in the add-source chooser. */
-@Composable
-private fun AddSourceOption(option: AddSourceChoice) {
-    Surface(
-        onClick = option.onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Icon(
-                painter = painterResource(option.icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.size(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(option.title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(option.description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** A television's [AddSourceOption]: its icon on a tile in the accent above its name and explanation,
+/** A television's choice of the add-source chooser: its icon on a tile in the accent above its name and explanation,
  *  growing a little and filling with the accent while the remote is on it. */
 @Composable
 private fun AddSourceTile(option: AddSourceChoice, modifier: Modifier = Modifier) {

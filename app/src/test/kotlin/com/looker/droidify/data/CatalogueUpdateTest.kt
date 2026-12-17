@@ -1,6 +1,10 @@
 package com.looker.droidify.data
 
+import com.looker.droidify.data.model.AppMinimal
+import com.looker.droidify.data.model.PackageName
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -28,6 +32,31 @@ class CatalogueUpdateTest {
         versionName: String = "6.0.0",
         signer: String = fdroidSigner,
     ) = SuggestedVersion(versionCode = versionCode, versionName = versionName, signers = setOf(signer))
+
+    @Test
+    fun `a different signer numbering the same release higher is not an update`() {
+        assertFalse(
+            hasCatalogueUpdate(
+                installedVersionCode = 60,
+                installedVersionName = "6.0.0",
+                installedSigner = developerSigner,
+                isSystemApp = { false },
+                installedFromExternalSource = false,
+                suggested = catalogue(553),
+            ),
+        )
+        assertTrue(catalogueReleaseAdvances("6.0.0", null, "6.0.0", setOf(fdroidSigner)))
+    }
+
+    @Test
+    fun `a changed offer refreshes the version even when the installed code stays the same`() {
+        val row = AppMinimal(1L, PackageName("app"), "App", null, null, "5.0")
+        val pending = PendingUpdateSet(mapOf("app" to 50L), emptyList(), mapOf("app" to catalogue(60)))
+        val next = pending.copy(offers = mapOf("app" to catalogue(70, "7.0")))
+        assertNotEquals(pending, next)
+        assertEquals(listOf(row), next.copy(offers = emptyMap()).withOfferedVersions(listOf(row)))
+        assertEquals("7.0", next.withOfferedVersions(listOf(row)).single().suggestedVersion)
+    }
 
     @Test
     fun `a newer catalogue build updates a copy the catalogue installed`() {

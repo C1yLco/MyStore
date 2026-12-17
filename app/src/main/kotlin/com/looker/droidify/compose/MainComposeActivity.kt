@@ -50,13 +50,19 @@ import com.looker.droidify.compose.externalApps.navigation.externalAccountDetail
 import com.looker.droidify.compose.externalApps.navigation.externalAppDetail
 import com.looker.droidify.compose.externalApps.navigation.navigateToExternalAccountDetail
 import com.looker.droidify.compose.externalApps.navigation.navigateToExternalAppDetail
+import com.looker.droidify.compose.repoList.PendingAddSourceChooser
 import com.looker.droidify.compose.repoList.navigation.navigateToRepoList
+import com.looker.droidify.compose.qrScan.navigation.navigateToQrScan
+import com.looker.droidify.compose.qrScan.navigation.qrScan
+import com.looker.droidify.compose.shortcuts.updateLauncherShortcuts
 import com.looker.droidify.compose.repoList.navigation.repoList
 import com.looker.droidify.compose.settings.exploreCarousels.navigation.exploreCarousels
 import com.looker.droidify.compose.settings.exploreCarousels.navigation.navigateToExploreCarousels
 import com.looker.droidify.compose.settings.hiddenApps.navigation.hiddenApps
 import com.looker.droidify.compose.settings.hiddenApps.navigation.navigateToHiddenApps
 import com.looker.droidify.compose.settings.navigation.navigateToSettings
+import com.looker.droidify.compose.settings.transfer.PendingPairingCode
+import com.looker.droidify.compose.settings.transfer.PendingTransferCode
 import com.looker.droidify.compose.settings.navigation.settings
 import com.looker.droidify.compose.theme.DroidifyTheme
 import com.looker.droidify.compose.theme.LocalIsTelevision
@@ -140,6 +146,10 @@ class MainComposeActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_UPDATES = "${BuildConfig.APPLICATION_ID}.intent.action.UPDATES"
+
+        /** The launcher shortcuts': straight to the QR code scanner, to the "Add a source" choice. */
+        const val ACTION_SCAN_QR = "${BuildConfig.APPLICATION_ID}.intent.action.SCAN_QR"
+        const val ACTION_ADD_SOURCE = "${BuildConfig.APPLICATION_ID}.intent.action.ADD_SOURCE"
 
         // Seeded once on first run: Omnify's own repo as the active update channel, plus the developer's
         // whole GitHub account as a separate, opt-in (disabled) source.
@@ -455,6 +465,19 @@ class MainComposeActivity : ComponentActivity() {
                     setIntent(intent)
                 }
 
+                ACTION_SCAN_QR -> {
+                    navController.navigateToQrScan()
+                    intent.action = null
+                    setIntent(intent)
+                }
+
+                ACTION_ADD_SOURCE -> {
+                    PendingAddSourceChooser.request()
+                    navController.navigateToRepoList()
+                    intent.action = null
+                    setIntent(intent)
+                }
+
                 Intent.ACTION_VIEW -> when (val deeplink = intent.deeplinkType()) {
                     is DeeplinkType.AppDetail -> navController.navigateToAppDetail(deeplink.packageName)
                     is DeeplinkType.AppSearch -> navController.navigateToAppList()
@@ -473,6 +496,20 @@ class MainComposeActivity : ComponentActivity() {
                     is DeeplinkType.AddExternalSource -> {
                         openAddExternalSource(deeplink.draft, navController)
                         // Consume the launching intent so an activity recreation can't re-open the dialog.
+                        intent.action = null
+                        setIntent(intent)
+                    }
+                    // The QR code of a device waiting to receive this one's data: the send dialog opens
+                    // with its code typed, in Settings where that dialog lives.
+                    is DeeplinkType.SendData -> {
+                        PendingTransferCode.set(deeplink.code)
+                        navController.navigateToSettings()
+                        intent.action = null
+                        setIntent(intent)
+                    }
+                    is DeeplinkType.PairDevice -> {
+                        PendingPairingCode.set(deeplink.code)
+                        navController.navigateToSettings()
                         intent.action = null
                         setIntent(intent)
                     }
@@ -553,6 +590,7 @@ class MainComposeActivity : ComponentActivity() {
         val themeState = collectThemeChanges()
         super.onCreate(savedInstanceState)
         applyAccentColor(themeState)
+        updateLauncherShortcuts()
         // Always draw edge-to-edge at the window level (reliable on every version, including the
         // Android 15+ forced enforcement). The "Edge-to-edge" setting is honoured purely in Compose:
         // when off, DroidifyTheme paints an opaque accent bar over the navigation bar so it looks like
@@ -948,6 +986,7 @@ class MainComposeActivity : ComponentActivity() {
                             onNavigateToRepos = { navController.navigateToRepoList() },
                             onNavigateToSettings = { navController.navigateToSettings() },
                             onNavigateToExploreCarousels = { navController.navigateToExploreCarousels() },
+                            onScanQr = { navController.navigateToQrScan() },
                             onFixGithubToken = {
                                 navController.navigateToSettings(highlightGithubToken = true)
                             },
@@ -957,6 +996,7 @@ class MainComposeActivity : ComponentActivity() {
                             onRepoClick = { repoId -> navController.navigateToRepoDetail(repoId) },
                             onBackClick = { navController.popBackStack() },
                             onAddRepo = { navController.navigateToRepoEdit() },
+                            onScanQr = { navController.navigateToQrScan() },
                             onAccountClick = { accountKey ->
                                 navController.navigateToExternalAccountDetail(accountKey)
                             },
@@ -1003,6 +1043,15 @@ class MainComposeActivity : ComponentActivity() {
                         )
 
                         repoEdit(onBackClick = { navController.popBackStack() })
+
+                        // What a code names goes where the same link shared to the app would.
+                        qrScan(
+                            onBackClick = { navController.popBackStack() },
+                            onScanned = { scanned ->
+                                navController.popBackStack()
+                                handleDeeplink(scanned, navController)
+                            },
+                        )
 
                         settings(
                             onBackClick = { navController.popBackStack() },

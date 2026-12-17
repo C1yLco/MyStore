@@ -31,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.test.assertFailsWith
 
 /**
  * A disabled repository must have no apps in the catalogue, whatever order its sync and its switch
@@ -94,6 +95,22 @@ class RepoCatalogueTest : BaseDatabaseTest() {
         packageNames = packageNames,
         locales = ",en-US,",
     ).map { it.packageName.name }
+
+    @Test
+    fun anOlderIndexCannotReplaceTheSavedCatalogue() = runDbTest {
+        val repoId = addRepo("https://one.example/repo")
+        settings.setRepoEnabled(repoId, true)
+        catalogue.save(repoId, fingerprint, index)
+        val older = index.copy(repo = index.repo.copy(timestamp = index.repo.timestamp - 1), packages = emptyMap())
+        assertFailsWith<IllegalStateException> { catalogue.save(repoId, fingerprint, older) }
+        assertEquals(packages.toSet(), catalogueApps().toSet())
+
+        // Saving a repository edit clears its timestamp without removing the installed catalogue.
+        repoDao.resetTimestamp(repoId)
+        assertEquals(packages.toSet(), catalogueApps().toSet())
+        assertTrue(catalogue.save(repoId, fingerprint, index.copy(repo = older.repo)))
+        assertEquals(older.repo.timestamp, repoDao.getRepo(repoId)?.timestamp)
+    }
 
     @Test
     fun anEnabledRepositoryIsSaved() = runDbTest {

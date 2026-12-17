@@ -51,6 +51,9 @@ class RepoCatalogue @Inject constructor(
     suspend fun save(repoId: Int, fingerprint: Fingerprint, index: IndexV2): Boolean {
         lock.withLock {
             if (!settingsRepository.isRepoEnabled(repoId)) return false
+            // A v1 fallback or a concurrent sync may have fetched an older snapshot.
+            val current = repoDao.getRepo(repoId)?.timestamp
+            check(current == null || index.repo.timestamp >= current) { "Index predates the saved catalogue" }
             indexDao.insertIndex(fingerprint = fingerprint, index = index, expectedRepoId = repoId)
             return true
         }
@@ -71,6 +74,22 @@ class RepoCatalogue @Inject constructor(
         }
     }
 
+    /**
+     * Removes what the index cache keeps that no sync will use again: the files of a repository that is
+     * gone, and a half-downloaded index or diff left for long enough that nothing is going to finish it.
+     * Each repository's whole index stays otherwise, the base of its next diff.
+     */
+    suspend fun clearStaleIndexes() {
+        val known = repoDao.ids().toSet()
+        val staleBefore = System.currentTimeMillis() - STALE_INDEX_AGE_MS
+        File(context.cacheDir, "index").listFiles()?.forEach { file ->
+            val repoId = INDEX_FILE_REGEX.matchEntire(file.name)?.groupValues?.get(1)?.toIntOrNull()
+            val orphan = repoId != null && repoId !in known
+            val leftover = !file.name.endsWith("_index-v2.json") && file.lastModified() < staleBefore
+            if (orphan || leftover) file.delete()
+        }
+    }
+
     /** The timestamp goes too, so the next sync reads the whole index rather than a diff against apps
      *  no longer stored. */
     private suspend fun removeApps(repoId: Int) {
@@ -83,3 +102,9 @@ class RepoCatalogue @Inject constructor(
         appDao.deleteByRepoId(repoId)
     }
 }
+
+/** An index file of the cache, `repo_<id>_<what it is>`, capturing the repository. */
+private val INDEX_FILE_REGEX = Regex("""repo_(\d+)_.+""")
+
+/** How long a partial index or a diff waits for the sync that would take it up before it is dropped. */
+private const val STALE_INDEX_AGE_MS = 3L * 24 * 60 * 60 * 1000

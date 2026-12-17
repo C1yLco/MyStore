@@ -1,8 +1,12 @@
 package com.looker.droidify.utility.common
 
 import android.content.Intent
+import android.net.Uri
 import com.looker.droidify.external.SourceDraft
+import com.looker.droidify.external.parseAccountSource
+import com.looker.droidify.external.parseExternalSource
 import com.looker.droidify.external.parseObtainiumLink
+import com.looker.droidify.transfer.normalisePairingCode
 import com.looker.droidify.utility.common.extension.get
 
 const val LEGACY_HOST = "droidify.eu.org"
@@ -12,8 +16,12 @@ const val PERSONAL_HOST = "droidify.app"
 /** Obtainium's web page for its share links, which hands them on to an app that takes them. */
 private const val OBTAINIUM_HOST = "apps.obtainium.imranr.dev"
 
+/** Where Omnify's site is served from, whose add and repo pages hand a project or a repository to the app. */
+private const val SITE_HOST = "victor-root.github.io"
+private const val SITE_PATH = "/Omnify/"
+
 /** Omnify's site page that hands a repository to the app, or says where to get it (website/repo.html). */
-private const val REPO_PAGE = "https://victor-root.github.io/Omnify/repo.html"
+private const val REPO_PAGE = "https://$SITE_HOST${SITE_PATH}repo.html"
 
 /** A link that adds the repository at [repoAddress] to Omnify, its [fingerprint] included when known. */
 fun repoShareUrl(repoAddress: String, fingerprint: String?): String = buildString {
@@ -84,6 +92,19 @@ fun Intent.deeplinkType(): DeeplinkType? {
             DeeplinkType.AddExternalSource(SourceDraft(url = sourceUrl))
         }
 
+        // The QR code a device shows while it waits to receive another's data.
+        "omnify" if data.host == "transfer" -> {
+            val code = normalisePairingCode(data["code"].orEmpty())
+                ?: invalidDeeplink("Not a transfer code: $data")
+            DeeplinkType.SendData(code)
+        }
+
+        "omnify" if data.host == "pair" -> {
+            val code = normalisePairingCode(data["code"].orEmpty())
+                ?: invalidDeeplink("Not a pairing code: $data")
+            DeeplinkType.PairDevice(code)
+        }
+
         // An app shared from Obtainium, with the settings it is followed with there.
         "obtainium" -> DeeplinkType.AddExternalSource(
             parseObtainiumLink(dataString!!) ?: invalidDeeplink("Not an app Omnify can follow: $data"),
@@ -140,6 +161,52 @@ fun Intent.sharedSource(): SourceDraft? {
 
 private val SHARED_LINK_PREFIXES = arrayOf("http://", "https://", "obtainium://")
 
+/**
+ * What a scanned QR code asks of Omnify, as the intent an app would have sent for it: a link Omnify opens
+ * ([deeplinkType]) or a project shared to it ([sharedSource]). So a code takes the very route a badge or a
+ * shared link does, the confirmation before adding included. Null when it holds nothing Omnify can add or
+ * open: a code that isn't a link, or a page that names no project.
+ */
+fun scannedCodeIntent(text: String): Intent? {
+    val code = text.trim().nullIfEmpty() ?: return null
+    val uri = Uri.parse(code)
+    val web = uri.scheme?.lowercase() in httpScheme
+    if (web) {
+        sitePageIntent(uri)?.let { return it }
+        // A repository's own address, as F-Droid's QR codes give it: with its fingerprint or a login (no
+        // forge's project page carries either), or ending in the /repo or /fdroid/repo every F-Droid
+        // repository is served from (a project named "repo" on a forge sits one level deeper, under
+        // its owner).
+        val path = uri.path.orEmpty().trim('/')
+        if (uri.getQueryParameter("fingerprint") != null || uri.userInfo != null ||
+            path == "repo" || path.endsWith("fdroid/repo")
+        ) {
+            return viewIntent("fdroidrepos:" + code.substringAfter(':'))
+        }
+    }
+    val link = viewIntent(code)
+    if (runCatching { link.deeplinkType() }.getOrNull() != null) return link
+    if (!web) return null
+    val shared = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, code)
+    val address = shared.sharedSource()?.url ?: return null
+    return shared.takeIf { parseExternalSource(address) != null || parseAccountSource(address) != null }
+}
+
+/** The project or repository one of Omnify's site pages hands to the app, as the link that page opens:
+ *  the add page's `?url=`, or the repository link the repo page carries after its `#`. */
+private fun sitePageIntent(uri: Uri): Intent? {
+    if (uri.host?.lowercase() != SITE_HOST) return null
+    return when (uri.path.orEmpty().removePrefix(SITE_PATH).removeSuffix(".html")) {
+        "add" -> uri.getQueryParameter("url")?.trim()?.nullIfEmpty()
+            ?.let { viewIntent("omnify://add?url=" + Uri.encode(it)) }
+        "repo" -> uri.fragment?.trim()?.takeIf { link -> fdroidRepoScheme.any { link.startsWith("$it://", ignoreCase = true) } }
+            ?.let(::viewIntent)
+        else -> null
+    }
+}
+
+private fun viewIntent(link: String) = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+
 class InvalidDeeplink(override val message: String?) : IllegalStateException(message)
 
 @Suppress("NOTHING_TO_INLINE")
@@ -158,4 +225,12 @@ sealed interface DeeplinkType {
      *  names a single repo or a whole account is decided where it's acted on, by the same functions the
      *  share sheet's own route uses. */
     class AddExternalSource(val draft: SourceDraft) : DeeplinkType
+
+    /** The code another Omnify shows to receive its data (see [com.looker.droidify.transfer.pairingCodeLink]),
+     *  read from its QR code: the send dialog opens with it already typed. */
+    class SendData(val code: String) : DeeplinkType
+
+    /** The code another device shows to be paired with this one, read from its QR code: the pairing
+     *  starts with it, without it being typed. */
+    class PairDevice(val code: String) : DeeplinkType
 }

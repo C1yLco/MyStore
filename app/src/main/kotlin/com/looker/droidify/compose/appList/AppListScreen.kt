@@ -54,6 +54,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -163,6 +164,7 @@ import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.components.tvFocusScale
 import com.looker.droidify.compose.deviceApp.DeviceAppsHeading
 import com.looker.droidify.compose.theme.AccentBarHeight
+import com.looker.droidify.compose.shortcuts.canScanQrCodes
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.LocalOnAccentBarColor
 import com.looker.droidify.compose.theme.accentTopAppBarColors
@@ -187,6 +189,7 @@ fun AppListScreen(
     onNavigateToRepos: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToExploreCarousels: () -> Unit,
+    onScanQr: () -> Unit,
     onFixGithubToken: () -> Unit,
 ) {
     // Each tab's own catalogue list: the pages sit side by side, so the neighbour a swipe reveals
@@ -1059,6 +1062,7 @@ fun AppListScreen(
                             val key = ownRepoSectionKey(repo.id)
                             item(span = { GridItemSpan(maxLineSpan) }, key = "category-$key", contentType = "category") {
                                 CategoryRow(
+                                    modifier = Modifier.animateItem(),
                                     name = repo.name,
                                     defaultName = key,
                                     expanded = key in expandedSections,
@@ -1092,6 +1096,7 @@ fun AppListScreen(
                                 contentType = "category",
                             ) {
                                 CategoryRow(
+                                    modifier = Modifier.animateItem(),
                                     name = stringResource(R.string.discover_recommended_victor),
                                     defaultName = RECOMMENDED_VICTOR_KEY,
                                     expanded = RECOMMENDED_VICTOR_KEY in expandedSections,
@@ -1116,6 +1121,7 @@ fun AppListScreen(
                                 contentType = "category",
                             ) {
                                 CategoryRow(
+                                    modifier = Modifier.animateItem(),
                                     name = category.name,
                                     defaultName = category.defaultName,
                                     expanded = category.defaultName in expandedSections,
@@ -1468,6 +1474,7 @@ fun AppListScreen(
                 onCustomiseExplore = onNavigateToExploreCarousels,
                 onNavigateToRepos = onNavigateToRepos,
                 onNavigateToSettings = onNavigateToSettings,
+                onScanQr = onScanQr,
                 onClose = { overflowExpanded = false },
             )
         }
@@ -1716,6 +1723,7 @@ internal fun UpdateAllButton(
     batch: BatchUpdateProgress.State?,
     onClick: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Filled like the "Everything is up to date" card it takes over from, in the header's colour.
     val shape = MaterialTheme.shapes.large
@@ -1725,7 +1733,7 @@ internal fun UpdateAllButton(
         shape = shape,
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = onAccent),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             // TV only (no-op on touch): rests a little smaller and grows back to the full width on focus,
             // like the up-to-date card's "Check now", since a full-width row grown past it would overflow.
@@ -1866,6 +1874,7 @@ private fun SearchTopBar(
     // returning from an app) doesn't pop the keyboard up again — the typed text stays visible and the
     // user taps the field to edit it.
     LaunchedEffect(Unit) { if (state.text.isEmpty()) focusRequester.requestFocus() }
+    val hasQuery by remember(state) { derivedStateOf { state.text.isNotEmpty() } }
     TopAppBar(
         colors = accentTopAppBarColors(),
         expandedHeight = HomeBarHeight,
@@ -1917,6 +1926,23 @@ private fun SearchTopBar(
                     }
                 },
             )
+        },
+        actions = {
+            if (hasQuery) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = if (LocalIsTelevision.current) {
+                        Modifier.size(48.dp).tvFocusScale()
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.close_search),
+                    )
+                }
+            }
         },
     )
 }
@@ -2117,8 +2143,20 @@ private fun ColumnScope.HomeMenuSheet(
     onCustomiseExplore: () -> Unit,
     onNavigateToRepos: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onScanQr: () -> Unit,
     onClose: () -> Unit,
 ) {
+    if (LocalContext.current.canScanQrCodes()) {
+        ActionSettingItem(
+            title = stringResource(R.string.scan_qr),
+            description = stringResource(R.string.home_menu_scan_summary),
+            onClick = {
+                onClose()
+                onScanQr()
+            },
+            icon = painterResource(R.drawable.ic_tabler_qrcode),
+        )
+    }
     ActionSettingItem(
         title = stringResource(R.string.explore_carousels_title),
         description = stringResource(R.string.explore_carousels_DESC),
@@ -2189,7 +2227,7 @@ private fun LazyGridScope.expandedAppItems(
             app = app,
             isInstalled = app.packageName.name in installedPackages,
             onClick = { onAppClick(app.packageName.name) },
-            modifier = Modifier.restoreFocusTarget(
+            modifier = Modifier.animateItem().restoreFocusTarget(
                 restoreFocusId == "app:${app.packageName.name}",
                 restoreRequester,
             ),
@@ -2197,7 +2235,7 @@ private fun LazyGridScope.expandedAppItems(
     }
     if (onSeeAll != null) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "exp-$key-see-all", contentType = "see-all") {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.animateItem().fillMaxWidth(), contentAlignment = Alignment.Center) {
                 TextButton(onClick = onSeeAll, modifier = Modifier.tvFocusScale()) {
                     Text(stringResource(R.string.discover_see_all))
                 }
@@ -2230,7 +2268,7 @@ private fun LazyGridScope.recommendedVictorAppItems(
                 app = entry.app,
                 isInstalled = entry.app.packageName.name in installedPackages,
                 onClick = { onAppClick(entry.app.packageName.name) },
-                modifier = Modifier.restoreFocusTarget(
+                modifier = Modifier.animateItem().restoreFocusTarget(
                     restoreFocusId == "app:${entry.app.packageName.name}",
                     restoreRequester,
                 ),
@@ -2239,7 +2277,7 @@ private fun LazyGridScope.recommendedVictorAppItems(
                 app = entry.app,
                 isInstalled = entry.app.key in externalInstalledKeys,
                 onClick = { onExternalAppClick(entry.app.key) },
-                modifier = Modifier.restoreFocusTarget(
+                modifier = Modifier.animateItem().restoreFocusTarget(
                     restoreFocusId == "ext:${entry.app.key}",
                     restoreRequester,
                 ),

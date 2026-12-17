@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looker.droidify.R
+import com.looker.droidify.compose.components.TvInitialFocus
+import com.looker.droidify.compose.components.rememberTvEnterContent
 import com.looker.droidify.compose.components.TvOverscan
 import com.looker.droidify.compose.components.lazySectionCard
 import com.looker.droidify.compose.components.tvFocusFill
@@ -200,6 +202,27 @@ fun TvRepoListScreen(
     var selectedTab by rememberSaveable { mutableStateOf(RepoTab.EXTERNAL) }
     val listStates = RepoTab.entries.map { rememberLazyListState() }
     val tabFocus = remember { FocusRequester() }
+    // Removing a source takes its row, and the focus with it: the row after it (the one before, for the
+    // last) takes the focus over once the removed one is gone, so the remote stays in the list.
+    val externalRowKeys = regularAccounts.map { "acc-${it.key}" } + regularExternalApps.map { "ext-${it.key}" }
+    var focusHandover by remember { mutableStateOf<FocusHandover?>(null) }
+    val removeKeepingFocus: (String, () -> Unit) -> Unit = { rowKey, remove ->
+        val index = externalRowKeys.indexOf(rowKey)
+        focusHandover = FocusHandover(
+            removed = rowKey,
+            next = externalRowKeys.getOrNull(index + 1) ?: externalRowKeys.getOrNull(index - 1),
+        )
+        remove()
+    }
+    val takesFocus: (String) -> Boolean = { rowKey ->
+        focusHandover?.let { it.next == rowKey && it.removed !in externalRowKeys } == true
+    }
+    // A handover whose row never came (it is out of the list's window) must not catch a later one.
+    LaunchedEffect(focusHandover) {
+        if (focusHandover == null) return@LaunchedEffect
+        delay(FOCUS_HANDOVER_MS)
+        focusHandover = null
+    }
     // One of Omnify's own picks: opened and turned on or off, never edited, sent or removed.
     val curatedSourceRow: @Composable (ExternalApp) -> Unit = { app ->
         TvSourceRow(
@@ -213,16 +236,10 @@ fun TvRepoListScreen(
         )
     }
 
-    // Android TV must always land the D-pad focus somewhere on entry, or a remote press with nothing
-    // focused times out input dispatch and kills the app. Retried briefly because the list isn't laid
-    // out on the very first frame.
+    // Opens on the sidebar, on the tab shown, as the home does.
+    TvInitialFocus(tabFocus)
     val contentFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        repeat(20) {
-            if (runCatching { contentFocus.requestFocus() }.isSuccess) return@LaunchedEffect
-            delay(50)
-        }
-    }
+    val enterContent = rememberTvEnterContent(contentFocus)
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TvAccentBackground()
@@ -242,7 +259,7 @@ fun TvRepoListScreen(
                         label = stringResource(tab.label),
                         selected = tab == selectedTab,
                         modifier = if (tab == selectedTab) Modifier.focusRequester(tabFocus) else Modifier,
-                    ) { selectedTab = tab }
+                    ) { selectedTab = tab; enterContent() }
                 }
                 Spacer(Modifier.weight(1f))
                 TvRailSyncButton(
@@ -301,7 +318,11 @@ fun TvRepoListScreen(
                                         onOpen = { onAccountClick(account.key) },
                                         onToggle = { externalViewModel.setAccountEnabled(account, !account.enabled) },
                                         onRescan = { externalViewModel.rescanAccount(account) },
-                                        onRemove = { externalViewModel.removeAccount(account) },
+                                        onRemove = {
+                                            removeKeepingFocus("acc-${account.key}") { externalViewModel.removeAccount(account) }
+                                        },
+                                        takeFocus = takesFocus("acc-${account.key}"),
+                                        onFocusTaken = { focusHandover = null },
                                     )
                                 }
                             }
@@ -314,7 +335,9 @@ fun TvRepoListScreen(
                                         onToggle = { externalViewModel.setSourceEnabled(app, !app.enabled) },
                                         onEdit = { editingExternal = app },
                                         onSend = { sendingExternal = app },
-                                        onRemove = { externalViewModel.remove(app.key) },
+                                        onRemove = { removeKeepingFocus("ext-${app.key}") { externalViewModel.remove(app.key) } },
+                                        takeFocus = takesFocus("ext-${app.key}"),
+                                        onFocusTaken = { focusHandover = null },
                                     )
                                 }
                             }
@@ -535,9 +558,15 @@ private fun TvManagementRow(
     subtitle: @Composable () -> Unit,
     extraMenuItems: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     progress: (@Composable () -> Unit)? = null,
+    // The row after a removed one: it takes the focus the removed row held (see TvRepoListScreen).
+    takeFocus: Boolean = false,
+    onFocusTaken: () -> Unit = {},
 ) {
     val contentAlpha = if (enabled) 1f else 0.4f
     val toggleFocus = remember { FocusRequester() }
+    LaunchedEffect(takeFocus) {
+        if (takeFocus && runCatching { toggleFocus.requestFocus() }.isSuccess) onFocusTaken()
+    }
     Column(
         // A focusGroup (never itself focused) so the row-toggle target and the overflow menu are true
         // siblings the remote moves between — a focusable parent containing focusable children breaks
@@ -689,9 +718,13 @@ private fun TvSourceRow(
     onEdit: (() -> Unit)?,
     onSend: (() -> Unit)?,
     onRemove: (() -> Unit)?,
+    takeFocus: Boolean = false,
+    onFocusTaken: () -> Unit = {},
 ) {
     TvManagementRow(
         onOpen = onOpen,
+        takeFocus = takeFocus,
+        onFocusTaken = onFocusTaken,
         enabled = app.enabled,
         onToggle = onToggle,
         icon = { ExternalAppIcon(app = app, isInstalled = isInstalled, size = 56.dp) },
@@ -748,9 +781,13 @@ private fun TvAccountRow(
     onToggle: () -> Unit,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
+    takeFocus: Boolean = false,
+    onFocusTaken: () -> Unit = {},
 ) {
     TvManagementRow(
         onOpen = onOpen,
+        takeFocus = takeFocus,
+        onFocusTaken = onFocusTaken,
         enabled = account.enabled,
         onToggle = onToggle,
         icon = {
@@ -809,3 +846,9 @@ private fun TvAccountRow(
         },
     )
 }
+
+/** A removed row of the sources list ([removed]) and the one that takes over its focus ([next]), by row key. */
+private class FocusHandover(val removed: String, val next: String?)
+
+/** How long a focus handover waits for its row before it is dropped. */
+private const val FOCUS_HANDOVER_MS = 1_500L

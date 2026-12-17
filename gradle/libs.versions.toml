@@ -1,17 +1,18 @@
 [versions]
 desugaring = "2.1.5"
-# Tied to the Gradle wrapper, which this cannot move without: 9.1.0 needed Gradle 9.3.1, 9.3.1 needs
-# 9.5.0, and the wrapper is on 9.5.1 for that reason. This is also what raises the ceiling on
-# compileSdk, since an AGP only knows the API levels of its day (9.1.0 stopped at 36, 9.3.1 knows 37).
-agp = "9.3.1"
+# Tied to the Gradle wrapper (9.9.4 now), which this cannot move without. This is also what raises the
+# ceiling on compileSdk, since an AGP only knows the API levels of its day (9.1.0 stopped at 36, 9.3.1
+# and later know 37).
+agp = "9.5.3"
 material = "1.14.0"
-material-color-utilities = "6.0.0"
+material-color-utilities = "6.1.0"
 activity = "1.13.0"
-app-compat = "1.7.1"
-core = "1.19.0"
+app-compat = "1.8.0"
+core = "1.19.1"
+# Held at 1.2.1: 1.3.0 raises its minSdk to 24, which would drop this app's Android 6 support.
 datastore = "1.2.1"
-fragment = "1.8.9"
-lifecycle = "2.11.0"
+fragment = "1.9.1"
+lifecycle = "2.11.1"
 recycler-view = "1.4.0"
 # Held at 2.6.2 to match Room. room-runtime 2.8.4 declares androidx.sqlite 2.6.2 exactly, so raising
 # this alone would run Room against a version it was never built against, and Gradle resolves to the
@@ -21,6 +22,7 @@ sqlite = "2.6.2"
 test-ext = "1.3.0"
 test-rules = "1.7.0"
 test-runner = "1.7.0"
+# Held at 2.11.2: 2.12.0 raises its minSdk to 24, which would drop this app's Android 6 support.
 work = "2.11.2"
 profileinstaller = "1.4.1"
 # Held at 3.4.0, which is the release built against Kotlin 2.3.10, exactly the compiler here. Each
@@ -30,21 +32,21 @@ profileinstaller = "1.4.1"
 # Kotlin does.
 coil = "3.4.0"
 leakcanary = "2.14"
-hilt = "2.60.1"
+hilt = "2.61"
 # Unrelated to the dagger `hilt` version above, which the two version refs make easy to confuse: they
 # release on their own schedules.
 hiltExt = "1.4.0"
 kotlin = "2.3.21"
 coroutines = "1.11.0"
 datetime = "0.8.0"
-serialization = "1.11.0"
+serialization = "1.13.0"
 # Moves with Kotlin, never alone: KSP's last digit is its own, but each release is built against one
-# Kotlin (2.3.7 through 2.3.11 all against 2.3.20). 2.3.11 is the newest of the 2.3 series, and there
+# Kotlin (2.3.7 through 2.3.15 all against 2.3.20). 2.3.15 is the newest of the 2.3 series, and there
 # is no 2.4 series at all, which is what holds Kotlin here.
-ksp = "2.3.11"
-ktor = "3.5.2"
+ksp = "2.3.15"
+ktor = "3.6.2"
 libsu = "6.0.0"
-room = "2.8.4"
+room = "2.8.5"
 # Held at 13.0.0 on purpose. Every 13.1.x raises its own minSdk to 24, which would drop this app's
 # Android 6 support, and makes Shizuku.newProcess private, which ShizukuInstaller.exec() is built on
 # (already deprecated there, with no drop-in replacement: Shizuku's own answer is a bound AIDL user
@@ -55,21 +57,23 @@ image-viewer = "1.0.1"
 mlkit-translate = "17.0.3"
 mlkit-langid = "17.0.6"
 translate-kit = "0.1.0"
-commonmark = "0.30.0"
-junit-jupiter = "6.1.2"
-robolectric = "4.16.1"
+commonmark = "0.33.0"
+# 1.6: the last CameraX to run on Android 6, which Omnify still does (1.7 needs Android 7).
+camerax = "1.6.2"
+zxing = "3.5.4"
+junit-jupiter = "6.1.3"
+robolectric = "4.18.1"
 test-core = "1.7.0"
 arch-core-testing = "2.2.0"
-mockk = "1.14.11"
+mockk = "1.14.13"
 turbine = "1.2.1"
-compose-bom = "2026.06.01"
-# Held at alpha18, and no longer for the compileSdk reason: this version is what actually decides the
-# compose-ui/foundation/runtime version, since material3 requires a far newer one than the BOM pins
-# (1.4.0 there) and the higher of the two wins. alpha18 asks for 1.11.0-beta02, which the BOM's stable
-# 1.11.4 beats, so ui lands on a stable release. Every alpha above it asks for a 1.12.0 pre-release
-# instead, which no BOM beats yet, so taking one would quietly move the whole of Compose off stable.
-# It moves when a BOM ships 1.12.0 final.
-compose-material = "1.5.0-alpha18"
+# Held at 2026.09.00 (Compose 1.12.1): every BOM after it carries Compose 1.13, whose libraries raise their
+# minSdk to 24, which would drop this app's Android 6 support. Material 3 1.5.0 asks for Compose 1.12.0.
+compose-bom = "2026.09.00"
+# Held at alpha25, the last Material 3 that runs on Android 6: from alpha26 on, and in the 1.5.0 stable, its
+# minSdk is 24. It also decides the compose-ui/foundation/runtime version when higher than the BOM's.
+compose-material = "1.5.0-alpha25"
+# Held at 2.9.8: 2.10 raises its minSdk to 24, which would drop this app's Android 6 support.
 compose-navigation = "2.9.8"
 detekt = "1.23.8"
 # Held at 0.4.25, the last release built against detekt 1.23.8 (the version above, and the newest
@@ -133,6 +137,10 @@ mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref 
 mlkit-language-id = { group = "com.google.mlkit", name = "language-id", version.ref = "mlkit-langid" }
 translate-kit = { group = "com.duckduckgo.translatekit", name = "translate-kit-android", version.ref = "translate-kit" }
 commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
+camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camerax-compose = { group = "androidx.camera", name = "camera-compose", version.ref = "camerax" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 commonmark-ext-gfm-tables = { group = "org.commonmark", name = "commonmark-ext-gfm-tables", version.ref = "commonmark" }
 commonmark-ext-gfm-strikethrough = { group = "org.commonmark", name = "commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
 commonmark-ext-autolink = { group = "org.commonmark", name = "commonmark-ext-autolink", version.ref = "commonmark" }
