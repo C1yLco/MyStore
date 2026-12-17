@@ -51,6 +51,9 @@ class RepoCatalogue @Inject constructor(
     suspend fun save(repoId: Int, fingerprint: Fingerprint, index: IndexV2): Boolean {
         lock.withLock {
             if (!settingsRepository.isRepoEnabled(repoId)) return false
+            // A v1 fallback or a concurrent sync may have fetched an older snapshot.
+            val current = repoDao.getRepo(repoId)?.timestamp
+            check(current == null || index.repo.timestamp >= current) { "Index predates the saved catalogue" }
             indexDao.insertIndex(fingerprint = fingerprint, index = index, expectedRepoId = repoId)
             return true
         }

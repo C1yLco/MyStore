@@ -5,9 +5,19 @@ import android.content.pm.PackageManager
 import com.looker.droidify.data.InstalledRepository
 import com.looker.droidify.model.InstalledItem
 import com.looker.droidify.utility.common.extension.calculateHash
+import com.looker.droidify.utility.common.extension.getInstalledPackagesCompat
 import com.looker.droidify.utility.common.extension.getPackageInfoCompat
 import com.looker.droidify.utility.common.extension.singleSignature
 import com.looker.droidify.utility.common.extension.versionCodeCompat
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+// A slow startup scan must not overwrite a package change that arrived while hashing certificates.
+private val installedSync = Mutex()
+
+suspend fun InstalledRepository.syncAllInstalled(packageManager: PackageManager) = installedSync.withLock {
+    packageManager.getInstalledPackagesCompat()?.map { it.toInstalledItem() }?.let { putAll(it) }
+}
 
 fun PackageInfo.toInstalledItem(): InstalledItem {
     val signatureString = singleSignature?.calculateHash().orEmpty()
@@ -34,8 +44,11 @@ fun PackageInfo.toInstalledItem(): InstalledItem {
  * success. The installer runs it without waiting for the broadcast, which the system delivers on its
  * own schedule and can hold back for seconds, longest of all right after a batch of updates.
  */
-suspend fun InstalledRepository.syncInstalled(packageManager: PackageManager, packageName: String): InstalledItem? {
+suspend fun InstalledRepository.syncInstalled(
+    packageManager: PackageManager,
+    packageName: String,
+): InstalledItem? = installedSync.withLock {
     val installed = packageManager.getPackageInfoCompat(packageName)?.toInstalledItem()
     if (installed != null) put(installed) else delete(packageName)
-    return installed
+    installed
 }

@@ -25,6 +25,7 @@ import com.looker.droidify.data.model.Repo
 import com.looker.droidify.data.model.selectForDevice
 import com.looker.droidify.data.offeredUnder
 import com.looker.droidify.data.preferringInstalledKey
+import com.looker.droidify.data.catalogueReleaseAdvances
 import com.looker.droidify.data.signerMismatch
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.ExternalAppRepository
@@ -269,8 +270,17 @@ class UpdateAllWorker @AssistedInject constructor(
         // Asked again once downloaded, and of the device itself rather than the installed-apps table,
         // which only catches up a moment after an install: the app may have been updated by hand, from
         // its own page, during the download.
-        val installedNow = applicationContext.packageManager.getPackageInfoCompat(packageName)?.versionCodeCompat
-        if (installedNow != null && installedNow >= pkg.manifest.versionCode) {
+        val installedNow = applicationContext.packageManager.getPackageInfoCompat(packageName)
+        val alreadyCurrent = installedNow != null && (
+            installedNow.versionCodeCompat >= pkg.manifest.versionCode ||
+                !catalogueReleaseAdvances(
+                    installedNow.versionName,
+                    installedNow.singleSignature?.calculateHash(),
+                    pkg.manifest.versionName,
+                    pkg.manifest.signer,
+                )
+            )
+        if (alreadyCurrent) {
             logSkippedAsUpToDate()
             return
         }

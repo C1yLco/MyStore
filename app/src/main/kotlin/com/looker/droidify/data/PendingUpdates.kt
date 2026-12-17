@@ -33,8 +33,15 @@ data class PendingUpdateSet(
     /** Each package with an update waiting, with the version code installed when that was worked out. */
     val catalogue: Map<String, Long>,
     val external: List<ExternalApp>,
+    // A new offer must reach collectors even when the installed codes and package set stay the same.
+    val offers: Map<String, SuggestedVersion>,
 ) {
     val cataloguePackages: Set<String> get() = catalogue.keys
+
+    fun withOfferedVersions(rows: List<AppMinimal>): List<AppMinimal> = rows.map { row ->
+        val offer = offers[row.packageName.name] ?: return@map row
+        row.copy(suggestedVersion = offer.versionName)
+    }
 
     /** How many apps are waiting, whatever a screen's own search or filter happens to show of them. */
     val count: Int get() = cataloguePackages.size + external.size
@@ -85,7 +92,7 @@ class PendingUpdates @Inject constructor(
     ) { _, _, _, _, _ -> }
         .mapLatest {
             val sides = sides()
-            PendingUpdateSet(catalogueUpdates(sides), externalApps(sides)).also { pending ->
+            pendingSet(sides, externalApps(sides)).also { pending ->
                 if (BuildConfig.TRACES) {
                     Log.d(TAG, "pending: ${pending.cataloguePackages} + ${pending.external.map { it.key }}")
                 }
@@ -104,9 +111,10 @@ class PendingUpdates @Inject constructor(
      * another to the source it really came from is how that becomes a silent downgrade.
      */
     suspend fun catalogueApps(): List<AppMinimal> {
-        val updatable = cataloguePackages()
-        if (updatable.isEmpty()) return emptyList()
-        return appRepository.apps(sortOrder = SortOrder.NAME, packageNames = updatable.toList())
+        val pending = pendingSet(sides(), emptyList())
+        if (pending.cataloguePackages.isEmpty()) return emptyList()
+        val rows = appRepository.apps(sortOrder = SortOrder.NAME, packageNames = pending.cataloguePackages.toList())
+        return pending.withOfferedVersions(rows)
     }
 
     /** The package names [catalogueApps] lists: the catalogue half of everything waiting. */
@@ -133,6 +141,11 @@ class PendingUpdates @Inject constructor(
             suggested = suggested,
             externallyOwned = externallySourcedPackages(installedSigners, suggested, followed),
         )
+    }
+
+    private fun pendingSet(sides: Sides, external: List<ExternalApp>): PendingUpdateSet {
+        val updates = catalogueUpdates(sides)
+        return PendingUpdateSet(updates, external, updates.keys.associateWith { sides.suggested.getValue(it) })
     }
 
     /** [cataloguePackages], each with the version code installed. */

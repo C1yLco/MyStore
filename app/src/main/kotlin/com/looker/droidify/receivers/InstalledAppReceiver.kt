@@ -16,11 +16,15 @@ class InstalledAppReceiver(
 ) : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+            return
+        }
         val packageName =
             intent.data?.let { if (it.scheme == "package") it.schemeSpecificPart else null }
         if (packageName != null) {
             when (intent.action.orEmpty()) {
                 Intent.ACTION_PACKAGE_ADDED,
+                Intent.ACTION_PACKAGE_REPLACED,
                 Intent.ACTION_PACKAGE_REMOVED,
                 -> scope.launch { installedRepository.syncInstalled(packageManager, packageName) }
             }
