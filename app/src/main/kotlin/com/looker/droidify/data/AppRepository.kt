@@ -380,6 +380,19 @@ fun catalogueBuildIsOlder(installedVersionName: String?, catalogueVersionName: S
     return compareVersionStrings(catalogue, installed) < 0
 }
 
+/** Different signers can number the same release differently. A higher code alone doesn't
+ *  justify uninstalling the current copy to switch keys for the very same named release. */
+fun catalogueReleaseAdvances(
+    installedName: String?,
+    installedSigner: String?,
+    offeredName: String,
+    offeredSigners: Collection<String>,
+): Boolean {
+    if (catalogueBuildIsOlder(installedName, offeredName)) return false
+    return offeredName.isBlank() || installedName?.trim() != offeredName.trim() ||
+        !signerMismatch(installedSigner, offeredSigners)
+}
+
 /**
  * Whether a tracked external source, rather than the catalogue entry that happens to share the package
  * name, is responsible for the copy of that package on the device. Only ever asked about an installed
@@ -450,7 +463,9 @@ fun hasCatalogueUpdate(
 ): Boolean {
     if (installedVersionCode == null || suggested == null) return false
     if (installedFromExternalSource) return false
-    if (catalogueBuildIsOlder(installedVersionName, suggested.versionName)) return false
+    if (!catalogueReleaseAdvances(installedVersionName, installedSigner, suggested.versionName, suggested.signers)) {
+        return false
+    }
     if (suggested.versionCode <= installedVersionCode) return false
     // signerMismatch is the one shared definition of this comparison (see InstalledIdentityRepository).
     return !(signerMismatch(installedSigner, suggested.signers) && isSystemApp())

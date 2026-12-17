@@ -1,8 +1,6 @@
 package com.looker.droidify.sync.v2
 
 import android.content.Context
-import android.util.Log
-import com.looker.droidify.BuildConfig
 import com.looker.droidify.data.encryption.sha256Hex
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.network.Downloader
@@ -99,7 +97,6 @@ class EntrySyncable(
                         repo = repo,
                         url = indexPath,
                         fileName = "diff_${repo.versionInfo?.timestamp}.json",
-                        diff = true,
                         // Fetch the diff into a clean file too, so a re-download never appends onto a
                         // partial/stale diff and corrupts it.
                         clean = true,
@@ -108,29 +105,18 @@ class EntrySyncable(
                             block(SyncState.IndexDownload.Progress(repo.id, percent))
                         },
                     )
+                    check(diffFile.matches(diffRef)) { "Diff does not match the signed entry" }
                     beforeReading()
-                    indexFile
-                        .takeIf { it.exists() && it.length() > 0 }
-                        ?.let { indexFile ->
-                            IndexV2Merger(indexFile).use { merger ->
-                                merger.processDiff(
-                                    diffStream = diffFile.inputStream(),
-                                    diffBaseTimestamp = repo.versionInfo?.timestamp,
-                                ).let {
-                                    if (BuildConfig.TRACES) {
-                                        Log.d(
-                                            "EntrySyncable",
-                                            "merged diff file $diffFile, success = $it, indexFile = $indexFile.",
-                                        )
-                                    }
-                                }
-                            }
-                            // Streamed for the same reason as the full index below: the merged index
-                            // is just as large.
-                            indexFile.inputStream().buffered().use { stream ->
-                                JsonParser.decodeFromStream<IndexV2>(stream)
-                            }
-                        }
+                    IndexV2Merger(indexFile).use { merger ->
+                        val changed = merger.processDiff(
+                            diffStream = diffFile.inputStream(),
+                            diffBaseTimestamp = repo.versionInfo?.timestamp,
+                        )
+                        check(changed) { "Diff did not advance the index" }
+                    }
+                    indexFile.inputStream().buffered().use { stream ->
+                        JsonParser.decodeFromStream<IndexV2>(stream)
+                    }.also { check(it.repo.timestamp == entry.timestamp) }
                 } catch (t: Throwable) {
                     t.exceptCancellation()
                     DiagnosticLog.log(
@@ -159,6 +145,7 @@ class EntrySyncable(
                     return@withContext
                 }
             }
+            check(indexV2.repo.timestamp == entry.timestamp) { "Index timestamp differs from the signed entry" }
             block(SyncState.JsonParsing.Success(repo.id, fingerprint, indexV2))
         } catch (t: Throwable) {
             block(SyncState.IndexDownload.Failure(repo.id, t))

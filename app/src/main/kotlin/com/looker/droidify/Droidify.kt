@@ -38,11 +38,10 @@ import com.looker.droidify.utility.common.SdkCheck
 import com.looker.droidify.utility.common.applicationLocale
 import com.looker.droidify.utility.common.cache.Cache
 import com.looker.droidify.utility.common.extension.getDrawableCompat
-import com.looker.droidify.utility.common.extension.getInstalledPackagesCompat
 import com.looker.droidify.utility.common.localeCodeForTag
 import com.looker.droidify.utility.diagnostics.DiagnosticLog
 import com.looker.droidify.utility.diagnostics.StorageReport
-import com.looker.droidify.utility.extension.toInstalledItem
+import com.looker.droidify.utility.extension.syncAllInstalled
 import com.looker.droidify.work.AutoUpdateWorker
 import com.looker.droidify.work.CleanUpWorker
 import com.looker.droidify.work.DownloadStatsWorker
@@ -131,24 +130,16 @@ class Droidify : Application(), SingletonImageLoader.Factory, Configuration.Prov
     }
 
     private fun listenApplications() {
-        // Every installed package with its signing certificates, each hashed: a large binder call and
-        // real CPU work, kept off the main thread so it no longer delays the first frame.
-        appScope.launch(Dispatchers.IO) {
-            packageManager
-                .getInstalledPackagesCompat()
-                ?.map { it.toInstalledItem() }
-                ?.let { installedRepository.putAll(it) }
-        }
-        appScope.launch {
-            registerReceiver(
-                InstalledAppReceiver(packageManager, installedRepository, appScope),
-                IntentFilter().apply {
-                    addAction(Intent.ACTION_PACKAGE_ADDED)
-                    addAction(Intent.ACTION_PACKAGE_REMOVED)
-                    addDataScheme("package")
-                },
-            )
-        }
+        registerReceiver(
+            InstalledAppReceiver(packageManager, installedRepository, appScope),
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            },
+        )
+        appScope.launch(Dispatchers.IO) { installedRepository.syncAllInstalled(packageManager) }
     }
 
     /**

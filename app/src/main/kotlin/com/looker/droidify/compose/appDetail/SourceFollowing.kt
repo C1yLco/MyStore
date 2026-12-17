@@ -64,7 +64,7 @@ import com.looker.droidify.compose.components.VersionsCardHeaderPadding
 import com.looker.droidify.compose.components.tvFocusScale
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
 import com.looker.droidify.data.FollowedSource
-import com.looker.droidify.data.catalogueBuildIsOlder
+import com.looker.droidify.data.catalogueReleaseAdvances
 import com.looker.droidify.data.model.Package
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.data.model.selectForDevice
@@ -616,7 +616,12 @@ internal fun followRequestOf(
             size = target?.apk?.size?.toString(),
             signing = signingMatch(installed.signer, target?.manifest?.signer.orEmpty()),
             installsNow = target != null &&
-                !catalogueBuildIsOlder(installed.version, target.manifest.versionName) &&
+                catalogueReleaseAdvances(
+                    installed.version,
+                    installed.signer,
+                    target.manifest.versionName,
+                    target.manifest.signer,
+                ) &&
                 target.manifest.versionCode > installed.versionCode,
             currentSource = currentSource,
             systemApp = installed.isSystemApp,

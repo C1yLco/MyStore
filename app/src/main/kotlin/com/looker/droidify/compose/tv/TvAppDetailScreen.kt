@@ -71,7 +71,7 @@ import com.looker.droidify.compose.appDetail.PrimaryActions
 import com.looker.droidify.compose.appList.AppMinimalIcon
 import com.looker.droidify.compose.appDetail.components.PackageItem
 import com.looker.droidify.compose.components.InstallConflictDialog
-import com.looker.droidify.data.catalogueBuildIsOlder
+import com.looker.droidify.data.catalogueReleaseAdvances
 import com.looker.droidify.data.model.Package
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.installer.model.InstallState
@@ -236,7 +236,12 @@ fun TvAppDetailScreen(
                 val updateAvailable = externalUpdate != null || (
                     !externallySourced && installedVersionCode != null &&
                         updatePackage != null &&
-                        !catalogueBuildIsOlder(installedInfo?.version, updatePackage.manifest.versionName) &&
+                        catalogueReleaseAdvances(
+                            installedInfo?.version,
+                            installedSignerRaw,
+                            updatePackage.manifest.versionName,
+                            updatePackage.manifest.signer,
+                        ) &&
                         installedVersionCode < updatePackage.manifest.versionCode
                     )
                 val sourceNote = catalogueSourceNote(viewModel)

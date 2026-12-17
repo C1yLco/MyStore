@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.looker.droidify.data.model.Fingerprint
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.network.validation.invalid
+import com.looker.droidify.sync.common.INDEX_V2_NAME
 import com.looker.droidify.sync.common.Izzy
 import com.looker.droidify.sync.common.assets
 import com.looker.droidify.sync.common.benchmark
@@ -35,7 +36,7 @@ class EntrySyncableTest {
     ): Pair<Fingerprint, IndexV2?>? {
         var finger: Fingerprint? = null
         var index: IndexV2? = null
-        syncable.sync(repo) { state ->
+        syncable.sync(repo, beforeReading = {}) { state ->
             if (state is SyncState.JsonParsing.Success) {
                 finger = state.fingerprint
                 index = state.index
@@ -67,7 +68,7 @@ class EntrySyncableTest {
     @Test
     fun benchmark_sync_full() = runTest(dispatcher) {
         val output = benchmark(10) {
-            measureTimeMillis { syncable.sync(repo) { /* no-op */ } }
+            measureTimeMillis { syncable.sync(repo, beforeReading = {}) { /* no-op */ } }
         }
         println(output)
     }
@@ -100,15 +101,14 @@ class EntrySyncableTest {
 
     @Test
     fun check_if_patch_applies() = runTest(dispatcher) {
-        // Downloads old index file as the index file does not exist
-        val (fingerprint1, index1) = syncAndGet(syncable, repo) ?: fail("Result should not be null")
-        assert(index1 != null)
+        // Seed the old base directly. The signed entry describes only the updated full index.
+        FakeDownloader.downloadIndex(context, repo, INDEX_V2_NAME, "index-v2-old.json", clean = true)
         // Downloads the diff as the index file exists and is older than entry version
         val (fingerprint2, index2) = syncAndGet(
             syncable,
             repo.copy(
                 versionInfo = repo.versionInfo?.copy(
-                    timestamp = index1!!.repo.timestamp,
+                    timestamp = 1725731263000L,
                 ),
             ),
         ) ?: fail("Result should not be null")
@@ -145,7 +145,7 @@ class EntrySyncableTest {
             index2NonNull.repo.categories.keys.sorted(),
         )
 
-        assertEquals(fingerprint1, fingerprint2)
+        assertEquals(repo.fingerprint, fingerprint2)
         assertEquals(fingerprint2, fingerprint3)
     }
 }
