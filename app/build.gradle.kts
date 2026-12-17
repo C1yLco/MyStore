@@ -4,8 +4,6 @@ import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.DetektCreateBaselineTask
 import java.io.File
 import java.util.Properties
-import org.gradle.api.provider.ValueSource
-import org.gradle.api.provider.ValueSourceParameters
 
 plugins {
     alias(libs.plugins.android.application)
@@ -100,11 +98,6 @@ if (hasReleaseSigning && releaseKeystore?.isFile != true) {
     )
 }
 
-// Bump this on every published build, and specifically its dotted part: an external source's update
-// check reads the version out of the release tag / APK name and stops at the first hyphen, so a new
-// "-beta.N" on its own reads as the same version and no update is offered.
-val latestVersionName = "1.0.9"
-
 /** See the SIMULATE_CHANNEL_SWITCH build config field below. Read as a Gradle property rather than
  *  written into this file, so trying it out leaves nothing behind to remember to switch back off. */
 val simulateChannelSwitch: Boolean =
@@ -117,7 +110,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.omnify.vroot"
+        applicationId = "com.c1ylco.mystore"
         minSdk = 23
         // Spelled out rather than left to default, which is not the harmless omission it looks like:
         // AGP falls back to compileSdk when this is unset, so raising compileSdk to 37 silently moved
@@ -128,9 +121,11 @@ android {
         // changes nothing at all, it just stops the number from following a build setting around.
         // Raising it is a deliberate decision with its own testing, not a side effect.
         targetSdk = 36
-        versionName = latestVersionName
-        // Only where there is no git history to number debug from (see buildMinute below).
-        versionCode = 1008
+        // MyStore release numbering: two-part X.Y, +0.1 and versionCode +1 on every release. Both lines
+        // are rewritten by the unified release script (release.sh) in its version-bump PR, so keep each
+        // one a plain literal on its own line. Debug still numbers itself from its commit (see below).
+        versionCode = 1
+        versionName = "0.9"
 
         testInstrumentationRunner = "com.looker.droidify.TestRunner"
     }
@@ -240,12 +235,12 @@ android {
         }
         all {
             // Only the beta channel's own pre-release tag belongs in VERSION_NAME (see the "beta"
-            // build type above): release, trial and debug all track latestVersionName as-is.
+            // build type above): release, trial and debug all track defaultConfig.versionName as-is.
             val suffix = if (name == "beta") versionNameSuffix.orEmpty() else ""
             buildConfigField(
                 type = "String",
                 name = "VERSION_NAME",
-                value = "\"v$latestVersionName$suffix\"",
+                value = "\"v${defaultConfig.versionName}$suffix\"",
             )
             // Makes this build behave as a beta that has just seen the stable build published, so the
             // move between the two (see ChannelMigration) can be walked through end to end without
@@ -335,21 +330,7 @@ android {
     }
 }
 
-/**
- * The minutes since the start of 2025, read again on every build, configuration cache included. It is
- * the versionCode of every build but debug, which is numbered from its commit (see commitMinute):
- * Android refuses to install over a build whose versionCode isn't lower, and an update repository only
- * offers a higher one, so each published APK has to carry a new, higher number. Taken from the clock,
- * nobody has to remember to raise it and no file changes.
- * Already far above the last hand-set number (1008), and within Android's limit for thousands of years.
- */
-abstract class BuildMinute : ValueSource<Int, ValueSourceParameters.None> {
-    override fun obtain(): Int = (System.currentTimeMillis() / 60_000 - 28_928_160).toInt()
-}
-
-val buildMinute = providers.of(BuildMinute::class.java) {}
-
-// Debug is numbered the same way from its last commit instead: a number changing on every run made each
+// Debug is numbered from its last commit (minutes since the start of 2025): a number changing on every run made each
 // run recompile more (measured: 64 s instead of 50 s for a one-file change), while one that changes with
 // each commit still lets a debug build sent to a repository update the one before it, and a build of the
 // same commit from Android Studio install over it.
@@ -366,8 +347,10 @@ androidComponents {
             // output.versionName is the fully-resolved per-variant name (defaultConfig.versionName
             // plus that build type's own versionNameSuffix, e.g. beta's "-beta.2"), so the file name
             // always matches what the build type actually is without repeating that logic here.
-            (output as? VariantOutputImpl)?.outputFileName?.set(output.versionName.map { "Omnify-v$it.apk" })
-            output.versionCode.set(if (variant.buildType == "debug") commitMinute else buildMinute)
+            (output as? VariantOutputImpl)?.outputFileName?.set(output.versionName.map { "MyStore-v$it.apk" })
+            // Release, beta and trial keep defaultConfig.versionCode, which the release script bumps and
+            // then checks in the signed APK; only debug is renumbered from its commit.
+            if (variant.buildType == "debug") output.versionCode.set(commitMinute)
         }
     }
 }

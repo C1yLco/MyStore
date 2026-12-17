@@ -153,8 +153,12 @@ class MainComposeActivity : ComponentActivity() {
 
         // Seeded once on first run: Omnify's own repo as the active update channel, plus the developer's
         // whole GitHub account as a separate, opt-in (disabled) source.
+        // The developer of the original Omnify; his whole account stays an opt-in source below.
         private const val OMNIFY_SOURCE_OWNER = "Victor-root"
+        // Where this build (MyStore) is published and updates itself from.
+        private const val UPDATE_SOURCE_OWNER = "C1yLco"
         private const val OMNIFY_SOURCE_REPO = "Omnify"
+        private const val UPDATE_SOURCE_LABEL = "MyStore"
         private const val KEY_OMNIFY_SEED = "omnify_seed_v6"
         private const val KEY_TEST_REPO_ID = "test_repo_id"
         private const val KEY_OMNIFY_CURATED_MIGRATED = "omnify_curated_migrated_v1"
@@ -170,18 +174,18 @@ class MainComposeActivity : ComponentActivity() {
         private const val KEY_ADAPTIVE_ICON_RETRY_V1 = "adaptive_icon_retry_v1"
     }
 
-    /** Omnify's own repo (github.com/Victor-root/Omnify) as the built-in update channel, active by
+    /** This build's own repo (github.com/C1yLco/Omnify) as the built-in update channel, active by
      *  default. [packageName] is the *running* build's applicationId (BuildConfig.APPLICATION_ID), so the
      *  source reports the version actually installed — a debug build shows its own version instead of a
      *  stale seeded value or an unrelated stable install. [installedTag] tracks the release channel for
      *  update detection. */
     private fun omnifyUpdateSource(): ExternalApp = ExternalApp(
         provider = SourceProvider.GITHUB,
-        owner = OMNIFY_SOURCE_OWNER,
+        owner = UPDATE_SOURCE_OWNER,
         repo = OMNIFY_SOURCE_REPO,
         // Named after Omnify's public releases it follows, never after the running build ("Omnify Test",
         // "Omnify Beta"), and kept so: the installed app's own name would otherwise replace it.
-        label = OMNIFY_SOURCE_REPO,
+        label = UPDATE_SOURCE_LABEL,
         nameOverridden = true,
         packageName = BuildConfig.APPLICATION_ID,
         installedTag = BuildConfig.VERSION_NAME,
@@ -701,7 +705,7 @@ class MainComposeActivity : ComponentActivity() {
                 externalAppRepository.getApps()
                     .firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY && !it.nameOverridden }
                     ?.let { app ->
-                        externalAppRepository.upsertApp(app.copy(label = OMNIFY_SOURCE_REPO, nameOverridden = true))
+                        externalAppRepository.upsertApp(app.copy(label = UPDATE_SOURCE_LABEL, nameOverridden = true))
                     }
                 firstRunPrefs.edit().putBoolean(KEY_OMNIFY_LABEL_MIGRATED, true).apply()
             }

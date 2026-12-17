@@ -461,9 +461,9 @@ data class ExternalApp(
         get() = latestApkName?.let(::dottedVersionOrNull) ?: latestTag?.let(::dottedVersionOrNull)
 
     companion object {
-        /** Key of the built-in Omnify repo source (github.com/Victor-root/Omnify). Pinned to the top of
+        /** Key of the built-in update source (github.com/C1yLco/Omnify, MyStore's releases). Pinned to the top of
          *  the sources list and only toggleable (no edit/remove) since it's the app's own channel. */
-        const val OMNIFY_REPO_KEY = "GITHUB/Victor-root/Omnify"
+        const val OMNIFY_REPO_KEY = "GITHUB/C1yLco/Omnify"
 
         /** Between [repoKey] and [variant] in [key]. Never part of a repository path, so a key can
          *  always be told apart from the repository's own. */

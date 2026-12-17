@@ -24,7 +24,7 @@ import javax.inject.Inject
  * needs (adb's shell process is a different app to Android, and cannot reach an unexported one) never
  * ships. Remove once no longer needed.
  *
- *     adb shell am broadcast -a com.omnify.vroot.debug.FORCE_UPDATES_NOTIFICATION
+ *     adb shell am broadcast -a com.c1ylco.mystore.debug.FORCE_UPDATES_NOTIFICATION
  */
 @AndroidEntryPoint
 class ForceUpdatesNotificationReceiver : BroadcastReceiver() {
