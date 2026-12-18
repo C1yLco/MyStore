@@ -1323,7 +1323,7 @@ class ExternalApi @Inject constructor(
                 response.headers["Retry-After"]?.toLongOrNull(),
                 System.currentTimeMillis() / 1000,
             )
-            rateLimited = retryAt != null
+            rateLimited = retryAt != null || (status == 403 && remaining == 0)
             if (retryAt != null) cooldown = credential to retryAt
             when {
                 // githubAuthToken() != null is defensive, not load-bearing: GitHub only ever answers 401
