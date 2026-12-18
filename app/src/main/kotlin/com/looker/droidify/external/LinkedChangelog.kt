@@ -145,12 +145,15 @@ private fun githubProject(url: String?): LinkedChangelog.Releases? {
 private val tagPrefix = Regex("""^(?:[a-z][a-z0-9.]*[-_/ ])*(?:version[._ -]?|v)?(?=\d)""", RegexOption.IGNORE_CASE)
 
 /** Releases arrive newest first, with drafts already removed by ExternalApi. */
-internal fun List<Release>.changelogRelease(versionName: String?): Release? {
+internal fun List<Release>.changelogReleases(versionName: String?): List<Release> {
     val notes = filterNot { it.body.isNullOrBlank() }
     val version = versionName.orEmpty().trim().replaceFirst(tagPrefix, "")
-    return notes.firstOrNull {
-        version.isNotEmpty() && it.tag.trim().replaceFirst(tagPrefix, "").equals(version, ignoreCase = true)
-    } ?: notes.firstOrNull { !it.isPrerelease } ?: notes.firstOrNull()
+    if (version.isEmpty()) return notes
+    val match = notes.indexOfFirst {
+        it.tag.trim().replaceFirst(tagPrefix, "").equals(version, ignoreCase = true)
+    }
+    if (match <= 0) return notes
+    return notes.toMutableList().apply { add(0, removeAt(match)) }
 }
 
 /** For changelog files, use the highest repeated version heading and keep any intro with the first. */

@@ -956,7 +956,7 @@ class ExternalApi @Inject constructor(
     private val githubNotesRequests = SingleFlight<String, List<Release>>(scope)
 
     /** One page per project, including cached misses. Pick the version separately for each app. */
-    suspend fun githubChangelogHtml(project: LinkedChangelog.Releases, versionName: String?): String? =
+    suspend fun githubChangelogHtml(project: LinkedChangelog.Releases, versionName: String?): List<String>? =
         withContext(Dispatchers.IO) {
             val key = project.baseUrl.lowercase()
             val releases = githubNotesRequests.run(key) {
@@ -973,8 +973,7 @@ class ExternalApi @Inject constructor(
                     }.also { githubNotesCache.putFresh(key, it) }
                 }
             }
-            val release = releases.changelogRelease(versionName) ?: return@withContext null
-            runCatching { releaseNoteHtml(release) }.getOrNull()
+            runCatching { releaseNotesHtml(releases.changelogReleases(versionName)) }.getOrNull()
         }
 
     // Keep provider boundaries even for non-numeric tags or headings inside a release.

@@ -650,15 +650,16 @@ fun AppDetailScreen(
                         val project = remember(app.links, suggested?.whatsNew) {
                             githubChangelogFallback(suggested?.whatsNew, app.links)
                         }
-                        if (project != null) key(project, suggested?.versionName) {
-                            val notes by produceState<String?>(null) {
-                                value = viewModel.githubChangelogHtml(project, suggested?.versionName)
+                        val versionName = suggested?.manifest?.versionName ?: app.metadata.suggestedVersionName
+                        if (project != null) key(project, versionName) {
+                            val notes by produceState<List<String>?>(null) {
+                                value = viewModel.githubChangelogHtml(project, versionName)
                             }
-                            notes?.let { html ->
+                            notes?.let { versions ->
                                 val url = project.baseUrl + "releases"
                                 LinkRow(R.drawable.ic_history, stringResource(R.string.changelog), url) {
                                     showChangelog = project
-                                    viewModel.changelog.load { listOf(html) }
+                                    viewModel.changelog.load { versions }
                                 }
                             }
                         }
