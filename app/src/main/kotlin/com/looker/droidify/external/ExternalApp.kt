@@ -548,10 +548,19 @@ internal fun prettifyRepoName(repo: String): String = when {
  */
 object StoredExternalAppSerializer : JsonTransformingSerializer<ExternalApp>(ExternalApp.serializer()) {
     override fun transformDeserialize(element: JsonElement): JsonElement {
-        val stored = element as? JsonObject ?: return element
-        if ("prereleases" in stored) return element
-        val included = stored["includePrereleases"]?.jsonPrimitive?.booleanOrNull ?: return element
+        val stored = (element as? JsonObject)?.repairFamilyFilter() ?: return element
+        if ("prereleases" in stored) return stored
+        val included = stored["includePrereleases"]?.jsonPrimitive?.booleanOrNull ?: return stored
         val mode = if (included) PrereleaseMode.BOTH else PrereleaseMode.HIDDEN
         return JsonObject(stored - "includePrereleases" + ("prereleases" to JsonPrimitive(mode.name)))
+    }
+
+    private fun JsonObject.repairFamilyFilter(): JsonObject {
+        val keyword = correctedFamilyKeyword(
+            tag = get("latestTag")?.jsonPrimitive?.content ?: return this,
+            variant = get("variant")?.jsonPrimitive?.content ?: return this,
+            include = get("versionIncludeFilter")?.jsonPrimitive?.content ?: return this,
+        ) ?: return this
+        return JsonObject(this + ("versionIncludeFilter" to JsonPrimitive(keyword)))
     }
 }
