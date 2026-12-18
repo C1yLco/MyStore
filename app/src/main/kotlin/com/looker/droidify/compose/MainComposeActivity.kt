@@ -157,7 +157,7 @@ class MainComposeActivity : ComponentActivity() {
         private const val OMNIFY_SOURCE_OWNER = "Victor-root"
         // Where this build (MyStore) is published and updates itself from.
         private const val UPDATE_SOURCE_OWNER = "C1yLco"
-        private const val OMNIFY_SOURCE_REPO = "Omnify"
+        private const val OMNIFY_SOURCE_REPO = "MyStore"
         private const val UPDATE_SOURCE_LABEL = "MyStore"
         private const val KEY_OMNIFY_SEED = "omnify_seed_v6"
         private const val KEY_TEST_REPO_ID = "test_repo_id"
