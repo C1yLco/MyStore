@@ -22,6 +22,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -950,6 +951,31 @@ class ExternalApi @Inject constructor(
             }
         }.getOrNull()
     }
+
+    private val githubNotesCache = ConcurrentHashMap<String, Pair<Long, List<Release>>>()
+    private val githubNotesRequests = SingleFlight<String, List<Release>>(scope)
+
+    /** One page per project, including cached misses. Pick the version separately for each app. */
+    suspend fun githubChangelogHtml(project: LinkedChangelog.Releases, versionName: String?): String? =
+        withContext(Dispatchers.IO) {
+            val key = project.baseUrl.lowercase()
+            val releases = githubNotesRequests.run(key) {
+                githubNotesCache.fresh(key)?.let { return@run it }
+                withContext(Dispatchers.IO) {
+                    try {
+                        fetchReleasesPage(project.provider, project.host, project.owner, project.repo, page = 1)
+                            .filterNot { it.body.isNullOrBlank() }
+                            .map { it.copy(assets = emptyList()) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }.also { githubNotesCache.putFresh(key, it) }
+                }
+            }
+            val release = releases.changelogRelease(versionName) ?: return@withContext null
+            runCatching { releaseNotesHtml(listOf(release)) }.getOrNull()
+        }
 
     /** Release notes as one page, newest first, each under its tag. Null when there are none. */
     private fun releaseNotesHtml(notes: List<Release>): String? {

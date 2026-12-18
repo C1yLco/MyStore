@@ -1,5 +1,6 @@
 package com.looker.droidify.external
 
+import com.looker.droidify.data.model.Links
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -78,5 +79,67 @@ class LinkedChangelogTest {
             "https://framagit.org/owner/repo/-/releases",
             "not a url",
         ).forEach { assertNull(linkedChangelog(it), it) }
+    }
+
+    @Test
+    fun `GitHub source links identify projects regardless of subpage`() {
+        val expected = LinkedChangelog.Releases(SourceProvider.GITHUB, "session-foundation", "session-android")
+        for (url in listOf(
+            "https://www.github.com/session-foundation/session-android",
+            " http://GITHUB.COM/session-foundation/session-android.git/ ",
+            "https://github.com/session-foundation/session-android/tree/main/app",
+            "https://github.com/session-foundation/session-android/releases/latest?x=1",
+        )) {
+            assertEquals(expected, githubChangelogFallback("", Links(sourceCode = url)))
+        }
+        val issues = "https://github.com/session-foundation/session-android/issues"
+        assertEquals(expected, githubChangelogFallback(null, Links(sourceCode = "bad url", issueTracker = issues)))
+    }
+
+    @Test
+    fun `catalogue notes and explicit links take precedence over inferred releases`() {
+        val links = Links(sourceCode = "https://github.com/a/b", issueTracker = "https://github.com/x/y/issues")
+        assertNull(githubChangelogFallback("notes", links))
+        assertNull(githubChangelogFallback("", links.copy(changelog = "https://example.org/news")))
+        assertEquals(
+            LinkedChangelog.Releases(SourceProvider.GITHUB, "a", "b"),
+            githubChangelogFallback(" ", links.copy(changelog = " ")),
+        )
+    }
+
+    @Test
+    fun `invalid or unrelated project URLs are ignored`() {
+        for (url in listOf(
+            "git://github.com/a/b", "https://github.com.evil.org/a/b", "https://gitlab.com/a/b",
+            "https://github.com/a", "https://github.com/a/.git", "https://github.com/a/..",
+        )) {
+            assertNull(githubChangelogFallback(null, Links(sourceCode = url)))
+        }
+    }
+
+    private fun notes(tag: String, preview: Boolean = false) =
+        Release(tag, null, preview, emptyList(), body = "notes")
+
+    @Test
+    fun `version matches complete tags with common prefixes`() {
+        val latest = notes("11.2.3")
+        for (tag in listOf("1.2.3", "v1.2.3", "V1.2.3", "release-v1.2.3", "android/1.2.3", "version_1.2.3")) {
+            val match = notes(tag)
+            assertEquals(match, listOf(latest, match).changelogRelease("v1.2.3"))
+        }
+    }
+
+    @Test
+    fun `prefer matching preview then newest stable with notes then preview`() {
+        val preview = notes("v3.0-rc1", preview = true)
+        val stable = notes("v2.0")
+        val blank = notes("v2.1").copy(body = " ")
+        val releases = listOf(preview, blank, stable, notes("1.0"))
+        assertEquals(preview, releases.changelogRelease("3.0-rc1"))
+        assertEquals(stable, releases.changelogRelease("2.1"))
+        assertEquals(stable, releases.changelogRelease(null))
+        assertEquals(preview, listOf(preview).changelogRelease("4.0"))
+        assertNull(listOf(blank).changelogRelease("2.1"))
+        assertNull(emptyList<Release>().changelogRelease(null))
     }
 }

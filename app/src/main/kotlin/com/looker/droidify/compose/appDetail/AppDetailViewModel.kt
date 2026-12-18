@@ -218,6 +218,9 @@ class AppDetailViewModel @Inject constructor(
         PageTranslation(viewModelScope, translationManager, settingsRepository, context, "Changelog", newestFirst = true),
     )
 
+    suspend fun githubChangelogHtml(project: LinkedChangelog.Releases, versionName: String?) =
+        externalApi.githubChangelogHtml(project, versionName)
+
     fun openChangelog(linked: LinkedChangelog) = changelog.load { externalApi.fetchLinkedChangelogHtml(linked) }
 
     val packageName: String = requireNotNull(savedStateHandle[CATALOGUE_PACKAGE_ARG]) {

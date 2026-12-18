@@ -203,6 +203,7 @@ import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.datastore.model.CustomButton
 import com.looker.droidify.external.LinkedChangelog
 import com.looker.droidify.external.PrereleaseMode
+import com.looker.droidify.external.githubChangelogFallback
 import com.looker.droidify.external.linkedChangelog
 import com.looker.droidify.model.TestRepository
 import com.looker.droidify.installer.model.InstallState
@@ -421,6 +422,7 @@ fun AppDetailScreen(
     ScopedAccentColor(if (accentMatchesAppIcon) iconAccent.accent else null) {
     showChangelog?.let { linked ->
         val changelogUrl = (state as? AppDetailState.Success)?.app?.links?.changelog.orEmpty()
+            .ifBlank { linked.baseUrl + "releases" }
         ChangelogDialog(
             page = viewModel.changelog,
             translationEnabled = translationEnabled,
@@ -644,6 +646,23 @@ fun AppDetailScreen(
                         } catch (_: Exception) {
                         }
                     },
+                    fallbackChangelog = { app, suggested ->
+                        val project = remember(app.links, suggested?.whatsNew) {
+                            githubChangelogFallback(suggested?.whatsNew, app.links)
+                        }
+                        if (project != null) key(project, suggested?.versionName) {
+                            val notes by produceState<String?>(null) {
+                                value = viewModel.githubChangelogHtml(project, suggested?.versionName)
+                            }
+                            notes?.let { html ->
+                                val url = project.baseUrl + "releases"
+                                LinkRow(R.drawable.ic_history, stringResource(R.string.changelog), url) {
+                                    showChangelog = project
+                                    viewModel.changelog.load { html }
+                                }
+                            }
+                        }
+                    },
                     onChangelogClick = { linked ->
                         showChangelog = linked
                         viewModel.openChangelog(linked)
@@ -849,6 +868,7 @@ private fun AppDetail(
     onCustomButtonClick: (url: String) -> Unit,
     // Opens the changelog in the app, for a link that allows it (see linkedChangelog).
     onChangelogClick: (LinkedChangelog) -> Unit,
+    fallbackChangelog: @Composable (App, Package?) -> Unit,
     description: StyledHtml?,
     descriptionTranslation: DescriptionTranslation,
     supportedLanguages: SupportedLanguages,
@@ -1118,6 +1138,7 @@ private fun AppDetail(
                     pushCapabilityConfirmedAbsent = pushCapabilityConfirmedAbsent,
                     onCustomButtonClick = onCustomButtonClick,
                     onChangelogClick = onChangelogClick,
+                    fallbackChangelog = fallbackChangelog,
                     description = description,
                     descriptionTranslation = descriptionTranslation,
                     supportedLanguages = supportedLanguages,
@@ -1218,6 +1239,7 @@ private fun AppDetail(
                         pushCapabilityConfirmedAbsent = pushCapabilityConfirmedAbsent,
                         onCustomButtonClick = onCustomButtonClick,
                         onChangelogClick = onChangelogClick,
+                        fallbackChangelog = fallbackChangelog,
                         description = description,
                         descriptionTranslation = descriptionTranslation,
                         supportedLanguages = supportedLanguages,
@@ -1267,6 +1289,7 @@ private fun AppDetailBody(
     onCustomButtonClick: (url: String) -> Unit,
     // Opens the changelog in the app, for a link that allows it (see linkedChangelog).
     onChangelogClick: (LinkedChangelog) -> Unit,
+    fallbackChangelog: @Composable (App, Package?) -> Unit,
     description: StyledHtml?,
     descriptionTranslation: DescriptionTranslation,
     supportedLanguages: SupportedLanguages,
@@ -1419,7 +1442,7 @@ private fun AppDetailBody(
         val translatedWhatsNew = (descriptionTranslation as? DescriptionTranslation.Translated)
             ?.whatsNew?.takeIf { it.isNotBlank() }
         WhatsNewSection(whatsNew = translatedWhatsNew ?: whatsNew)
-    }
+    } ?: fallbackChangelog(app, suggestedPackage)
 
     if (belowTheFold < 2) return
 
