@@ -12,11 +12,27 @@ internal class FullScan {
     private var generation = 0L
     private var result = false
 
-    suspend fun run(scan: suspend () -> Boolean): Boolean {
+    // 单仓库同步也要互斥，但不能代替全量检查。
+    suspend fun single(sync: suspend () -> Boolean): Boolean = mutex.withLock { sync() }
+
+    private var forcedThrough = Long.MIN_VALUE
+
+    fun forcedCheckFinished(now: Long) {
+        forcedThrough = now
+    }
+
+    suspend fun run(
+        requestedAt: Long? = null,
+        retry: Boolean = false,
+        scan: suspend (Boolean) -> Boolean,
+    ): Boolean {
         val observed = generation
         return mutex.withLock {
-            if (observed == generation) {
-                result = scan()
+            // 用户队列串行执行。只合并强制检查结束前的点击，重试仍需同步仓库。
+            val force = requestedAt != null && requestedAt > forcedThrough
+            if (requestedAt != null && !retry && !force) return@withLock true
+            if (requestedAt != null || observed == generation) {
+                result = scan(force)
                 generation++
             }
             result
