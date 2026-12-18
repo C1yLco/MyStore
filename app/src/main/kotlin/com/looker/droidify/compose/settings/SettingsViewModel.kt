@@ -313,7 +313,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Where the picked on-device engine's model download stands (see [TranslationManager.prepare]). */
-    val translationModelPreparation: StateFlow<ModelPreparation?> = translationManager.modelPreparation
+    fun translationModelPreparation(engine: TranslationEngine) = translationManager.modelPreparation(engine)
+
+    fun retryTranslationModel(engine: TranslationEngine, failure: ModelPreparation.Failed) {
+        translationManager.prepare(engine, failure)
+    }
 
     fun setTranslationEngine(engine: TranslationEngine) {
         viewModelScope.launch {

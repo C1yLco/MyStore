@@ -1,4 +1,14 @@
 package com.looker.droidify.translation
 
-/** Where getting an on-device engine's model ready ahead of the first translation stands. */
-enum class ModelPreparation { DOWNLOADING, READY, FAILED }
+sealed interface ModelPreparation {
+    data object Preparing : ModelPreparation
+    data class Downloading(
+        val file: Int,
+        val count: Int,
+        val bytes: Long,
+        val total: Long?,
+    ) : ModelPreparation
+
+    data object Ready : ModelPreparation
+    data class Failed(val source: String, val target: String) : ModelPreparation
+}

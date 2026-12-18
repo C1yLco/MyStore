@@ -52,11 +52,14 @@ class TranslationManager @Inject constructor(
         explicitNulls = false
     }
 
-    private val _modelPreparation = MutableStateFlow<ModelPreparation?>(null)
+    private val mlKitPreparation = MutableStateFlow<ModelPreparation?>(null)
+    private val noPreparation = MutableStateFlow<ModelPreparation?>(null)
 
-    /** The chosen on-device engine's model being got ready ([prepare]), null when there is nothing to
-     *  get or it hasn't been asked for. */
-    val modelPreparation: StateFlow<ModelPreparation?> = _modelPreparation
+    fun modelPreparation(engine: TranslationEngine): StateFlow<ModelPreparation?> = when (engine) {
+        TranslationEngine.BERGAMOT -> bergamotTranslator.preparation
+        TranslationEngine.MLKIT -> mlKitPreparation
+        else -> noPreparation
+    }
 
     private var preparation: Job? = null
 
@@ -66,28 +69,26 @@ class TranslationManager @Inject constructor(
      * most app pages are written in. In the app's own scope, so leaving Settings doesn't stop it. Nothing
      * to get for an online engine, or on a device in English.
      */
-    fun prepare(engine: TranslationEngine) {
+    fun prepare(engine: TranslationEngine, retry: ModelPreparation.Failed? = null) {
         preparation?.cancel()
-        val target = Locale.getDefault().language
-        val onDevice = engine == TranslationEngine.MLKIT || engine == TranslationEngine.BERGAMOT
-        if (!onDevice || target == ENGLISH) {
-            _modelPreparation.value = null
-            return
-        }
+        val target = retry?.target ?: Locale.getDefault().language
+        mlKitPreparation.value = null
+        if (engine != TranslationEngine.MLKIT && engine != TranslationEngine.BERGAMOT) return
+        if (retry == null && target == ENGLISH) return
         preparation = appScope.launch {
-            _modelPreparation.value = ModelPreparation.DOWNLOADING
-            _modelPreparation.value = try {
+            try {
                 if (engine == TranslationEngine.MLKIT) {
+                    mlKitPreparation.value = ModelPreparation.Preparing
                     mlKitTranslator.prepare(target)
+                    mlKitPreparation.value = ModelPreparation.Ready
                 } else {
-                    bergamotTranslator.prepare(target)
+                    bergamotTranslator.prepare(target, retry?.source ?: ENGLISH)
                 }
-                ModelPreparation.READY
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Model download failed", e)
-                ModelPreparation.FAILED
+                if (engine == TranslationEngine.MLKIT) mlKitPreparation.value = ModelPreparation.Failed(ENGLISH, target)
             }
         }
     }

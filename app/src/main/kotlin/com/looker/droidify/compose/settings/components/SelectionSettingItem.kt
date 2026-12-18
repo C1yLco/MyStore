@@ -35,6 +35,7 @@ fun <T> SelectionSettingItem(
     // Under each choice in the list, what it does; and above the list, what they all are about.
     valueDescription: @Composable (T) -> String? = { null },
     dialogMessage: String? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -73,6 +74,7 @@ fun <T> SelectionSettingItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            supportingContent?.invoke()
         }
     }
 

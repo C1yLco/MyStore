@@ -478,7 +478,10 @@
     <string name="translation_engine_bergamot">在您的设备上（离线、开源、Mozilla）</string>
     <string name="translation_model_downloading">正在下载语言模型…</string>
     <string name="translation_model_ready">语言模型已就绪：翻译可离线使用</string>
-    <string name="translation_model_failed">无法下载语言模型，将在首次翻译时重试</string>
+    <string name="translation_model_progress">文件 %1$d/%2$d · %3$d%% · %4$.2f / %5$.2f MB</string>
+    <string name="translation_model_bytes">文件 %1$d/%2$d · 已下载 %3$.2f MB</string>
+    <string name="translation_model_failed">语言模型下载失败或已中断</string>
+    <string name="translation_model_retry">重试下载</string>
     <string name="libretranslate_url">LibreTranslate 实例网址</string>
     <string name="libretranslate_url_unset">尚未设置</string>
     <string name="libretranslate_url_help">LibreTranslate 没有公共实例。您需要自建实例（或使用第三方实例），并在此处输入其网址，例如 https://translate.example.org</string>

@@ -177,12 +177,10 @@ class BergamotTranslator @Inject constructor(
         }
     }
 
-    /** Downloads the English to [targetLanguage] model ahead of the first translation. */
-    suspend fun prepare(targetLanguage: String) {
-        withContext(Dispatchers.IO) {
-            start()
-            models.route(ENGLISH, targetLanguage)
-        }
+    val preparation = models.preparation
+
+    suspend fun prepare(targetLanguage: String, source: String = ENGLISH) {
+        models.route(source, targetLanguage, initialize = ::start)
     }
 
     /** CLD2's guess of [text]'s language as a short code (e.g. "en"), null when it can't tell. */

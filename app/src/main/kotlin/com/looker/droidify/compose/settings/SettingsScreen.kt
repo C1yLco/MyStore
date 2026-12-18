@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -161,6 +162,45 @@ private fun backgroundStyleLabel(style: BackgroundStyle): String = stringResourc
     },
 )
 
+@Composable
+private fun TranslationModelStatus(state: ModelPreparation?, retry: (ModelPreparation.Failed) -> Unit) {
+    val style = MaterialTheme.typography.bodySmall
+    val bar = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    when (state) {
+        null -> Unit
+        ModelPreparation.Preparing -> {
+            Text(stringResource(R.string.translation_model_downloading), style = style)
+            LinearProgressIndicator(modifier = bar)
+        }
+        is ModelPreparation.Downloading -> {
+            val mb = state.bytes / 1_000_000.0
+            val total = state.total
+            if (total != null && total > 0) {
+                val fraction = (state.bytes.toDouble() / total).coerceIn(0.0, 1.0)
+                Text(
+                    stringResource(
+                        R.string.translation_model_progress,
+                        state.file, state.count, (fraction * 100).toInt(), mb, total / 1_000_000.0,
+                    ),
+                    style = style,
+                )
+                LinearProgressIndicator(progress = { fraction.toFloat() }, modifier = bar)
+            } else {
+                Text(
+                    stringResource(R.string.translation_model_bytes, state.file, state.count, mb),
+                    style = style,
+                )
+                LinearProgressIndicator(modifier = bar)
+            }
+        }
+        ModelPreparation.Ready -> Text(stringResource(R.string.translation_model_ready), style = style)
+        is ModelPreparation.Failed -> {
+            Text(stringResource(R.string.translation_model_failed), color = MaterialTheme.colorScheme.error, style = style)
+            TextButton(onClick = { retry(state) }) { Text(stringResource(R.string.translation_model_retry)) }
+        }
+    }
+}
+
 /** Localised label for a translation engine choice in the dropdown. */
 @Composable
 private fun translationEngineLabel(engine: TranslationEngine): String = stringResource(
@@ -219,7 +259,6 @@ fun SettingsScreen(
     val customButtons by viewModel.customButtons.collectAsStateWithLifecycle()
     val isBackgroundAllowed by viewModel.isBackgroundAllowed.collectAsStateWithLifecycle()
     val githubTokenInvalid by viewModel.githubTokenInvalid.collectAsStateWithLifecycle()
-    val translationModelPreparation by viewModel.translationModelPreparation.collectAsStateWithLifecycle()
     // A new default pre-release choice: whether the apps and sources with one of their own take it too.
     val prereleasesToApply by viewModel.prereleasesToApply.collectAsStateWithLifecycle()
     prereleasesToApply?.let { mode ->
@@ -781,14 +820,11 @@ fun SettingsScreen(
                         onValueSelected = viewModel::setTranslationEngine,
                         valueToString = { translationEngineLabel(it) },
                         recommended = TranslationEngine.BERGAMOT,
-                        supportingText = translationModelPreparation?.let { preparation ->
-                            stringResource(
-                                when (preparation) {
-                                    ModelPreparation.DOWNLOADING -> R.string.translation_model_downloading
-                                    ModelPreparation.READY -> R.string.translation_model_ready
-                                    ModelPreparation.FAILED -> R.string.translation_model_failed
-                                },
-                            )
+                        supportingContent = {
+                            val engine = settings.translationEngine
+                            val preparation by viewModel.translationModelPreparation(engine)
+                                .collectAsStateWithLifecycle()
+                            TranslationModelStatus(preparation) { viewModel.retryTranslationModel(engine, it) }
                         },
                     )
                 }
