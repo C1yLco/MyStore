@@ -7,6 +7,7 @@ import androidx.room.ForeignKey
 import androidx.room.ForeignKey.Companion.CASCADE
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.looker.droidify.data.simplifiedChinese
 import com.looker.droidify.data.model.ApkFile
 import com.looker.droidify.data.model.Manifest
 import com.looker.droidify.data.model.Package
@@ -155,6 +156,6 @@ fun List<VersionEntity>.toPackages(
                     )
                 },
         ),
-        whatsNew = version.whatsNew.localizedValue(locale) ?: "",
+        whatsNew = version.whatsNew.localizedValue(locale)?.simplifiedChinese() ?: "",
     )
 }

@@ -360,7 +360,7 @@ class PreferenceSettingsRepository(
             else -> null
         }
 
-        val language = preferences[LANGUAGE] ?: "system"
+        val language = "zh-rCN" // Ignore legacy selections, including restored backups.
         val incompatibleVersions = preferences[INCOMPATIBLE_VERSIONS] ?: false
         val notifyUpdate = preferences[NOTIFY_UPDATES] ?: true
         val theme = Theme.valueOf(preferences[THEME] ?: Theme.SYSTEM.name)

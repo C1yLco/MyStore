@@ -169,6 +169,21 @@ class TvCatalogueTest : BaseDatabaseTest() {
         )
     }
 
+    @Test
+    fun categoryUsesLocalePriorityAndPreservesKey() = runDbTest {
+        val id = insertApp("com.example.dns", address = "https://example.org/repo")
+        val key = "DNS & Hosts"
+        indexDao.insertCategories(
+            listOf("zh-TW" to "與", "zh_CN" to "与", "zh-Hans" to "汉", "zh" to "中").map { (tag, name) ->
+                CategoryEntity(null, name, null, tag, key)
+            },
+        )
+        indexDao.insertCategoryAppRelation(listOf(CategoryAppRelation(id, key)))
+        val category = repoDao.categoriesLocalized(listOf("https://example.org/repo")).first().single()
+        assertEquals(key, category.defaultName)
+        assertEquals("与", category.name)
+    }
+
     /** A category the user's own repository is alone to declare is theirs; one F-Droid declares too,
      *  their app filed under it, keeps F-Droid's icon. Both come before the others. */
     @Test
@@ -197,7 +212,7 @@ class TvCatalogueTest : BaseDatabaseTest() {
             ),
         )
 
-        val categories = repoDao.categoriesLocalized("en%", listOf(shipped)).first()
+        val categories = repoDao.categoriesLocalized(listOf(shipped)).first()
 
         assertEquals(listOf("Multimedia", "Private", "Games"), categories.map { it.defaultName })
         assertEquals(listOf(false, true, false), categories.map { it.ownRepo })

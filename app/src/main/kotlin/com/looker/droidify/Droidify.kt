@@ -21,7 +21,6 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import coil3.request.crossfade
-import com.looker.droidify.compose.settings.SettingsViewModel
 import com.looker.droidify.data.RepoCatalogue
 import com.looker.droidify.data.RepoRepository
 import com.looker.droidify.data.authorizationFor
@@ -35,10 +34,8 @@ import com.looker.droidify.data.InstalledRepository
 import com.looker.droidify.receivers.InstalledAppReceiver
 import com.looker.droidify.translation.bergamot.isBergamotWorkerProcess
 import com.looker.droidify.utility.common.SdkCheck
-import com.looker.droidify.utility.common.applicationLocale
 import com.looker.droidify.utility.common.cache.Cache
 import com.looker.droidify.utility.common.extension.getDrawableCompat
-import com.looker.droidify.utility.common.localeCodeForTag
 import com.looker.droidify.utility.diagnostics.DiagnosticLog
 import com.looker.droidify.utility.diagnostics.StorageReport
 import com.looker.droidify.utility.extension.syncAllInstalled
@@ -111,7 +108,6 @@ class Droidify : Application(), SingletonImageLoader.Factory, Configuration.Prov
         repoAuthorizations = repoRepository.authorizations.stateIn(appScope, SharingStarted.Eagerly, null)
         installPrompt.attach(this)
         listenApplications()
-        checkLanguage()
         updatePreference()
         scheduleDownloadStats()
         appScope.launch { installer() }
@@ -140,36 +136,6 @@ class Droidify : Application(), SingletonImageLoader.Factory, Configuration.Prov
             },
         )
         appScope.launch(Dispatchers.IO) { installedRepository.syncAllInstalled(packageManager) }
-    }
-
-    /**
-     * Brings the stored language back in step with the locale Android runs this app under.
-     *
-     * Only from Android 13, where the language is chosen in the system's own per-app screen and so
-     * nothing inside the app writes the setting when it changes. Below that there is no per-app locale
-     * to read: the stored setting is the only record of the choice, and overwriting it from a system
-     * that has nothing to say would simply erase it.
-     *
-     * Two things kept this from ever running before. It asked AppCompat rather than the framework, and
-     * AppCompat answers out of its own set of activities, which this app has none of (see
-     * [applicationLocale]), so the answer was always "nothing is set". And it then refused to write
-     * whenever the setting still read "system", which is exactly what it reads until the in-app picker
-     * has been used at all, so the ordinary case could not have reconciled even with a real answer.
-     *
-     * Stored the way the picker spells it (a resource-directory code, or "system"), never the raw
-     * language tag, since that is the vocabulary everything reading it back expects.
-     */
-    private fun checkLanguage() {
-        if (!SdkCheck.isTiramisu) return
-        appScope.launch {
-            val applied = localeCodeForTag(
-                tag = applicationLocale()?.toLanguageTag(),
-                available = SettingsViewModel.localeCodesList,
-            )
-            if (applied != settingsRepository.getInitial().language) {
-                settingsRepository.setLanguage(applied)
-            }
-        }
     }
 
     private fun updatePreference() {

@@ -1,8 +1,0 @@
-<resources>
-    <string name="ui_style">介面風格</string>
-    <string name="ui_style_default">預設</string>
-    <string name="ui_style_ios">iOS</string>
-    <string name="ui_style_hyper_os">MIUI (HyperOS)</string>
-    <string name="ui_style_color_os">ColorOS</string>
-    <string name="ui_style_liquid_glass">液態玻璃</string>
-</resources>

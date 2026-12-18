@@ -1,6 +1,7 @@
 package com.looker.droidify.sync.v2.model
 
 import androidx.core.os.LocaleListCompat
+import com.looker.droidify.utility.common.CatalogueLanguage
 
 typealias LocalizedString = Map<String, String>
 typealias NullableLocalizedString = Map<String, String?>
@@ -15,6 +16,12 @@ typealias AntiFeatureReason = LocalizedString
 
 fun <T> Map<String, T>?.localizedValue(locale: String): T? {
     if (isNullOrEmpty()) return null
+    if (locale == "zh-rCN" || locale == "zh-CN") {
+        val language = CatalogueLanguage(locale)
+        val key = keys.mapNotNull { tag -> language.rank(tag)?.let { tag to it } }
+            .minWithOrNull(compareBy({ it.second }, { it.first }))?.first
+        return key?.let { get(it) } ?: get("en-US") ?: get("en") ?: values.first()
+    }
     val localeList = LocaleListCompat.forLanguageTags(locale)
     val match = localeList.getFirstMatch(keys.toTypedArray()) ?: return null
     return get(match.toLanguageTag()) ?: run {

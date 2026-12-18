@@ -61,7 +61,7 @@ class PreferenceSettingsRepositoryTest {
     @Test
     fun `getInitial returns default settings`() = runTest {
         val settings = repository.getInitial()
-        assertEquals("system", settings.language)
+        assertEquals("zh-rCN", settings.language)
         assertEquals(Theme.SYSTEM, settings.theme)
         assertEquals(AutoSync.WIFI_ONLY, settings.autoSync)
         assertEquals(SortOrder.UPDATED, settings.sortOrder)
@@ -88,10 +88,10 @@ class PreferenceSettingsRepositoryTest {
     }
 
     @Test
-    fun `setLanguage updates language`() = runTest {
+    fun `legacy language selections cannot override simplified Chinese`() = runTest {
         repository.setLanguage("de")
         val settings = repository.getInitial()
-        assertEquals("de", settings.language)
+        assertEquals("zh-rCN", settings.language)
     }
 
     @Test

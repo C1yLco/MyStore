@@ -159,6 +159,17 @@ internal class CatalogueLanguage(setting: String) {
     /** How good a match [spelling] is, lower being better, null for another language. */
     fun rank(spelling: String): Int? {
         val normalized = spelling.lowercase().replace('_', '-')
+        if (tag == "zh-cn") {
+            return when (normalized) {
+                "zh-cn", "zh-rcn" -> 0
+                "zh-hans-cn" -> 1
+                "zh-hans" -> 2
+                "zh-sg", "zh-hans-sg" -> 3
+                "zh" -> 4
+                "zh-tw", "zh-hk", "zh-mo", "zh-hant", "zh-hant-tw", "zh-hant-hk", "zh-hant-mo" -> 5
+                else -> null
+            }
+        }
         return when {
             normalized == tag -> 0
             normalized == language -> 1

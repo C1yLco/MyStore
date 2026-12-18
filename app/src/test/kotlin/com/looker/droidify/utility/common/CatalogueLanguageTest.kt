@@ -7,6 +7,15 @@ import kotlin.test.assertEquals
 
 class CatalogueLanguageTest {
 
+    @Test
+    fun simplifiedChinesePrecedesTraditionalVariants() {
+        val tags = listOf("zh-TW", "zh-HK", "zh", "zh-SG", "zh-Hans", "zh_CN", "zh-Hant", "zh-MO")
+        assertEquals(
+            ",zh_CN,zh-Hans,zh-SG,zh,zh-HK,zh-Hant,zh-MO,zh-TW,",
+            CatalogueLanguage("zh-rCN").ranked(tags),
+        )
+    }
+
     private val spellings = listOf("en-US", "fr", "fr-CA", "fr-FR", "fr_FR", "fil", "fi-FI", "pt-BR", "pt-PT", "zh-CN", "zh-TW")
 
     @Test

@@ -48,6 +48,7 @@
       its box is ticked (see BackupCategory.GITHUB_TOKEN).
     -->
     <application
+        android:localeConfig="@xml/locales_config"
         android:name=".Droidify"
         android:allowBackup="false"
         android:banner="@drawable/tv_banner"
