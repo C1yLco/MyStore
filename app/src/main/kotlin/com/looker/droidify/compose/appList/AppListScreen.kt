@@ -12,6 +12,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +32,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
@@ -63,6 +66,9 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.Button
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -256,10 +262,12 @@ fun AppListScreen(
             AppTab.EXTERNAL -> externalGridState
         }
     }
-    // The whole header (toolbar + tabs + banner) collapses on scroll. A carousel's
+    val isTelevision = LocalIsTelevision.current
+    val bottomTabs = useBottomTabs()
+    // The header collapses on scroll, leaving bottom tabs in place. A carousel's
     // "see all" page has no tabs under its title bar. A tab with nothing to scroll (everything up to
     // date, for one) keeps it in place rather than sliding it away under the finger.
-    val header = rememberCollapsibleHeader(endsWithTabs = openedSection == null) {
+    val header = rememberCollapsibleHeader(endsWithTabs = !bottomTabs && openedSection == null) {
         gridStateOf(selectedTab).run { canScrollForward || canScrollBackward }
     }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -476,7 +484,6 @@ fun AppListScreen(
     // "down" on a tab leaves the user stuck in the header. This requester points at the content grid;
     // a key handler on the header moves focus into it. No effect with touch (no D-pad key events).
     val contentFocusRequester = remember { FocusRequester() }
-    val isTelevision = LocalIsTelevision.current
     // Android TV: some remotes (e.g. the Nvidia Shield's) have a distinct "menu" key, the same one the
     // system launcher uses to open quick settings from the home screen — mirrored here on Omnify's own
     // main screen to open its own overflow menu (Favourites/Repositories/Settings), regardless of which
@@ -677,6 +684,11 @@ fun AppListScreen(
                 },
             ),
             floatingActionButton = { ScrollToTopFab(gridStateOf(selectedTab), header) },
+            bottomBar = {
+                if (bottomTabs && !sectionView) {
+                    HomeBottomBar(selectedTab, updatesCount, homeTabsStyle, viewModel::selectTab)
+                }
+            },
             topBar = {
                 Column(
                     modifier = header.headerModifier,
@@ -762,7 +774,7 @@ fun AppListScreen(
                                     .focusGroup()
                                     .tvDpadDownTo(contentFocusRequester),
                             )
-                        } else {
+                        } else if (!bottomTabs) {
                             HomeTabRow(
                                 selectedTab = selectedTab,
                                 updatesCount = updatesCount,
@@ -771,7 +783,7 @@ fun AppListScreen(
                                 position = tabsPosition,
                             )
                         }
-                        // Banners are glued directly under the tabs (not inside the grid below, whose own
+                        // Banners sit directly under the toolbar or tabs (not inside the grid below, whose own
                         // content padding leaves a small gap meant for tile breathing room, wrong for a
                         // banner that should read as part of the header).
                         //
@@ -1540,8 +1552,70 @@ private val AppTab.icon: Int
         AppTab.EXTERNAL -> R.drawable.ic_home_tab_external
     }
 
+@Composable
+private fun HomeBottomBar(
+    selectedTab: AppTab,
+    updatesCount: Int,
+    style: HomeTabsStyle,
+    onSelectTab: (AppTab) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))) {
+        HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppTab.entries.forEach { tab ->
+                val name = tabName(tab)
+                val selected = tab == selectedTab
+                val count = if (tab == AppTab.UPDATES) updatesCount else 0
+                Tab(
+                    selected = selected,
+                    onClick = { onSelectTab(tab) },
+                    modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                    selectedContentColor = colors.primary,
+                    unselectedContentColor = colors.onSurfaceVariant,
+                ) {
+                    if (style != HomeTabsStyle.TEXT) {
+                        BadgedBox(
+                            badge = {
+                                if (count > 0) {
+                                    Badge { Text(if (count > 99) "99+" else count.toString()) }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(tab.icon),
+                                contentDescription = name.takeIf { style == HomeTabsStyle.ICONS },
+                                modifier = Modifier.size(23.dp),
+                            )
+                        }
+                    }
+                    if (style != HomeTabsStyle.ICONS) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = name,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (style == HomeTabsStyle.TEXT && count > 0) {
+                                Spacer(Modifier.width(3.dp))
+                                Badge { Text(if (count > 99) "99+" else count.toString()) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
- * The home tabs on a touch screen, as pills (see [AccentPillTabRow]), each showing its name, its icon or
+ * The home tabs on a wide touch screen, as pills (see [AccentPillTabRow]), each showing its name, its icon or
  * both, as the user chose ([HomeTabsStyle]). While the pages are dragged, the two tabs they lie between
  * trade colours as far as the drag has come.
  */
@@ -1571,7 +1645,7 @@ private fun HomeTabRow(
 }
 
 /** Omnify's own logo in full colour on its launcher icon's dark ground, so it reads the same on any accent,
- *  in a rounded square matching the home tabs below it. */
+ *  in a rounded square. */
 @Composable
 private fun OmnifyLogoBadge() {
     HeaderBadge {
@@ -1851,15 +1925,17 @@ fun SearchBar(
     )
 }
 
+@Composable
+private fun useBottomTabs() = !LocalIsTelevision.current && LocalConfiguration.current.screenWidthDp < 600
+
+// Keep the main and search toolbars the same height.
+private val HomeBarHeight
+    @Composable get() = if (useBottomTabs()) AccentBarHeight else 64.dp
+
 /**
  * The header turned into a search field: a back arrow (folds it away) + a full-width input that
  * auto-focuses so the keyboard opens immediately.
  */
-/** The home bars (main + search) are a little taller than the other screens' compact [AccentBarHeight]
- *  so the home logo + wordmark have room to be prominent. Shared by both so toggling search doesn't
- *  change the bar height. */
-private val HomeBarHeight = 64.dp
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchTopBar(
