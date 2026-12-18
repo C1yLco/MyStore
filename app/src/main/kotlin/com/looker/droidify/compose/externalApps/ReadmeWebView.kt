@@ -12,7 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -105,7 +105,7 @@ fun ReadmeWebView(
     javaScriptEnabled: Boolean,
     onContentHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null,
+    scrollState: ScrollableState? = null,
     // Called if the WebView's renderer process dies (system-triggered, typically under memory pressure —
     // see onRenderProcessGone below) so the caller can show a fallback instead of a permanently blank gap.
     // Never called under normal operation.

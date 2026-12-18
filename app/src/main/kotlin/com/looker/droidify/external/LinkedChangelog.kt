@@ -1,5 +1,6 @@
 package com.looker.droidify.external
 
+import com.looker.droidify.data.model.Links
 import java.net.URI
 import java.net.URLDecoder
 
@@ -115,3 +116,62 @@ private fun String.isReadableFile(): Boolean {
 }
 
 private fun decode(segment: String): String = URLDecoder.decode(segment, "UTF-8")
+
+/** Only infer a releases page when the catalogue supplied neither form of changelog. */
+internal fun githubChangelogFallback(
+    whatsNew: String?,
+    links: Links?,
+): LinkedChangelog.Releases? {
+    if (links == null || !whatsNew.isNullOrBlank() || !links.changelog.isNullOrBlank()) return null
+    return githubProject(links.sourceCode) ?: githubProject(links.issueTracker)
+}
+
+private fun githubProject(url: String?): LinkedChangelog.Releases? {
+    if (url.isNullOrBlank()) return null
+    val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+    if (uri.scheme?.lowercase() !in setOf("http", "https") ||
+        uri.host?.lowercase()?.removePrefix("www.") != "github.com"
+    ) return null
+    val parts = uri.rawPath.orEmpty().trim('/').split('/')
+    if (parts.size < 2) return null
+    val owner = parts[0]
+    val repo = parts[1].removeSuffix(".git")
+    if (!owner.matches(Regex("[a-zA-Z0-9-]+")) || !repo.matches(Regex("[a-zA-Z0-9_.-]+")) ||
+        repo == "." || repo == ".."
+    ) return null
+    return LinkedChangelog.Releases(SourceProvider.GITHUB, owner, repo)
+}
+
+private val tagPrefix = Regex("""^(?:[a-z][a-z0-9.]*[-_/ ])*(?:version[._ -]?|v)?(?=\d)""", RegexOption.IGNORE_CASE)
+
+/** Releases arrive newest first, with drafts already removed by ExternalApi. */
+internal fun List<Release>.changelogReleases(versionName: String?): List<Release> {
+    val notes = filterNot { it.body.isNullOrBlank() }
+    val version = versionName.orEmpty().trim().replaceFirst(tagPrefix, "")
+    if (version.isEmpty()) return notes
+    val match = notes.indexOfFirst {
+        it.tag.trim().replaceFirst(tagPrefix, "").equals(version, ignoreCase = true)
+    }
+    if (match <= 0) return notes
+    return notes.toMutableList().apply { add(0, removeAt(match)) }
+}
+
+/** For changelog files, use the highest repeated version heading and keep any intro with the first. */
+internal fun splitChangelog(html: String): List<String> {
+    for (level in 1..6) {
+        val headings = Regex("<h$level[\\s>].*?</h$level>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val starts = headings.findAll(html)
+            .filter { VERSION_HEADING.containsMatchIn(it.value.replace(HTML_TAG, "")) }
+            .map { it.range.first }
+            .toList()
+        if (starts.size >= 2) {
+            return starts.indices.map { index ->
+                html.substring(if (index == 0) 0 else starts[index], starts.getOrNull(index + 1) ?: html.length)
+            }
+        }
+    }
+    return listOf(html)
+}
+
+private val HTML_TAG = Regex("<[^>]+>")
+private val VERSION_HEADING = Regex("""\d+\.\d+|\bv\d+|^\s*(?:version\s+)?\d+\b|\bunreleased\b""", RegexOption.IGNORE_CASE)

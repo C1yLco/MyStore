@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -64,15 +65,17 @@ fun ScrollToTopFab(scrollState: ScrollState, header: CollapsibleHeader) {
 
 /** The same FAB for a page with no header sliding away, such as the changelog: it just scrolls back up. */
 @Composable
-fun ScrollToTopFab(scrollState: ScrollState) {
+fun ScrollToTopFab(scrollState: LazyListState) {
     val coroutineScope = rememberCoroutineScope()
-    val scrolledFar by remember(scrollState) { derivedStateOf { scrollState.value > 800 } }
+    val scrolledFar by remember(scrollState) {
+        derivedStateOf { scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 800 }
+    }
     AnimatedVisibility(
         visible = scrolledFar,
         enter = fadeIn() + scaleIn(),
         exit = fadeOut() + scaleOut(),
     ) {
-        ScrollToTopButton(onClick = { coroutineScope.launch { scrollState.animateScrollTo(0) } })
+        ScrollToTopButton(onClick = { coroutineScope.launch { scrollState.animateScrollToItem(0) } })
     }
 }
 

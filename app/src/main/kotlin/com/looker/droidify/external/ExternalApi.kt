@@ -22,6 +22,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -926,13 +927,13 @@ class ExternalApi @Inject constructor(
      * the provider's own release notes (see [genuineReleaseNotes]) when no changelog file exists — see
      * [fetchChangelogUrl]. Null when there's genuinely neither (or on any failure).
      */
-    suspend fun fetchChangelogHtml(app: ExternalApp): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchChangelogHtml(app: ExternalApp): List<String>? = withContext(Dispatchers.IO) {
         runCatching {
             for (name in CHANGELOG_NAMES) {
                 val markdown = getText(app.readmeBaseUrl + name) ?: continue
-                return@runCatching inlineRelativeImages(renderMarkdownToHtml(markdown), app)
+                return@runCatching splitChangelog(inlineRelativeImages(renderMarkdownToHtml(markdown), app))
             }
-            releaseNotesHtml(genuineReleaseNotes(app))?.let { inlineRelativeImages(it, app) }
+            releaseNotesHtml(genuineReleaseNotes(app))?.map { inlineRelativeImages(it, app) }
         }.getOrNull()
     }
 
@@ -940,10 +941,10 @@ class ExternalApi @Inject constructor(
      * A catalogue app's changelog, read from the link its metadata gives ([linkedChangelog]) and rendered
      * like [fetchChangelogHtml], so it opens in the app as well. Null when it can't be read.
      */
-    suspend fun fetchLinkedChangelogHtml(changelog: LinkedChangelog): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchLinkedChangelogHtml(changelog: LinkedChangelog): List<String>? = withContext(Dispatchers.IO) {
         runCatching {
             when (changelog) {
-                is LinkedChangelog.File -> getText(changelog.rawUrl)?.let(::renderMarkdownToHtml)
+                is LinkedChangelog.File -> getText(changelog.rawUrl)?.let { splitChangelog(renderMarkdownToHtml(it)) }
                 is LinkedChangelog.Releases -> releaseNotesHtml(
                     genuineReleaseNotes(changelog.provider, changelog.host, changelog.owner, changelog.repo),
                 )
@@ -951,11 +952,36 @@ class ExternalApi @Inject constructor(
         }.getOrNull()
     }
 
-    /** Release notes as one page, newest first, each under its tag. Null when there are none. */
-    private fun releaseNotesHtml(notes: List<Release>): String? {
-        if (notes.isEmpty()) return null
-        return renderMarkdownToHtml(notes.joinToString("\n\n---\n\n") { "## ${it.tag}\n\n${it.body}" })
-    }
+    private val githubNotesCache = ConcurrentHashMap<String, Pair<Long, List<Release>>>()
+    private val githubNotesRequests = SingleFlight<String, List<Release>>(scope)
+
+    /** One page per project, including cached misses. Pick the version separately for each app. */
+    suspend fun githubChangelogHtml(project: LinkedChangelog.Releases, versionName: String?): List<String>? =
+        withContext(Dispatchers.IO) {
+            val key = project.baseUrl.lowercase()
+            val releases = githubNotesRequests.run(key) {
+                githubNotesCache.fresh(key)?.let { return@run it }
+                withContext(Dispatchers.IO) {
+                    try {
+                        fetchReleasesPage(project.provider, project.host, project.owner, project.repo, page = 1)
+                            .filterNot { it.body.isNullOrBlank() }
+                            .map { it.copy(assets = emptyList()) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }.also { githubNotesCache.putFresh(key, it) }
+                }
+            }
+            runCatching { releaseNotesHtml(releases.changelogReleases(versionName)) }.getOrNull()
+        }
+
+    // Keep provider boundaries even for non-numeric tags or headings inside a release.
+    private fun releaseNotesHtml(notes: List<Release>): List<String>? =
+        notes.takeIf { it.isNotEmpty() }?.map(::releaseNoteHtml)
+
+    private fun releaseNoteHtml(release: Release): String =
+        renderMarkdownToHtml("## ${release.tag}\n\n${release.body}")
 
     /**
      * Replaces relative `<img>` sources in rendered README HTML with `data:` URIs of the actual image

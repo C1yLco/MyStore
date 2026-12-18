@@ -1,38 +1,46 @@
 package com.looker.droidify.compose.externalApps
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -47,16 +55,14 @@ import com.looker.droidify.compose.components.DescriptionTranslation
 import com.looker.droidify.compose.components.DialogSystemBarIcons
 import com.looker.droidify.compose.components.FullScreenDialogProperties
 import com.looker.droidify.compose.components.LoadingSpinner
-import com.looker.droidify.compose.components.OlderSections
 import com.looker.droidify.compose.components.ScrollToTopFab
-import com.looker.droidify.compose.components.TranslateAction
-import com.looker.droidify.compose.components.tvDpadDownTo
-import com.looker.droidify.compose.components.tvPageScroll
 import com.looker.droidify.compose.components.aroundScroll
+import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.theme.AccentBarHeight
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The project's changelog, rendered in its own full-screen in-app page — exactly like the README, so
@@ -77,11 +83,8 @@ fun ChangelogDialog(
     onDismiss: () -> Unit,
     fallbackUrl: String? = null,
 ) {
-    val originalHtml by page.html.collectAsStateWithLifecycle()
-    val unavailable by page.unavailable.collectAsStateWithLifecycle()
-    val translation by page.translation.state.collectAsStateWithLifecycle()
-    val olderSections by page.translation.olderSections.collectAsStateWithLifecycle()
-    val html = (translation as? DescriptionTranslation.Translated)?.description ?: originalHtml
+    val entries by page.entries.collectAsStateWithLifecycle()
+    val versions = entries.orEmpty()
     Dialog(onDismissRequest = onDismiss, properties = FullScreenDialogProperties) {
         DialogSystemBarIcons()
         val isTelevision = LocalIsTelevision.current
@@ -89,18 +92,18 @@ fun ChangelogDialog(
         // deliberately non-focusable (see ReadmeWebView), so without this the D-pad would have nowhere to
         // land at all once loaded — a remote press then times out input dispatch and kills the app. Lands
         // on the back button while loading, then on the content once it's up so "down"/"up" pages through
-        // it (see tvPageScroll). No effect on touch.
+        // it. No effect on touch.
         val backFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
-        val olderFocusRequester = remember { FocusRequester() }
-        val scrollState = rememberScrollState()
+        val scrollState = rememberLazyListState()
+        val scope = rememberCoroutineScope()
         val uriHandler = LocalUriHandler.current
         // True once the WebView's own renderer process has died (see ReadmeWebView's onRendererGone) —
         // shows a link to read the changelog on its own host instead of a permanently blank dialog.
         var rendererGone by remember { mutableStateOf(false) }
         if (isTelevision) {
-            LaunchedEffect(html) {
-                val primary = if (html != null) contentFocusRequester else backFocusRequester
+            LaunchedEffect(versions) {
+                val primary = if (versions.isNotEmpty()) contentFocusRequester else backFocusRequester
                 repeat(20) {
                     if (runCatching { primary.requestFocus() }.isSuccess) return@LaunchedEffect
                     delay(50)
@@ -130,97 +133,83 @@ fun ChangelogDialog(
                                     },
                                 )
                             },
-                            actions = {
-                                originalHtml?.takeIf { translationEnabled }?.let { original ->
-                                    TranslateAction(
-                                        translation = translation,
-                                        onTranslate = { page.translation.translate(original) },
-                                        onShowOriginal = page.translation::showOriginal,
-                                    )
-                                }
-                            },
                         )
                     },
                     floatingActionButton = { ScrollToTopFab(scrollState) },
-                    bottomBar = {
-                        if (olderSections != OlderSections.None) {
-                            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .navigationBarsPadding()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    FilledTonalButton(
-                                        onClick = page.translation::translateOlder,
-                                        modifier = Modifier
-                                            .focusRequester(olderFocusRequester)
-                                            .focusProperties { up = contentFocusRequester },
-                                    ) {
-                                        if (olderSections == OlderSections.Translating) {
-                                            LoadingSpinner(modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.size(8.dp))
-                                        }
-                                        Text(stringResource(R.string.translate_older_versions))
-                                    }
-                                }
-                            }
-                        }
-                    },
                 ) { contentPadding ->
                     when {
-                        html != null && !rendererGone -> {
-                            val density = LocalDensity.current
-                            var heightPx by remember { mutableStateOf(0) }
-                            var viewportPx by remember { mutableStateOf(0) }
-                            Box(
-                                modifier = Modifier
-                                    .padding(contentPadding.aroundScroll())
-                                    .fillMaxWidth()
-                                    .onSizeChanged { viewportPx = it.height }
-                                    .then(
-                                        if (isTelevision) {
-                                            Modifier
-                                                .focusRequester(contentFocusRequester)
-                                                .tvPageScroll(
-                                                    scrollState,
-                                                    (viewportPx * 0.85f).toInt(),
-                                                    debugLabel = "changelog-content",
-                                                    downTarget = olderFocusRequester.takeIf {
-                                                        olderSections != OlderSections.None
-                                                    },
-                                                    upTarget = backFocusRequester,
-                                                )
+                        versions.isNotEmpty() && !rendererGone -> LazyColumn(
+                            state = scrollState,
+                            // Stretch overscroll can crash RenderThread with hardware WebViews.
+                            overscrollEffect = null,
+                            modifier = Modifier.padding(contentPadding.aroundScroll()).fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                        ) {
+                            items(versions) { entry ->
+                                val translation by entry.translation.state.collectAsStateWithLifecycle()
+                                val html = (translation as? DescriptionTranslation.Translated)?.description ?: entry.html
+                                val density = LocalDensity.current
+                                var heightPx by remember(entry) { mutableStateOf(0) }
+                                val focus = if (isTelevision) {
+                                    // Page through long notes before handing focus to the next action.
+                                    Modifier.focusRequester(contentFocusRequester).onPreviewKeyEvent { event ->
+                                        val layout = scrollState.layoutInfo
+                                        val item = layout.visibleItemsInfo.firstOrNull { versions.getOrNull(it.index) === entry }
+                                        val step = layout.viewportSize.height * 0.85f
+                                        if (event.type != KeyEventType.KeyDown || item == null) {
+                                            false
+                                        } else if (event.key == Key.DirectionDown &&
+                                            item.offset + item.size > layout.viewportEndOffset
+                                        ) {
+                                            scope.launch { scrollState.animateScrollBy(step) }
+                                            true
+                                        } else if (event.key == Key.DirectionUp && item.offset < 0) {
+                                            scope.launch { scrollState.animateScrollBy(-step) }
+                                            true
                                         } else {
-                                            Modifier
-                                        },
-                                    )
-                                    // overscrollEffect = null: this container hosts a hardware-accelerated
-                                    // WebView, and Android 12+'s stretch overscroll deterministically
-                                    // crashes RenderThread when it redraws that WebView at the scroll
-                                    // boundary — see the same parameter in ExternalAppDetailScreen for the
-                                    // full story.
-                                    .verticalScroll(scrollState, overscrollEffect = null)
-                                    .padding(bottom = contentPadding.calculateBottomPadding()),
-                            ) {
-                                ReadmeWebView(
-                                    html = html,
-                                    baseUrl = baseUrl,
-                                    javaScriptEnabled = javaScriptEnabled,
-                                    onContentHeight = { heightPx = it },
-                                    scrollState = scrollState,
-                                    onRendererGone = { rendererGone = true },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(
-                                            if (heightPx > 0) {
-                                                with(density) { heightPx.toDp() }
-                                            } else {
-                                                600.dp
+                                            false
+                                        }
+                                    }
+                                } else Modifier
+                                Column(Modifier.fillMaxWidth()) {
+                                    if (entry !== versions.first()) HorizontalDivider()
+                                    if (translationEnabled) {
+                                        TextButton(
+                                            modifier = focus.align(Alignment.End).padding(horizontal = 12.dp),
+                                            onClick = {
+                                                when (translation) {
+                                                    DescriptionTranslation.Loading -> Unit
+                                                    is DescriptionTranslation.Translated -> entry.translation.showOriginal()
+                                                    else -> entry.translation.translate(entry.html)
+                                                }
                                             },
+                                        ) {
+                                            if (translation == DescriptionTranslation.Loading) {
+                                                LoadingSpinner(modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.size(8.dp))
+                                            }
+                                            Text(stringResource(when (translation) {
+                                                DescriptionTranslation.Loading -> R.string.translating
+                                                DescriptionTranslation.Failed -> R.string.retry_translation
+                                                is DescriptionTranslation.Translated -> R.string.show_original
+                                                else -> R.string.translate
+                                            }))
+                                        }
+                                    } else if (isTelevision) {
+                                        Spacer(focus.fillMaxWidth().height(1.dp).focusable())
+                                    }
+                                    ReadmeWebView(
+                                        html = html,
+                                        baseUrl = baseUrl,
+                                        javaScriptEnabled = javaScriptEnabled,
+                                        onContentHeight = { heightPx = it },
+                                        scrollState = scrollState,
+                                        onRendererGone = { rendererGone = true },
+                                        modifier = Modifier.fillMaxWidth().height(
+                                            if (heightPx > 0) with(density) { heightPx.toDp() } else 600.dp,
                                         ),
-                                )
+                                    )
+                                }
                             }
                         }
 
@@ -243,7 +232,7 @@ fun ChangelogDialog(
                             }
                         }
 
-                        unavailable -> Column(
+                        entries != null -> Column(
                             modifier = Modifier
                                 .padding(contentPadding)
                                 .fillMaxSize()

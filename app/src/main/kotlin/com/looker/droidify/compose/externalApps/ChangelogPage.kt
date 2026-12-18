@@ -3,42 +3,36 @@ package com.looker.droidify.compose.externalApps
 import com.looker.droidify.compose.components.PageTranslation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * What [ChangelogDialog] shows, for a catalogue app's page as for an external one: the rendered changelog
- * and its translation. [html] null with [unavailable] false means still loading; null with [unavailable]
- * true means there is none to show.
- */
 class ChangelogPage(
     private val scope: CoroutineScope,
-    val translation: PageTranslation,
+    private val createTranslation: () -> PageTranslation,
 ) {
-    private val _html = MutableStateFlow<String?>(null)
-    val html: StateFlow<String?> = _html.asStateFlow()
-    private val _unavailable = MutableStateFlow(false)
-    val unavailable: StateFlow<Boolean> = _unavailable.asStateFlow()
+    class Entry(val html: String, val translation: PageTranslation)
 
+    // Null while loading, empty when unavailable. Entries own their jobs even when scrolled off screen.
+    private val _entries = MutableStateFlow<List<Entry>?>(null)
+    val entries = _entries.asStateFlow()
     private var job: Job? = null
 
-    /** Opens on [fetch]'s changelog, translated on arrival when the auto-translate setting asks for it. */
-    fun load(fetch: suspend () -> String?) {
+    fun load(fetch: suspend () -> List<String>?) {
         dismiss()
         job = scope.launch {
-            val html = fetch()
-            _html.value = html
-            _unavailable.value = html == null
-            html?.let(translation::autoTranslate)
+            val versions = fetch().orEmpty()
+            ensureActive()
+            val entries = versions.filterNot { it.isBlank() }.map { Entry(it, createTranslation()) }
+            _entries.value = entries
+            entries.firstOrNull()?.let { it.translation.autoTranslate(it.html) }
         }
     }
 
     fun dismiss() {
         job?.cancel()
-        translation.showOriginal()
-        _html.value = null
-        _unavailable.value = false
+        _entries.value?.forEach { it.translation.showOriginal() }
+        _entries.value = null
     }
 }
