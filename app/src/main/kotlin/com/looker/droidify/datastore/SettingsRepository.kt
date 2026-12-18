@@ -86,6 +86,8 @@ interface SettingsRepository {
 
     suspend fun setTvOnly(value: Boolean)
 
+    suspend fun moveExternalKey(old: String, new: String)
+
     suspend fun toggleFavourites(packageName: String)
 
     suspend fun toggleHidden(packageName: String)

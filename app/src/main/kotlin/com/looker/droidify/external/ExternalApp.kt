@@ -152,6 +152,8 @@ data class ExternalApp(
     /** The APK [latestApkSigners] was read from (or tried, should the read have failed), so the same APK
      *  is never read twice. */
     val apkSignersFrom: String? = null,
+    /** Original account discovery to skip on future scans after a manual address change. */
+    val movedFromAccountRepo: String? = null,
 ) {
     /** The host actually called: [host] when set, otherwise the provider's public default. */
     val effectiveHost: String

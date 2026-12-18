@@ -195,6 +195,21 @@ class PreferenceSettingsRepository(
     override suspend fun setTvOnly(value: Boolean) =
         TV_ONLY.update(value)
 
+    override suspend fun moveExternalKey(old: String, new: String) {
+        dataStore.edit { preferences ->
+            for (key in listOf(FAVOURITE_APPS, HIDDEN_APPS)) {
+                val entries = preferences[key].orEmpty()
+                if (old in entries) preferences[key] = entries - old + new
+            }
+            val times = preferences[FAVOURITED_AT]?.let {
+                runCatching { Json.decodeFromString<Map<String, Long>>(it) }.getOrNull()
+            }
+            times?.get(old)?.let { timestamp ->
+                preferences[FAVOURITED_AT] = Json.encodeToString(times - old + (new to timestamp))
+            }
+        }
+    }
+
     override suspend fun toggleFavourites(packageName: String) {
         dataStore.edit { preference ->
             val currentSet = preference[FAVOURITE_APPS] ?: emptySet()

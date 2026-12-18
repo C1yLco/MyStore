@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -91,6 +92,31 @@ class ExternalAppRepository @Inject constructor(
             saveToFile(updated)
             _apps.value = updated
         }
+    }
+
+    /** Replace only a still-tracked source. A delayed download must never recreate a moved key. */
+    suspend fun replaceApp(app: ExternalApp) = updateApp(app.key) { app }
+
+    /** A null result means another entry owns the destination. Check and replace under one lock. */
+    internal suspend fun moveApp(key: String, ref: ExternalSourceRef): ExternalApp? = mutex.withLock {
+        ensureLoadedInternal()
+        val apps = _apps.value
+        val current = apps.firstOrNull { it.key == key } ?: throw IOException("Missing external source")
+        val moved = current.retarget(ref)
+        if (moved.key == key) return@withLock current
+        val duplicate = apps.any { other ->
+            other.key != key && other.repoKey.equals(moved.repoKey, ignoreCase = true)
+        }
+        if (duplicate) return@withLock null
+        val updated = apps.map { if (it.key == key) moved else it }
+        withContext(Dispatchers.IO) {
+            val file = File(context.filesDir, FILE_NAME)
+            val temp = File(context.filesDir, "$FILE_NAME.tmp")
+            temp.writeText(json.encodeToString(ListSerializer(ExternalApp.serializer()), updated))
+            if (!temp.renameTo(file)) throw IOException("Cannot replace $FILE_NAME")
+            _apps.value = updated
+        }
+        moved
     }
 
     suspend fun removeApp(key: String) {

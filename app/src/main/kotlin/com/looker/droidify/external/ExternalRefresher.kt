@@ -132,7 +132,7 @@ class ExternalRefresher @Inject constructor(
     suspend fun hasSourcesToCheck(): Boolean =
         repository.getApps().any { it.enabled } || repository.getAccounts().any { it.enabled }
 
-    private suspend fun refreshOne(tracked: ExternalApp) {
+    internal suspend fun refreshOne(tracked: ExternalApp) {
         val app = withApkSigners(tracked)
         // A release may not exist yet (e.g. the seeded Omnify source has no published release), or the
         // source may simply not be enabled yet. Either way we still scan the repo below for its icon /
@@ -238,8 +238,7 @@ class ExternalRefresher @Inject constructor(
             // installedApkToken/packageName/label are already stale, and copying from it here would
             // silently overwrite that fresh install state with the old pre-install values, flashing the
             // Update button back on right after it correctly switched to Launch.
-            val current = repository.getApps().firstOrNull { it.key == app.key } ?: app
-            repository.upsertApp(
+            repository.updateApp(app.key) { current ->
                 current.copy(
                     packageName = current.packageName ?: packageId,
                     label = if (resolvedLabel != app.label) resolvedLabel else current.label,
@@ -257,8 +256,8 @@ class ExternalRefresher @Inject constructor(
                     tvChecked = current.tvChecked || (needsTv && scanned),
                     latestApkSigners = app.latestApkSigners,
                     apkSignersFrom = app.apkSignersFrom,
-                ),
-            )
+                )
+            }
         }
         repository.getApps().firstOrNull { it.key == app.key }?.let { readApkIconAndName(it) }
     }
@@ -350,13 +349,12 @@ class ExternalRefresher @Inject constructor(
         // the avatar for good over a dropped connection.
         if (read == null) return
         if (needsIcon) read.icon?.let { ExternalIconCache.save(context, app.key, it) }
-        val current = repository.getApps().firstOrNull { it.key == app.key } ?: return
-        repository.upsertApp(
+        repository.updateApp(app.key) { current ->
             current.copy(
                 apkReadFrom = apkUrl,
                 apkLabel = read.label ?: current.apkLabel,
-            ),
-        )
+            )
+        }
     }
 
     /** Names each app followed in [repoKey] whose label is still Omnify's own pick after its APK, or
@@ -368,7 +366,7 @@ class ExternalRefresher @Inject constructor(
             .mapNotNull { app ->
                 app.uninstalledLabel(followed).takeIf { it != app.label }?.let { app.copy(label = it) }
             }
-        repository.upsertApps(relabelled)
+        relabelled.forEach { app -> repository.updateApp(app.key) { it.copy(label = app.label) } }
     }
 
     /** What [fetchApkIconAndName] found in an APK; either may be missing, both for an APK it couldn't
@@ -435,7 +433,7 @@ class ExternalRefresher @Inject constructor(
             // source or app of one (so the account never absorbs e.g. the built-in Omnify repo).
             val skipKeys = repository.getApps()
                 .filter { it.accountKey == null || it.accountKey == account.key }
-                .map { it.repoKey }
+                .flatMap { listOfNotNull(it.repoKey, it.movedFromAccountRepo) }
                 .toSet()
             val discovered = discoverAccountApps(
                 account = account,
