@@ -451,12 +451,6 @@ fun AppListScreen(
     // When "Everything is up to date" (or the spinner) began fading out for the first tiles, which wait
     // for it to be gone.
     val updatesEmptyStateExit = rememberEmptyStateExit(hasUpdateTiles)
-    // The Installed tab's catalogue half, as tiles that never leave.
-    val installedTiles = remember(installedCatalogueApps) {
-        installedCatalogueApps.map { Departing(it, leaving = false) }
-    }
-    // The Installed tab's external half. A package the catalogue half already lists stays its tile
-    // alone, which opens the source's page when the source is what installed it (openInstalledApp).
     val followedApps = remember(installedCatalogueApps, installedExternalApps) {
         followedApps(installedCatalogueApps, installedExternalApps)
     }
@@ -470,6 +464,15 @@ fun AppListScreen(
         val listed = installedCatalogueApps.mapTo(HashSet()) { it.packageName.name }
         installedExternalApps.filter { it.packageName !in listed && it.matchesSearch(activeSearch) }
     }
+    var sourceFilter by rememberSaveable { mutableStateOf<InstalledSource?>(null) }
+    val sources = rememberInstalledSources(
+        installedCatalogueApps, externallyInstalled, searchedInstalledExternal.size,
+        if (showDeviceApps) deviceApps.size else 0, sourceFilter,
+    )
+    val installedTiles = remember(sources.visible) {
+        sources.visible.map { Departing(it, leaving = false) }
+    }
+    val visibleExternal = if (sources.showExternal) searchedInstalledExternal else emptyList()
     // The favourites full page's own order, independent of the carousel above it: catalogue and
     // external favourites merged into one list and sorted by whatever favouritesSortOrder currently
     // is. Just a re-sort of data already resolved elsewhere (including the PackageManager lookups
@@ -880,7 +883,7 @@ fun AppListScreen(
             val tab = AppTab.entries[page]
             val tabApps = when (tab) {
                 AppTab.AVAILABLE -> availableApps
-                AppTab.INSTALLED -> installedCatalogueApps
+                AppTab.INSTALLED -> sources.visible
                 AppTab.UPDATES -> updatableCatalogueApps
                 AppTab.EXTERNAL -> emptyList()
             }
@@ -916,6 +919,11 @@ fun AppListScreen(
                     .then(if (page == pagerState.currentPage) Modifier.focusRequester(contentFocusRequester) else Modifier)
                     .focusGroup(),
             ) {
+                if (tab == AppTab.INSTALLED) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "installed-filters") {
+                        InstalledFilters(sources, sourceFilter) { sourceFilter = it }
+                    }
+                }
                 // Installed package names, used to badge every tile that's already installed.
                 val installedPackages = installedVersionNames.keys
                 if (tab == AppTab.EXTERNAL) {
@@ -1204,7 +1212,8 @@ fun AppListScreen(
                     AppTab.AVAILABLE ->
                         isSearching && !sectionView && activeSearch.isNotEmpty() &&
                             tabApps.isEmpty() && searchedExternalApps.isEmpty()
-                    AppTab.INSTALLED -> tabApps.isEmpty() && searchedInstalledExternal.isEmpty() && deviceApps.isEmpty()
+                    AppTab.INSTALLED -> tabApps.isEmpty() && visibleExternal.isEmpty() &&
+                        (!sources.showDevice || !showDeviceApps || deviceApps.isEmpty())
                     // The tiles rather than the lists: the last updated app shrinks away before anything
                     // takes its place.
                     AppTab.UPDATES -> !updatesStillLoading && !hasUpdateTiles
@@ -1398,6 +1407,9 @@ fun AppListScreen(
                         CatalogAppTile(
                             app = app,
                             isInstalled = app.packageName.name in installedPackages,
+                            installedSource = if (tab == AppTab.INSTALLED) {
+                                externallyInstalled.sourceOf(app.packageName.name)
+                            } else null,
                             // On the Updates tab, ring the tile of the app the "update all" batch is
                             // downloading right now, so progress is visible in real time, and of every app
                             // still waiting to be installed or being installed.
@@ -1429,13 +1441,14 @@ fun AppListScreen(
                 // Tracked sources installed on the device, after the catalogue's own on the Installed tab.
                 if (tab == AppTab.INSTALLED) {
                     items(
-                        items = searchedInstalledExternal,
+                        items = visibleExternal,
                         key = { "ext-${it.key}" },
                         contentType = { "ext-tile" },
                     ) { app ->
                         ExternalAppTile(
                             app = app,
                             isInstalled = true,
+                            installedSource = InstalledSource.EXTERNAL,
                             onClick = { openExternalApp(app.key) },
                             modifier = Modifier.restoreFocusTarget(
                                 isTelevision && restoreFocusId == "ext:${app.key}",
@@ -1445,7 +1458,7 @@ fun AppListScreen(
                     }
                 }
                 // The device's other apps, once Settings asks for them, under a heading of their own.
-                if (tab == AppTab.INSTALLED && showDeviceApps) {
+                if (tab == AppTab.INSTALLED && showDeviceApps && sources.showDevice) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "device-apps", contentType = "device-apps") {
                         DeviceAppsHeading(
                             showSystem = showSystemApps,

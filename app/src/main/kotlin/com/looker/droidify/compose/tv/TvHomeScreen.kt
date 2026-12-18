@@ -1,5 +1,10 @@
 package com.looker.droidify.compose.tv
 
+import com.looker.droidify.compose.appList.InstalledBadge
+import com.looker.droidify.compose.appList.InstalledFilters
+import com.looker.droidify.compose.appList.InstalledSource
+import com.looker.droidify.compose.appList.rememberInstalledSources
+import com.looker.droidify.compose.appList.sourceOf
 import android.app.Activity
 import android.content.Context
 import android.widget.Toast
@@ -224,6 +229,11 @@ fun TvHomeScreen(
         val listed = installedApps.mapTo(HashSet()) { it.packageName.name }
         installedExternalApps.filter { it.packageName !in listed }
     }
+    var sourceFilter by rememberSaveable { mutableStateOf<InstalledSource?>(null) }
+    val sources = rememberInstalledSources(
+        installedApps, externallyInstalled, installedExternalOnly.size,
+        if (showDeviceApps) deviceApps.size else 0, sourceFilter,
+    )
     // Kept here rather than in TvExternalSection: it reads false until its first emission, so collecting
     // it only on entering the section would flash the no-token banner each time.
     val hasGithubToken by externalViewModel.hasGithubToken.collectAsStateWithLifecycle()
@@ -553,13 +563,15 @@ fun TvHomeScreen(
 
                 TvSection.INSTALLED -> TvAppGrid(
                     title = stringResource(R.string.installed),
-                    apps = installedApps,
+                    apps = sources.visible,
+                    header = { InstalledFilters(sources, sourceFilter) { sourceFilter = it } },
+                    installedSources = externallyInstalled,
                     installedPackages = installedPackages,
                     onAppClick = openInstalled,
-                    externalApps = installedExternalOnly,
+                    externalApps = if (sources.showExternal) installedExternalOnly else emptyList(),
                     externalInstalledKeys = externalInstalledKeys,
                     onExternalAppClick = openExternal,
-                    trailing = if (showDeviceApps) {
+                    trailing = if (showDeviceApps && sources.showDevice) {
                         {
                             tvDeviceApps(
                                 apps = deviceApps,
@@ -1065,6 +1077,7 @@ private fun TvAppGrid(
     apps: List<AppMinimal>,
     installedPackages: Set<String>,
     onAppClick: (String) -> Unit,
+    installedSources: Map<String, String>? = null,
     header: (@Composable () -> Unit)? = null,
     // Optional external (GitHub/GitLab) apps laid out after the catalogue ones in the same grid, the
     // way [TvCarousel] already appends them to a row. Used by the Installed and Updates grids, whose two
@@ -1130,6 +1143,7 @@ private fun TvAppGrid(
                         val app = tile.item
                         TvAppCard(
                             name = app.name,
+                            installedSource = installedSources?.sourceOf(app.packageName.name),
                             onClick = { onAppClick(app.packageName.name) },
                             modifier = (
                                 if (animateDepartures) {
@@ -1154,6 +1168,7 @@ private fun TvAppGrid(
                         val app = tile.item
                         TvAppCard(
                             name = app.label,
+                            installedSource = installedSources?.let { InstalledSource.EXTERNAL },
                             onClick = { onExternalAppClick(app.key) },
                             modifier = (
                                 if (animateDepartures) {
@@ -1534,6 +1549,7 @@ internal fun TvAppCard(
     isInstalled: Boolean = false,
     isUpdating: Boolean = false,
     updateFraction: Float? = null,
+    installedSource: InstalledSource? = null,
     icon: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1593,6 +1609,7 @@ internal fun TvAppCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            installedSource?.let { InstalledBadge(it) }
         }
     }
 }
