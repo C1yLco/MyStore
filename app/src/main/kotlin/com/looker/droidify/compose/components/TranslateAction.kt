@@ -1,20 +1,30 @@
 package com.looker.droidify.compose.components
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.looker.droidify.R
-import com.looker.droidify.compose.theme.LocalIsTelevision
 
 /**
  * UI state of a "Translate" toggle. Shared by the catalogue app detail (summary + description) and the
@@ -42,28 +52,31 @@ sealed interface DescriptionTranslation {
 fun DescriptionTranslation.summaryOr(original: String): String =
     (this as? DescriptionTranslation.Translated)?.summary?.takeIf { it.isNotBlank() } ?: original
 
-/**
- * The header "Translate" button: a plain icon to start, a wavy ring around the icon while translating,
- * and a tap-to-revert icon once translated. Lives in a top bar's `actions`.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Keep one focusable button across all states, including while a TV user waits for translation. */
 @Composable
 fun TranslateAction(
     translation: DescriptionTranslation,
     onTranslate: () -> Unit,
     onShowOriginal: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = LocalConfiguration.current.run { screenWidthDp / fontScale < 600 },
 ) {
     val loading = translation == DescriptionTranslation.Loading
     val translated = translation is DescriptionTranslation.Translated
-    // Always an IconButton, in every state: tapping translate flips to Loading, and if that swapped the
-    // button for a plain (non-focusable) spinner the D-pad focus would jump away to the back arrow. By
-    // keeping the same focusable node and only changing its content, focus stays put while translating.
-    val description = when {
-        loading -> stringResource(R.string.translating)
-        translated -> stringResource(R.string.show_original)
-        else -> stringResource(R.string.translate)
+    val failed = translation == DescriptionTranslation.Failed
+    val colors = MaterialTheme.colorScheme
+    val (background, foreground) = when {
+        failed -> colors.errorContainer to colors.onErrorContainer
+        translated -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.primaryContainer to colors.onPrimaryContainer
     }
-    IconButton(
+    val label = stringResource(when {
+        loading -> R.string.translating
+        translated -> R.string.show_original
+        failed -> R.string.retry_translation
+        else -> R.string.translate
+    })
+    FilledTonalButton(
         onClick = {
             when {
                 loading -> Unit
@@ -71,26 +84,34 @@ fun TranslateAction(
                 else -> onTranslate()
             }
         },
-        // TV: a square button so the focus halo is a clean circle, and the icon scales up on focus.
-        modifier = (if (LocalIsTelevision.current) Modifier.size(48.dp) else Modifier).tvFocusScale(),
+        modifier = (if (compact) modifier.width(48.dp) else modifier).tvFocusScale(),
+        shape = CircleShape,
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = background, contentColor = foreground),
+        border = BorderStroke(1.dp, foreground.copy(alpha = 0.16f)),
+        contentPadding = PaddingValues(horizontal = if (compact) 0.dp else 16.dp, vertical = 8.dp),
     ) {
         if (loading) {
-            Box(contentAlignment = Alignment.Center) {
-                LoadingSpinner(
-                    modifier = Modifier.size(30.dp),
-                    color = LocalContentColor.current,
-                )
-                Icon(
-                    imageVector = Icons.Filled.Translate,
-                    contentDescription = description,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp).then(
+                    if (compact) Modifier.semantics { contentDescription = label } else Modifier,
+                ),
+                color = LocalContentColor.current,
+                strokeWidth = 2.dp,
+            )
         } else {
             Icon(
-                imageVector = Icons.Filled.Translate,
-                contentDescription = description,
+                imageVector = when {
+                    failed -> Icons.Filled.Refresh
+                    translated -> Icons.Filled.Restore
+                    else -> Icons.Filled.Translate
+                },
+                contentDescription = if (compact) label else null,
+                modifier = Modifier.size(20.dp),
             )
+        }
+        if (!compact) {
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

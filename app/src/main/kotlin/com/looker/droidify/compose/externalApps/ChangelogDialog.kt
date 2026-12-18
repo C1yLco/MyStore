@@ -1,5 +1,6 @@
 package com.looker.droidify.compose.externalApps
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,11 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +56,7 @@ import com.looker.droidify.compose.components.DialogSystemBarIcons
 import com.looker.droidify.compose.components.FullScreenDialogProperties
 import com.looker.droidify.compose.components.LoadingSpinner
 import com.looker.droidify.compose.components.ScrollToTopFab
+import com.looker.droidify.compose.components.TranslateAction
 import com.looker.droidify.compose.components.aroundScroll
 import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.theme.AccentBarHeight
@@ -70,7 +71,7 @@ import kotlinx.coroutines.launch
  * "Translate" action when [translationEnabled]. [fallbackUrl], when set, is offered in the browser if the
  * changelog can't be read here.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChangelogDialog(
     page: ChangelogPage,
@@ -96,6 +97,7 @@ fun ChangelogDialog(
         val backFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
         val scrollState = rememberLazyListState()
+        val heights = remember(versions) { mutableStateMapOf<ChangelogPage.Entry, Int>() }
         val scope = rememberCoroutineScope()
         val uriHandler = LocalUriHandler.current
         // True once the WebView's own renderer process has died (see ReadmeWebView's onRendererGone) —
@@ -145,70 +147,68 @@ fun ChangelogDialog(
                             modifier = Modifier.padding(contentPadding.aroundScroll()).fillMaxSize(),
                             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                         ) {
-                            items(versions) { entry ->
-                                val translation by entry.translation.state.collectAsStateWithLifecycle()
-                                val html = (translation as? DescriptionTranslation.Translated)?.description ?: entry.html
-                                val density = LocalDensity.current
-                                var heightPx by remember(entry) { mutableStateOf(0) }
-                                val focus = if (isTelevision) {
-                                    // Page through long notes before handing focus to the next action.
-                                    Modifier.focusRequester(contentFocusRequester).onPreviewKeyEvent { event ->
-                                        val layout = scrollState.layoutInfo
-                                        val item = layout.visibleItemsInfo.firstOrNull { versions.getOrNull(it.index) === entry }
-                                        val step = layout.viewportSize.height * 0.85f
-                                        if (event.type != KeyEventType.KeyDown || item == null) {
-                                            false
-                                        } else if (event.key == Key.DirectionDown &&
-                                            item.offset + item.size > layout.viewportEndOffset
-                                        ) {
-                                            scope.launch { scrollState.animateScrollBy(step) }
-                                            true
-                                        } else if (event.key == Key.DirectionUp && item.offset < 0) {
-                                            scope.launch { scrollState.animateScrollBy(-step) }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
-                                } else Modifier
-                                Column(Modifier.fillMaxWidth()) {
-                                    if (entry !== versions.first()) HorizontalDivider()
-                                    if (translationEnabled) {
-                                        TextButton(
-                                            modifier = focus.align(Alignment.End).padding(horizontal = 12.dp),
-                                            onClick = {
-                                                when (translation) {
-                                                    DescriptionTranslation.Loading -> Unit
-                                                    is DescriptionTranslation.Translated -> entry.translation.showOriginal()
-                                                    else -> entry.translation.translate(entry.html)
-                                                }
-                                            },
-                                        ) {
-                                            if (translation == DescriptionTranslation.Loading) {
-                                                LoadingSpinner(modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.size(8.dp))
+                            versions.forEachIndexed { version, entry ->
+                                // Pin the touch action. TV keeps the action and paging handler on
+                                // the same focus node so scrolling never hands focus to a header.
+                                if (translationEnabled && !isTelevision) {
+                                    stickyHeader(key = "translate-$version") {
+                                        Surface(Modifier.fillMaxWidth()) {
+                                            Box(contentAlignment = Alignment.CenterEnd) {
+                                                EntryTranslateAction(entry)
                                             }
-                                            Text(stringResource(when (translation) {
-                                                DescriptionTranslation.Loading -> R.string.translating
-                                                DescriptionTranslation.Failed -> R.string.retry_translation
-                                                is DescriptionTranslation.Translated -> R.string.show_original
-                                                else -> R.string.translate
-                                            }))
                                         }
-                                    } else if (isTelevision) {
-                                        Spacer(focus.fillMaxWidth().height(1.dp).focusable())
                                     }
-                                    ReadmeWebView(
-                                        html = html,
-                                        baseUrl = baseUrl,
-                                        javaScriptEnabled = javaScriptEnabled,
-                                        onContentHeight = { heightPx = it },
-                                        scrollState = scrollState,
-                                        onRendererGone = { rendererGone = true },
-                                        modifier = Modifier.fillMaxWidth().height(
-                                            if (heightPx > 0) with(density) { heightPx.toDp() } else 600.dp,
-                                        ),
-                                    )
+                                }
+                                val heightPx = heights[entry] ?: 0
+                                val windows = changelogWindowCount(heightPx)
+                                items(windows, key = { "version-$version-window-$it" }) { window ->
+                                    val top = window * CHANGELOG_WINDOW_PX
+                                    val translation by entry.translation.state.collectAsStateWithLifecycle()
+                                    val html = (translation as? DescriptionTranslation.Translated)?.description ?: entry.html
+                                    val density = LocalDensity.current
+                                    val focus = if (isTelevision) {
+                                        // Page through long notes before handing focus to the next action.
+                                        Modifier.focusRequester(contentFocusRequester).onPreviewKeyEvent { event ->
+                                            val layout = scrollState.layoutInfo
+                                            val item = layout.visibleItemsInfo.firstOrNull { it.key == "version-$version-window-$window" }
+                                            val step = layout.viewportSize.height * 0.85f
+                                            if (event.type != KeyEventType.KeyDown || item == null) {
+                                                false
+                                            } else if (event.key == Key.DirectionDown &&
+                                                item.offset + item.size > layout.viewportEndOffset
+                                            ) {
+                                                scope.launch { scrollState.animateScrollBy(step) }
+                                                true
+                                            } else if (event.key == Key.DirectionUp && item.offset < 0) {
+                                                scope.launch { scrollState.animateScrollBy(-step) }
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                    } else Modifier
+                                    Column(Modifier.fillMaxWidth()) {
+                                        if (window == 0 && version > 0) HorizontalDivider()
+                                        if (translationEnabled && isTelevision) {
+                                            EntryTranslateAction(entry, focus.align(Alignment.End))
+                                        } else if (isTelevision) {
+                                            Spacer(focus.fillMaxWidth().height(1.dp).focusable())
+                                        }
+                                        ReadmeWebView(
+                                            html = html,
+                                            baseUrl = baseUrl,
+                                            javaScriptEnabled = javaScriptEnabled,
+                                            sliceTopPx = top,
+                                            onContentHeight = { heights[entry] = it },
+                                            scrollState = scrollState,
+                                            onRendererGone = { rendererGone = true },
+                                            modifier = Modifier.fillMaxWidth().height(
+                                                if (heightPx > 0) with(density) {
+                                                    (heightPx - top).coerceIn(1, CHANGELOG_WINDOW_PX).toDp()
+                                                } else 600.dp,
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -266,4 +266,16 @@ fun ChangelogDialog(
             }
         }
     }
+}
+
+@Composable
+private fun EntryTranslateAction(entry: ChangelogPage.Entry, modifier: Modifier = Modifier) {
+    val translation by entry.translation.state.collectAsStateWithLifecycle()
+    TranslateAction(
+        translation = translation,
+        onTranslate = { entry.translation.translate(entry.html) },
+        onShowOriginal = entry.translation::showOriginal,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        compact = false,
+    )
 }

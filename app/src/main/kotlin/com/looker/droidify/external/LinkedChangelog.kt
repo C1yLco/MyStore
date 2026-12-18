@@ -156,7 +156,7 @@ internal fun List<Release>.changelogReleases(versionName: String?): List<Release
     return notes.toMutableList().apply { add(0, removeAt(match)) }
 }
 
-/** For changelog files, use the highest repeated version heading and keep any intro with the first. */
+/** For changelog files, use the highest version heading and keep any intro with the first. */
 internal fun splitChangelog(html: String): List<String> {
     for (level in 1..6) {
         val headings = Regex("<h$level[\\s>].*?</h$level>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
@@ -164,7 +164,7 @@ internal fun splitChangelog(html: String): List<String> {
             .filter { VERSION_HEADING.containsMatchIn(it.value.replace(HTML_TAG, "")) }
             .map { it.range.first }
             .toList()
-        if (starts.size >= 2) {
+        if (starts.isNotEmpty()) {
             return starts.indices.map { index ->
                 html.substring(if (index == 0) 0 else starts[index], starts.getOrNull(index + 1) ?: html.length)
             }
@@ -174,4 +174,8 @@ internal fun splitChangelog(html: String): List<String> {
 }
 
 private val HTML_TAG = Regex("<[^>]+>")
-private val VERSION_HEADING = Regex("""\d+\.\d+|\bv\d+|^\s*(?:version\s+)?\d+\b|\bunreleased\b""", RegexOption.IGNORE_CASE)
+// A dependency version in the middle of a subsection title is not a release boundary.
+private val VERSION_HEADING = Regex(
+    """^\s*\[?(?:unreleased\b|(?:(?:release|version)[ _-]+)?v?\d+(?:\.\d+)+(?!\d)|(?:v|version\s+|release\s+)\d+\b|\d{4}-\d{2}-\d{2}\b|\d+\]?\s*$)""",
+    RegexOption.IGNORE_CASE,
+)

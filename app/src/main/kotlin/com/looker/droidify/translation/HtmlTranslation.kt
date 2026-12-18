@@ -32,19 +32,29 @@ internal suspend fun TranslationManager.translateHtmlByText(
     // Tokenize into tags (kept verbatim) and the text runs between them.
     val tokens = mutableListOf<String>()
     val isTag = mutableListOf<Boolean>()
+    fun addText(text: String) {
+        // Autolink labels are identifiers. Keep them intact even if a URL exceeds the batch size.
+        if (URL_LABEL.matches(text)) {
+            tokens += text
+            isTag += false
+            return
+        }
+        for (chunk in translationChunks(text)) {
+            tokens += chunk
+            isTag += false
+        }
+    }
     var last = 0
     for (match in TAG_REGEX.findAll(html)) {
         if (match.range.first > last) {
-            tokens += html.substring(last, match.range.first)
-            isTag += false
+            addText(html.substring(last, match.range.first))
         }
         tokens += match.value
         isTag += true
         last = match.range.last + 1
     }
     if (last < html.length) {
-        tokens += html.substring(last)
-        isTag += false
+        addText(html.substring(last))
     }
 
     // Choose the text runs to translate: outside code/pre/script/style and containing a letter.
@@ -59,7 +69,7 @@ internal suspend fun TranslationManager.translateHtmlByText(
                     !tokens[i].endsWith("/>") -> skipDepth++
                 }
             }
-        } else if (skipDepth == 0 && tokens[i].any(Char::isLetter)) {
+        } else if (skipDepth == 0 && tokens[i].any(Char::isLetter) && !URL_LABEL.matches(tokens[i])) {
             indices += i
         }
     }
@@ -134,11 +144,11 @@ private suspend fun TranslationManager.translateSegments(
             )
         }
         if (parts.size == count) {
-            for (j in 0 until count) out[start + j] = parts[j]
+            for (j in 0 until count) out[start + j] = parts[j].ifBlank { segments[start + j] }
         } else {
             for (j in 0 until count) {
                 out[start + j] = runCatching {
-                    translate(segments[start + j], target, source)
+                    translate(segments[start + j], target, source).ifBlank { segments[start + j] }
                 }.getOrDefault(segments[start + j])
             }
         }
@@ -146,12 +156,11 @@ private suspend fun TranslationManager.translateSegments(
     return out.map { it ?: "" }
 }
 
-private const val MAX_TRANSLATE_CHUNK = 1500
-
 /** How much of a text is enough to tell what language it is in. Language identification is a
  *  whole-text judgement, so more text past this adds nothing but the cost of scanning it. */
 private const val DETECT_SAMPLE_CHARS = 2000
 
+private val URL_LABEL = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 private val TAG_REGEX = Regex("<[^>]+>")
 
 /** HTML tags whose inner text must not be translated, so code stays code. */

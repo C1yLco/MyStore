@@ -913,10 +913,9 @@ class ExternalApi @Inject constructor(
         repo: String,
         belongs: (Release) -> Boolean = { true },
     ): List<Release> {
-        val notes = fetchReleases(provider, host, owner, repo)
+        val notes = fetchReleases(provider, host, owner, repo) { !it.body.isNullOrBlank() && belongs(it) }
             .filterNot { it.body.isNullOrBlank() }
             .filter(belongs)
-            .take(CHANGELOG_RELEASE_NOTES_LIMIT)
         val looksGenuine = notes.size <= 1 || notes.map { it.body }.distinct().size > 1
         return if (looksGenuine) notes else emptyList()
     }
@@ -1034,7 +1033,7 @@ class ExternalApi @Inject constructor(
      * fetched, not just the qualifying ones, so callers keep their own filtering/ordering logic.
      * Shared by [latestReleaseLookup] (pick one to offer), [appFamiliesFor] (tell apps apart) and
      * [releaseHistory] (lists them for the user to choose from) with a matching [isQualifying], and by
-     * [genuineReleaseNotes] (default arguments: any single non-empty page is "enough"). Empty (not
+     * [genuineReleaseNotes] (stop at the first page with matching notes). Empty (not
      * null/throwing) when the very first request fails.
      */
     private suspend fun fetchReleases(
@@ -1866,11 +1865,6 @@ private val CHANGELOG_NAMES = listOf(
     "NEWS.md", "NEWS", "RELEASES.md", "RELEASES", "CHANGELOG",
 )
 
-/** How many of a repo's most recent releases (newest first) to fold into the release-notes changelog
- *  fallback (see [ExternalApi.fetchChangelogHtml]) — enough to read like a real "what's new across the
- *  last few versions" changelog without pulling in the entire release history in one page. */
-private const val CHANGELOG_RELEASE_NOTES_LIMIT = 5
-
 /**
  * GitHub's and Gitea/Codeberg's repo REST payload, narrowed to the two fields [ExternalApi.fetchRepoInfo]
  * reads off it. GitHub calls the project's declared website `homepage`; Gitea/Codeberg calls it `website`,
@@ -1915,13 +1909,13 @@ private val markdownRenderer: HtmlRenderer =
  * own look, for every provider — the syntax isn't GitHub-exclusive; Codeberg/Gitea and GitLab READMEs
  * use the same convention.
  */
-private fun renderMarkdownToHtml(markdown: String): String {
+internal fun renderMarkdownToHtml(markdown: String): String {
     val (withoutAlerts, alerts) = extractAlertBlockquotes(markdown)
     var html = markdownRenderer.render(markdownParser.parse(withoutAlerts))
     alerts.forEach { (placeholder, alertHtml) ->
         html = html.replace(Regex("<p>\\s*${Regex.escape(placeholder)}\\s*</p>"), alertHtml)
     }
-    return html
+    return expandEmoji(html)
 }
 
 /** Matches a blockquote continuation line: up to 3 leading spaces (CommonMark's own indent allowance),
