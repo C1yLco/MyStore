@@ -2,6 +2,11 @@ package com.looker.droidify.compose.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+
+// Shared by NavHost and the system bar accent so neither outlasts the other.
+internal val ScreenEnter = tween<Float>(160, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+internal val ScreenExit = tween<Float>(120, easing = CubicBezierEasing(0.3f, 0f, 1f, 1f))
 
 /** Material 3's emphasized easing for what arrives: fast out of the gate, settling softly. */
 val EmphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
