@@ -1,6 +1,5 @@
 package com.looker.droidify.work
 
-import android.app.PendingIntent
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -27,7 +26,7 @@ import com.looker.droidify.data.RepoRepository
 import com.looker.droidify.datastore.SettingsRepository
 import com.looker.droidify.datastore.model.AutoSync
 import com.looker.droidify.external.ExternalRefresher
-import com.looker.droidify.sync.SyncState
+import com.looker.droidify.sync.SyncProgress
 import com.looker.droidify.utility.common.createNotificationChannel
 import com.looker.droidify.utility.common.extension.exceptCancellation
 import com.looker.droidify.utility.common.toForegroundInfo
@@ -51,6 +50,7 @@ import kotlin.time.toJavaDuration
 class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
+    private val syncProgress: SyncProgress,
     private val repoRepository: RepoRepository,
     private val externalRefresher: ExternalRefresher,
     private val settingsRepository: SettingsRepository,
@@ -81,17 +81,19 @@ class SyncWorker @AssistedInject constructor(
                     inputData.getLong(KEY_REQUESTED_AT, Long.MAX_VALUE)
                 } else null
                 fullScan.run(requestedAt, retry = runAttemptCount > 0) { force ->
-                    val completed = coroutineScope {
-                        launch {
-                            try {
-                                externalRefresher.refresh(force = force)
-                                if (force) fullScan.forcedCheckFinished(SystemClock.elapsedRealtimeNanos())
-                            } catch (t: Throwable) {
-                                t.exceptCancellation()
-                                Log.w(TAG, "External source refresh failed", t)
+                    val completed = foregroundSync("正在检查应用更新") {
+                        coroutineScope {
+                            launch {
+                                try {
+                                    externalRefresher.refresh(force = force)
+                                    if (force) fullScan.forcedCheckFinished(SystemClock.elapsedRealtimeNanos())
+                                } catch (t: Throwable) {
+                                    t.exceptCancellation()
+                                    Log.w(TAG, "External source refresh failed", t)
+                                }
                             }
+                            repoRepository.syncAll()
                         }
-                        repoRepository.syncAll()
                     }
                     if (completed) updateCheckHistory.checkFinished()
                     completed
@@ -102,7 +104,7 @@ class SyncWorker @AssistedInject constructor(
             // user asked for one. Only on a pass nobody pressed for, the catch-up being a scheduled one
             // arriving late: a manual sync happens with the app in front of the user, where the Updates
             // tab and its "Update all" button are right there, and starting installs out from under a
-            // deliberate tap on Sync would be a surprise. The catch-up posts no notification, as it was
+            // deliberate tap on Sync would be a surprise. The catch-up posts no update summary, as it was
             // started by opening the app, where that same tab shows what it finds.
             if (repoId == null && (trigger == TRIGGER_PERIODIC || trigger == TRIGGER_CATCH_UP)) {
                 AutoUpdateWorker.enqueue(applicationContext, settingsRepository)
@@ -137,33 +139,10 @@ class SyncWorker @AssistedInject constructor(
     private suspend fun syncCatalogue(repoId: Int): Boolean {
         val repo = repoRepository.getRepo(repoId)
         return if (repo != null) {
-            // Once for the whole sync rather than in createForegroundInfo, which runs on every
-            // progress update below.
-            applicationContext.createNotificationChannel(
-                id = SYNC_CHANNEL_ID,
-                name = "Sync channel",
-                showBadge = true,
-            )
-            setForeground(createForegroundInfo(repo.name, -1))
-            // The progress callback fires on every downloaded chunk; refreshing the foreground
-            // notification each time floods WorkManager (it logs a "move to foreground" per
-            // call) and is wasteful. Update only when the whole-percent changes, and at most a
-            // few times a second.
-            var lastPercent = -1
-            var lastEmit = 0L
-            repoRepository.sync(repo) { state ->
-                val progress =
-                    if (state is SyncState.IndexDownload.Progress) state.progress else -1
-                val now = SystemClock.elapsedRealtime()
-                if (progress != lastPercent && (progress < 0 || now - lastEmit >= 400L)) {
-                    lastPercent = progress
-                    lastEmit = now
-                    setForegroundAsync(createForegroundInfo(repo.name, progress))
-                }
-            }
+            foregroundSync("正在同步仓库：${repo.name}") { repoRepository.sync(repo) }
         } else {
             Log.w(TAG, "Repo not found for id=$repoId; falling back to syncAll")
-            repoRepository.syncAll()
+            foregroundSync("正在同步仓库") { repoRepository.syncAll() }
         }
     }
 
@@ -201,25 +180,44 @@ class SyncWorker @AssistedInject constructor(
         applicationContext.showUpdatesAvailableNotification(pendingUpdates.allAsEntries())
     }
 
-    /** The notification's cancel action, the same for every progress update of this worker. */
-    private val cancelIntent: PendingIntent by lazy {
+    private suspend fun foregroundSync(title: String, scan: suspend () -> Boolean): Boolean =
+        withSyncForeground(
+            fraction = syncProgress.fraction,
+            show = { percent ->
+                if (percent == null) {
+                    applicationContext.createNotificationChannel(SYNC_CHANNEL_ID, "更新检查", showBadge = true)
+                }
+                setForeground(createForegroundInfo(title, percent))
+            },
+            onFailure = { e ->
+                Log.w(TAG, "无法显示同步前台通知，继续扫描", e)
+                DiagnosticLog.log("同步前台通知失败：${e.javaClass.simpleName}")
+            },
+            scan = scan,
+        )
+
+    private val cancelIntent by lazy {
         WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
     }
 
-    private fun createForegroundInfo(name: String, percent: Int): ForegroundInfo {
-        val title = "Syncing: $name"
-        val cancel = applicationContext.getString(R.string.cancel)
-
+    private fun createForegroundInfo(title: String, percent: Int?): ForegroundInfo {
         val notification = NotificationCompat.Builder(applicationContext, SYNC_CHANNEL_ID)
             .setContentTitle(title)
-            .setTicker(title)
-            .setProgress(100, percent, percent == -1)
+            .setContentText(percent?.let { "已完成 $it%" })
+            .setProgress(100, percent ?: 0, percent == null)
             .setSmallIcon(R.drawable.ic_sync)
+            .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
-            .addAction(R.drawable.ic_cancel, cancel, cancelIntent)
+            .apply {
+                // 取消周期工作会删除后续计划，取消手动队列的前项会连带取消后项。
+                if (inputData.hasKeyWithValueOfType<Int>(KEY_REPO_ID)) {
+                    addAction(R.drawable.ic_cancel, applicationContext.getString(R.string.cancel), cancelIntent)
+                }
+            }
             .build()
 
-        return notification.toForegroundInfo(124)
+        return notification.toForegroundInfo(id.hashCode().let { if (it == 0) 124 else it })
     }
 
     companion object {
