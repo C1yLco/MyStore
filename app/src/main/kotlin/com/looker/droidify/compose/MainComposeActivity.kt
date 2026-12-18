@@ -70,6 +70,7 @@ import com.looker.droidify.compose.welcome.FirstRun
 import com.looker.droidify.compose.welcome.navigation.Welcome
 import com.looker.droidify.compose.welcome.navigation.navigateFromWelcomeToAppList
 import com.looker.droidify.compose.welcome.navigation.welcome
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.migration.MigrationPrompt
 import com.looker.droidify.compose.quickshare.QuickShareInbox
 import com.looker.droidify.data.AppRepository
@@ -352,6 +353,7 @@ class MainComposeActivity : ComponentActivity() {
         val dynamicTheme: Boolean,
         val themeColor: Int,
         val edgeToEdge: Boolean,
+        val uiStyle: UiStyle,
         val backgroundStyle: BackgroundStyle,
     )
 
@@ -363,7 +365,7 @@ class MainComposeActivity : ComponentActivity() {
     private fun collectThemeChanges(): ThemeState {
         val entryPoint = EntryPointAccessors.fromApplication(this, SettingsEntryPoint::class.java)
         val themeFlow = entryPoint.settingsRepository()
-            .get { ThemeState(theme, dynamicTheme, themeColor, edgeToEdge, backgroundStyle) }
+            .get { ThemeState(theme, dynamicTheme, themeColor, edgeToEdge, uiStyle, backgroundStyle) }
         val backupRepository = entryPoint.backupRepository()
         val initial = runBlocking { themeFlow.first() }
         setTheme(
@@ -913,6 +915,7 @@ class MainComposeActivity : ComponentActivity() {
                 dynamicColor = themeState.dynamicTheme,
                 accentColor = themeState.themeColor,
                 edgeToEdge = themeState.edgeToEdge,
+                uiStyle = themeState.uiStyle,
                 backgroundStyle = themeState.backgroundStyle,
             ) {
                 val navController = rememberNavController()

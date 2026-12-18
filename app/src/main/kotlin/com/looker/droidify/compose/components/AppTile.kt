@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
+import com.looker.droidify.datastore.model.UiStyle
 
 /** The icon size shared by every catalogue/external app tile (touch). */
 val TileIconSize = 72.dp
@@ -105,7 +108,12 @@ fun AppTile(
                 if (isTelevision) {
                     Modifier.tvTileFocusBox(focused)
                 } else {
-                    Modifier.padding(vertical = 8.dp)
+                    when (LocalUiStyle.current) {
+                        UiStyle.DEFAULT -> Modifier.padding(vertical = 8.dp)
+                        else -> Modifier.padding(3.dp)
+                            .then(stylePanel(MaterialTheme.shapes.large))
+                            .padding(vertical = if (LocalUiStyle.current == UiStyle.HYPER_OS) 16.dp else 10.dp)
+                    }
                 },
             ),
     ) {

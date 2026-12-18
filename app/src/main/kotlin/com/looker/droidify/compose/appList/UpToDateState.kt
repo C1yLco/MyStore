@@ -73,11 +73,15 @@ import com.looker.droidify.compose.components.HeroStatItem
 import com.looker.droidify.compose.components.accentFill
 import com.looker.droidify.compose.components.SectionHeading
 import com.looker.droidify.compose.components.premiumCardBorder
+import com.looker.droidify.compose.components.premiumCardColor
 import com.looker.droidify.compose.components.tvFocusFill
 import com.looker.droidify.compose.components.tvActionFocusScale
 import com.looker.droidify.compose.components.tvFocusScale
 import com.looker.droidify.compose.externalApps.ExternalAppIcon
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.data.model.AppMinimal
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.utility.common.extension.getPackageInfoCompat
@@ -255,7 +259,9 @@ private fun UpToDateCard(
     refreshModifier: Modifier,
     modifier: Modifier = Modifier,
 ) {
-    val onAccent = MaterialTheme.colorScheme.onPrimary
+    val original = LocalUiStyle.current == UiStyle.DEFAULT
+    val colors = MaterialTheme.colorScheme
+    val onAccent = if (original) colors.onPrimary else colors.onSurface
     val shape = MaterialTheme.shapes.large
     // A TV gets a wide, worded button instead of the small one in the corner: seen across a room and
     // the first thing the remote reaches coming from the sidebar.
@@ -264,8 +270,8 @@ private fun UpToDateCard(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .background(accentFill(), shape)
-                .padding(20.dp),
+                .then(if (original) Modifier.background(accentFill(), shape) else stylePanel(shape))
+                .padding(if (LocalUiStyle.current == UiStyle.HYPER_OS) 26.dp else 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -300,7 +306,10 @@ private fun UpToDateCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = STRIP_ALPHA), RoundedCornerShape(14.dp))
+                    .background(
+                        if (original) Color.Black.copy(alpha = STRIP_ALPHA) else colors.primary.copy(alpha = 0.09f),
+                        RoundedCornerShape(14.dp),
+                    )
                     .padding(vertical = 10.dp),
             ) {
                 val labelColor = onAccent.copy(alpha = SECONDARY_ALPHA)
@@ -372,8 +381,9 @@ private fun RefreshButton(isChecking: Boolean, onClick: () -> Unit, modifier: Mo
 @Composable
 private fun TvCheckNowButton(isChecking: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val angle = refreshAngle(isChecking)
-    val container = LocalContentColor.current
-    val content = MaterialTheme.colorScheme.primary
+    val original = LocalUiStyle.current == UiStyle.DEFAULT
+    val container = if (original) LocalContentColor.current else MaterialTheme.colorScheme.primary
+    val content = if (original) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
     // Never disabled while a check runs, only deaf to presses: a disabled button can't hold the focus, which
     // went back to the sidebar the moment it was pressed.
     Button(
@@ -415,7 +425,7 @@ private fun RecentUpdates(
             Box(
                 Modifier
                     .then(premiumCardBorder(shape))
-                    .background(MaterialTheme.colorScheme.surface, shape),
+                    .background(premiumCardColor(), shape),
             )
         },
         heading = {

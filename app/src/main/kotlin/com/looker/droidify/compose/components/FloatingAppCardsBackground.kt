@@ -29,7 +29,9 @@ import com.looker.droidify.compose.theme.AccentHeaderCornerRadius
 import com.looker.droidify.compose.theme.LocalBackgroundStyle
 import com.looker.droidify.compose.theme.LocalEdgeToEdge
 import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.compose.theme.LocalUiStyle
 import com.looker.droidify.datastore.model.BackgroundStyle
+import com.looker.droidify.datastore.model.UiStyle
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 
@@ -66,16 +68,24 @@ fun FloatingAppCardsBackground(
     // for every colour.
     val accent = MaterialTheme.colorScheme.primary
     val style = LocalBackgroundStyle.current
+    val uiStyle = LocalUiStyle.current
+    val page = background.takeUnless { uiStyle == UiStyle.DEFAULT }
+    val strength = when (uiStyle) {
+        UiStyle.IOS -> 0.10f
+        UiStyle.HYPER_OS -> 0.24f
+        UiStyle.COLOR_OS -> 0.55f
+        else -> 1f
+    } * intensity
     if (style == BackgroundStyle.NONE) {
-        Spacer(modifier.fillMaxSize().background(if (dark) Color.Black else Color.White))
+        Spacer(modifier.fillMaxSize().background(page ?: if (dark) Color.Black else Color.White))
         return
     }
     if (style == BackgroundStyle.AURORA) {
-        AuroraBackground(modifier, accent, dark, intensity)
+        AuroraBackground(modifier, accent, dark, strength)
         return
     }
-    val tones = remember(accent, dark, background, intensity) {
-        BackdropTones(accent, dark, black = background == Color.Black, intensity)
+    val tones = remember(accent, dark, background, strength, page) {
+        BackdropTones(accent, dark, black = background == Color.Black, strength, page)
     }
     val clock = rememberDriftClock()
     // The clock is read inside the draw lambda only, so each tick re-runs that draw and nothing else.

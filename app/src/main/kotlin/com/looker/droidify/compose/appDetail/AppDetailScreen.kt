@@ -187,6 +187,7 @@ import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.EmphasizedAccelerate
 import com.looker.droidify.compose.theme.EmphasizedDecelerate
 import com.looker.droidify.compose.theme.VERSION_LIST_SWAP_MS
+import com.looker.droidify.compose.theme.actionShape
 import com.looker.droidify.data.FollowedSource
 import com.looker.droidify.data.catalogueReleaseAdvances
 import com.looker.droidify.data.model.App
@@ -786,6 +787,7 @@ internal fun PrimaryActions(
             }
             when {
                 !isInstalled -> Button(
+                    shape = actionShape(),
                     onClick = onInstallOrUpdate,
                     modifier = tvPrimaryButton.tvActionFocusScale(fillWidth, "primary-install-button"),
                     // Slimmer than the default (which reserves generous side margins for text-only
@@ -803,6 +805,7 @@ internal fun PrimaryActions(
                 }
 
                 updateAvailable -> Button(
+                    shape = actionShape(),
                     onClick = onInstallOrUpdate,
                     modifier = tvPrimaryButton.tvActionFocusScale(fillWidth, "primary-update-button"),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -817,6 +820,7 @@ internal fun PrimaryActions(
                 }
 
                 else -> Button(
+                    shape = actionShape(),
                     onClick = onLaunch,
                     modifier = tvPrimaryButton.tvActionFocusScale(fillWidth, "primary-launch-button"),
                 ) { Text(stringResource(R.string.launch)) }
