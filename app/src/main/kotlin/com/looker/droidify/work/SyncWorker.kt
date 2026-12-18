@@ -75,13 +75,17 @@ class SyncWorker @AssistedInject constructor(
         }
         try {
             val success = if (repoId != null) {
-                syncCatalogue(repoId)
+                fullScan.single { syncCatalogue(repoId) }
             } else {
-                fullScan.run {
+                val requestedAt = if (trigger == TRIGGER_USER) {
+                    inputData.getLong(KEY_REQUESTED_AT, Long.MAX_VALUE)
+                } else null
+                fullScan.run(requestedAt, retry = runAttemptCount > 0) { force ->
                     val completed = coroutineScope {
                         launch {
                             try {
-                                externalRefresher.refresh(force = trigger == TRIGGER_USER && runAttemptCount == 0)
+                                externalRefresher.refresh(force = force)
+                                if (force) fullScan.forcedCheckFinished(SystemClock.elapsedRealtimeNanos())
                             } catch (t: Throwable) {
                                 t.exceptCancellation()
                                 Log.w(TAG, "External source refresh failed", t)
@@ -227,6 +231,7 @@ class SyncWorker @AssistedInject constructor(
         // chained behind it.
         private const val MAX_SYNC_ATTEMPTS = 3
         private const val KEY_REPO_ID = "repo_id"
+        private const val KEY_REQUESTED_AT = "requested_at"
         private const val KEY_TRIGGER = "trigger"
         private const val TRIGGER_USER = "user"
         private const val TRIGGER_PERIODIC = "periodic"
@@ -250,6 +255,11 @@ class SyncWorker @AssistedInject constructor(
         ): OneTimeWorkRequest {
             val data = Data.Builder()
                 .putString(KEY_TRIGGER, trigger)
+                .apply {
+                    if (trigger == TRIGGER_USER && repoId == null) {
+                        putLong(KEY_REQUESTED_AT, SystemClock.elapsedRealtimeNanos())
+                    }
+                }
                 .apply { if (repoId != null) putInt(KEY_REPO_ID, repoId) }
                 .build()
 
@@ -270,10 +280,6 @@ class SyncWorker @AssistedInject constructor(
             oneTimeRequest(TRIGGER_USER, userSyncConstraints, repoId)
 
         fun enqueueUserSync(context: Context, repoId: Int? = null) {
-            if (repoId == null) {
-                enqueueFull(context, TRIGGER_USER, ExistingWorkPolicy.KEEP)
-                return
-            }
             // APPEND_OR_REPLACE, not KEEP: enabling several repos in quick succession enqueues one sync
             // each under the same unique name. KEEP dropped every sync after the first (only some repos
             // synced, the rest needed a manual re-sync). Appending chains them so all enabled repos are
