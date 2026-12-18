@@ -41,6 +41,67 @@ class ExternalSourceStoreTest {
     }
 
     @Test
+    fun `a moved account source remembers the original discovery across edits`() = runTest {
+        val original = adaway.copy(accountKey = "GITHUB/AdAway")
+        repository.addApp(original)
+        val first = requireNotNull(repository.moveApp(original.key, requireNotNull(parseExternalSource("user/first"))))
+        repository.moveApp(first.key, requireNotNull(parseExternalSource("user/second")))
+        val moved = store().getApps().single()
+        assertEquals(null, moved.accountKey)
+        assertEquals(original.repoKey, moved.movedFromAccountRepo)
+    }
+
+    @Test
+    fun `moving a variant preserves settings and drops old release data even after a late write`() = runTest {
+        val configured = adaway.copy(
+            packageName = "org.example.app",
+            installedTag = "v1",
+            label = "Custom",
+            nameOverridden = true,
+            variant = "mobile",
+            apkFilter = "arm64",
+            versionIncludeFilter = "mobile",
+            versionExcludeFilter = "nightly",
+            prereleases = PrereleaseMode.BOTH,
+            muteUpdates = true,
+            repoIconUrl = "https://example.org/custom.png",
+            iconOverridden = true,
+            iconChecked = true,
+            adaptiveIconChecked = true,
+        )
+        val old = configured.copy(latestTag = "v2", latestApkUrl = "old.apk", latestApkSigners = listOf("old"))
+        repository.addApp(old)
+        val url = requireNotNull(trackingAddress(" https://gitlab.com/group/team/new.git/-/releases?ref=abc "))
+        val ref = requireNotNull(parseExternalSource(url))
+        val moved = repository.moveApp(old.key, ref)
+        assertEquals("GITLAB/group/team/new#mobile", moved?.key)
+        repository.replaceApp(old)
+        assertEquals(
+            listOf(configured.copy(provider = SourceProvider.GITLAB, owner = "group/team", repo = "new")),
+            store().getApps(),
+        )
+    }
+
+    @Test
+    fun `duplicate destination leaves both sources unchanged and equivalent URL is a no-op`() = runTest {
+        val other = ExternalApp(provider = SourceProvider.CODEBERG, owner = "user", repo = "project")
+        repository.addApp(adaway)
+        repository.addApp(other)
+        val duplicate = requireNotNull(parseExternalSource("https://codeberg.org/user/project.git"))
+        assertEquals(null, repository.moveApp(adaway.key, duplicate))
+        assertEquals(adaway, repository.moveApp(adaway.key, requireNotNull(parseExternalSource(adaway.webUrl))))
+        assertEquals(listOf(adaway, other), store().getApps())
+    }
+
+    @Test
+    fun `invalid tracking addresses are rejected before resolution`() {
+        for (input in listOf("", "https://github.com/owner", "ftp://github.com/a/b", "bad url/x", "a/..", "https:///a/b")) {
+            assertEquals(null, trackingAddress(input), input)
+        }
+        assertEquals("owner/repo", trackingAddress("owner/repo"))
+    }
+
+    @Test
     fun `a source that is not tracked yet is added, and says so`() = runTest {
         assertTrue(repository.addApp(adaway))
 
