@@ -90,7 +90,6 @@ import com.looker.droidify.external.parseAccountSource
 import com.looker.droidify.external.parseExternalSource
 import com.looker.droidify.datastore.extension.getThemeRes
 import com.looker.droidify.datastore.get
-import com.looker.droidify.datastore.model.AutoSync
 import com.looker.droidify.datastore.model.BackgroundStyle
 import com.looker.droidify.datastore.model.Theme
 import com.looker.droidify.model.Repository
@@ -103,7 +102,6 @@ import com.looker.droidify.utility.common.deeplinkType
 import com.looker.droidify.utility.common.sharedSource
 import com.looker.droidify.utility.common.wallpaperAccentColor
 import com.looker.droidify.work.SyncWorker
-import com.looker.droidify.work.OPENING_CHECK_AGE
 import com.looker.droidify.work.UpdateCheckHistory
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -556,18 +554,13 @@ class MainComposeActivity : ComponentActivity() {
         navController.navigateToRepoList()
     }
 
-    /**
-     * Checks for updates when the app comes back to the front, every time rather than once per process,
-     * as one left in the recents can stay alive for days: so what the app shows is fresh, and a
-     * background check the phone held back is made up for. Not when the last full check is under
-     * [OPENING_CHECK_AGE] old, nor before the welcome page is through, since nothing syncs until then.
-     */
+    /** Catch up on a missed automatic check when the app returns to the foreground. */
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch {
             if (FirstRun.isWelcomePending(this@MainComposeActivity)) return@launch
             val settings = settingsRepository.getInitial()
-            if (settings.autoSync != AutoSync.NEVER && updateCheckHistory.isCheckDue(OPENING_CHECK_AGE)) {
+            if (updateCheckHistory.isCatchUpDue(settings)) {
                 SyncWorker.enqueueCatchUp(this@MainComposeActivity)
             }
         }

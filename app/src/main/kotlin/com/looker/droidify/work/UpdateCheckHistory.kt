@@ -3,6 +3,8 @@ package com.looker.droidify.work
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.looker.droidify.datastore.Settings
+import com.looker.droidify.datastore.model.AutoSync
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +13,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * When Omnify last looked for updates, which tells whether opening the app has a missed check to make up
@@ -25,8 +26,9 @@ class UpdateCheckHistory @Inject constructor(@ApplicationContext context: Contex
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isCheckDue(interval: Duration): Boolean =
-        isCheckDue(prefs.time(KEY_LAST_CHECK), interval, System.currentTimeMillis())
+    fun isCatchUpDue(settings: Settings): Boolean =
+        settings.autoSync != AutoSync.NEVER &&
+            isCheckDue(prefs.time(KEY_LAST_CHECK), settings.syncInterval, System.currentTimeMillis())
 
     /** When the last check finished, as it changes; null while none has. */
     val lastCheck: Flow<Long?> = callbackFlow {
@@ -89,10 +91,6 @@ class UpdateCheckHistory @Inject constructor(@ApplicationContext context: Contex
         const val KEY_ACTIVITY_WARNING_DISMISSED = "activity_warning_dismissed"
     }
 }
-
-/** How old the last full check may be when the app is opened before opening it checks again: just
- *  enough that leaving for another app and coming straight back doesn't check all over again. */
-val OPENING_CHECK_AGE = 1.minutes
 
 /** Whether a check is owed: one has never finished here, or the last is at least [interval] old. */
 internal fun isCheckDue(lastCheck: Long?, interval: Duration, now: Long): Boolean =

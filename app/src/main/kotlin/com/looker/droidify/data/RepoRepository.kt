@@ -447,7 +447,7 @@ class RepoRepository @Inject constructor(
                             false
                         }
                     }
-                }.awaitAll().all { it }
+                }.awaitAll().let(::catalogueCheckCompleted)
             }
         } finally {
             syncProgress.finishRepositories(counted)
@@ -482,3 +482,8 @@ class RepoRepository @Inject constructor(
         private const val TRACE_TAG = "OmnifyRepo"
     }
 }
+
+// Wait for every repo, but retry the whole batch only if none could be checked.
+// With no enabled repos the worker can still complete an external-only check.
+internal fun catalogueCheckCompleted(results: List<Boolean>): Boolean =
+    results.isEmpty() || results.any { it }
