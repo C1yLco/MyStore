@@ -2,6 +2,7 @@ package com.looker.droidify.compose.externalApps
 
 import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.graphics.Canvas
 import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.viewinterop.AndroidView
 import com.looker.droidify.BuildConfig
 import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.external.wrapUrlLabels
 import com.looker.droidify.utility.diagnostics.DiagnosticLog
 import com.looker.droidify.utility.text.ReadmeHtmlSanitizer
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +53,22 @@ private class NonScrollingWebView(context: Context) : WebView(context) {
     /** Which page is being measured, so that the checks of one page stop once another comes in. */
     var pageGeneration = 0
 
+    var sliceTop = 0
+    var onHeightChanged: (() -> Unit)? = null
+    private var lastHeight = 0
+
+    // Images and font changes can reflow the document long after onPageFinished polling stops.
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (lastHeight != contentHeight) {
+            lastHeight = contentHeight
+            post { onHeightChanged?.invoke() }
+        }
+    }
+
     override fun onScrollChanged(left: Int, top: Int, oldLeft: Int, oldTop: Int) {
         super.onScrollChanged(left, top, oldLeft, oldTop)
-        if (top != 0) onInternalScroll?.invoke()
+        if (top != sliceTop || left != 0) onInternalScroll?.invoke()
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -117,6 +132,8 @@ fun ReadmeWebView(
     // only code blocks/tables/quotes keep their own solid surface fill for legibility. False (the raised
     // surface colour, opaque) by default for ChangelogDialog, which sits on its own opaque dialog surface.
     translucentBackground: Boolean = false,
+    // Changelogs lay out very tall documents as consecutive windows on the same HTML.
+    sliceTopPx: Int? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     // The README page's own background: fully transparent when it sits on the app (so the accent wash
@@ -128,6 +145,7 @@ fun ReadmeWebView(
     // The WebView is built once and would keep calling the callbacks of that first composition. Read
     // through these, it calls the latest ones: a caller keying its height state on the html (a
     // translation swaps it) was otherwise never told the new page's height, and waited on it for ever.
+    val currentSliceTop by rememberUpdatedState(sliceTopPx)
     val currentOnContentHeight by rememberUpdatedState(onContentHeight)
     val currentOnRendererGone by rememberUpdatedState(onRendererGone)
     // Captured under a distinct name: this Composable parameter shares its name with WebSettings' own
@@ -146,7 +164,7 @@ fun ReadmeWebView(
     val body by produceState<String?>(null, html) {
         value = withContext(Dispatchers.Default) {
             val startedAt = if (BuildConfig.DIAGNOSTICS) SystemClock.elapsedRealtime() else 0L
-            ReadmeHtmlSanitizer.sanitize(html).also {
+            wrapUrlLabels(ReadmeHtmlSanitizer.sanitize(html)).also {
                 if (BuildConfig.DIAGNOSTICS) {
                     DiagnosticLog.log(
                         "README sanitized in ${SystemClock.elapsedRealtime() - startedAt} ms (${html.length} chars)",
@@ -230,14 +248,20 @@ fun ReadmeWebView(
                     // touching a torn-down WebView's content/resources then is a real native-crash
                     // vector, not just a wasted call.
                     if (!isAttachedToWindow) return
-                    val pixels = (contentHeight * resources.displayMetrics.density).toInt()
-                    if (pixels > 0) currentOnContentHeight(pixels.coerceAtMost(MAX_README_HEIGHT_PX))
+                    val pixels = kotlin.math.ceil(contentHeight * resources.displayMetrics.density).toInt()
+                    if (pixels <= 0) return
+                    if (currentSliceTop == null) {
+                        currentOnContentHeight(pixels.coerceAtMost(MAX_README_HEIGHT_PX))
+                    } else {
+                        currentOnContentHeight(pixels)
+                        if (scrollY != sliceTop) scrollTo(0, sliceTop)
+                    }
                 }
                 // The page's height is only known as it is laid out, and a long one takes a while: measured
                 // again until it stops changing. Reported too short, the page scrolled inside the WebView
                 // before the screen did, and coming back up stopped a little under the top.
                 fun reportUntilStable(generation: Int, previous: Int = -1, steady: Int = 0, attempt: Int = 0) {
-                    if (generation != pageGeneration) return
+                    if (!isAttachedToWindow || generation != pageGeneration) return
                     reportHeight()
                     val height = contentHeight
                     val nowSteady = if (height == previous) steady + 1 else 0
@@ -245,9 +269,10 @@ fun ReadmeWebView(
                         postDelayed({ reportUntilStable(generation, height, nowSteady, attempt + 1) }, HEIGHT_READ_MS)
                     }
                 }
+                onHeightChanged = { reportHeight() }
                 onInternalScroll = {
-                    scrollTo(0, 0)
-                    reportUntilStable(pageGeneration)
+                    scrollTo(0, sliceTop)
+                    reportHeight()
                 }
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String?) {
@@ -324,7 +349,8 @@ fun ReadmeWebView(
             // The child can be gone: onRenderProcessGone below detaches and destroys it when its
             // renderer process dies, and this update block can still run once more before the caller's
             // onRendererGone state swap removes this composable from composition entirely.
-            val web = frame.getChildAt(0) as? WebView ?: return@AndroidView
+            val web = frame.getChildAt(0) as? NonScrollingWebView ?: return@AndroidView
+            web.sliceTop = sliceTopPx ?: 0
             // Keep the live setting in sync even if the user flips it in Settings and returns to an
             // already-composed screen (factory only runs once, at first creation).
             web.settings.javaScriptEnabled = allowJavaScript
@@ -412,7 +438,7 @@ private fun wrapReadmeHtml(
         margin: 0; padding: 16px;
         background: ${background.cssRgba}; color: ${text.css};
         font-family: sans-serif; font-size: 15px; line-height: 1.6;
-        overflow-wrap: break-word; word-wrap: break-word;
+        word-break: normal; overflow-wrap: break-word; overflow-wrap: anywhere;
       }
       /* A heading/paragraph's own top margin doesn't collapse into body's padding (padding is
          non-zero), so the first element's default browser margin stacked ON TOP of our 16px
@@ -421,6 +447,8 @@ private fun wrapReadmeHtml(
          very first child's top margin removes that double gap without touching normal spacing
          between elements further down. */
       body > *:first-child { margin-top: 0; }
+      h1, h2, h3, h4, h5, h6 { margin-inline: 0; }
+      ul, ol { padding-inline-start: 1.6em; }
       img { max-width: 100%; }
       /* An <img width="…" height="…"> whose width gets scaled down by max-width above keeps its
          literal height attribute unless height is also freed to auto — without this, a screenshot

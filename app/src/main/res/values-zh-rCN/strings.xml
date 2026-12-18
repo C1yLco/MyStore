@@ -465,7 +465,7 @@
     <string name="confirm_badge_add_title">添加共享项目前进行确认</string>
     <string name="confirm_badge_add_DESC">通过\"Get it on Omnify\"徽章打开或分享到 Omnify 的项目，先询问后添加，而不是直接添加。</string>
     <string name="translate">翻译</string>
-    <string name="show_original">显示原文</string>
+    <string name="show_original">查看原文</string>
     <string name="translating">翻译中…</string>
     <string name="translation_failed">无法翻译</string>
     <string name="retry_translation">重试翻译</string>

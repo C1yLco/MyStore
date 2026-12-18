@@ -141,8 +141,14 @@ class BergamotTranslator @Inject constructor(
                             translated[index] = part.body
                             continue
                         }
+                        // Block boundaries are approximate. A single huge paragraph may have no cuts.
+                        val input = part.html
+                        if (unreadableAllowed && input.length > MAX_PART_CHARS) {
+                            unreadable.incrementAndGet()
+                            continue
+                        }
                         try {
-                            val result = translateOnWorker(worker, part.html, hops, isHtml)
+                            val result = translateOnWorker(worker, input, hops, isHtml)
                             // The tags around the part kept rather than lost, should the engine have moved them.
                             translated[index] = part.unwrap(result) ?: result.also { unwrapFailures.incrementAndGet() }
                         } catch (error: EngineFailure) {
