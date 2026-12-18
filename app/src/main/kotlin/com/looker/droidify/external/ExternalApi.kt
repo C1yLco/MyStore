@@ -65,7 +65,12 @@ class ExternalApi @Inject constructor(
 
     /** Whether the most recent api.github.com request was rejected by the rate limit (HTTP 403/429 with
      *  no remaining quota). Best-effort hint, read right after a failed call on the same coroutine. */
+    @Volatile
     private var rateLimited = false
+
+    // A changed credential has its own quota. Never persist or log this pair.
+    @Volatile
+    private var cooldown: Pair<String?, Long>? = null
 
     private val _rateLimitRemaining = MutableStateFlow<Int?>(null)
 
@@ -1279,12 +1284,18 @@ class ExternalApi @Inject constructor(
     private suspend fun requestText(url: String, github: Boolean, revalidate: Boolean): String? {
         val cached = responseCache.load(url)
         if (!revalidate && cached != null && responseCache.isFresh(cached)) return cached.body
+        val credential = if (github) githubAuthToken() else null
+        if (github && !revalidate) {
+            cooldown?.let { (limited, until) ->
+                if (credential == limited && System.currentTimeMillis() / 1000 < until) return null
+            }
+        }
         val response = try {
             httpClient.get(url) {
                 if (github) {
                     header("Accept", "application/vnd.github+json")
                     header("X-GitHub-Api-Version", "2022-11-28")
-                    githubAuthToken()?.let { header("Authorization", "Bearer $it") }
+                    credential?.let { header("Authorization", "Bearer $it") }
                 }
                 // Makes the request conditional: the server answers 304 with no body when what we
                 // already hold is still current, and GitHub doesn't count a 304 against the rate limit
@@ -1306,7 +1317,14 @@ class ExternalApi @Inject constructor(
             val remaining = response.headers["X-RateLimit-Remaining"]?.toIntOrNull()
             remaining?.let { _rateLimitRemaining.value = it }
             val status = response.status.value
-            rateLimited = (status == 403 || status == 429) && remaining == 0
+            val retryAt = githubRetryAt(
+                status, remaining,
+                response.headers["X-RateLimit-Reset"]?.toLongOrNull(),
+                response.headers["Retry-After"]?.toLongOrNull(),
+                System.currentTimeMillis() / 1000,
+            )
+            rateLimited = retryAt != null
+            if (retryAt != null) cooldown = credential to retryAt
             when {
                 // githubAuthToken() != null is defensive, not load-bearing: GitHub only ever answers 401
                 // when credentials were actually sent and rejected, never for a plain anonymous request.

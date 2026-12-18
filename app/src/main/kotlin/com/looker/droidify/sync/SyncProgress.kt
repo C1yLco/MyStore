@@ -27,6 +27,8 @@ class SyncProgress @Inject constructor() {
     private var sources: Pair<Int, Int>? = null
     private var sourcesRunning = false
 
+    // When the other half registers late, spread its work over the remaining bar.
+    private var lastRaw = 0f
     private val _fraction = MutableStateFlow<Float?>(null)
 
     /** How far everything running has come, 0f..1f, or null when nothing is. */
@@ -44,7 +46,7 @@ class SyncProgress @Inject constructor() {
 
     fun reportRepository(repoId: Int, fraction: Float) = synchronized(lock) {
         if (repoId in runningRepositories) {
-            repositories = repositories + (repoId to fraction.coerceIn(0f, 1f))
+            repositories = repositories + (repoId to fraction.coerceIn(repositories.getValue(repoId), 1f))
             publish()
         }
     }
@@ -76,9 +78,18 @@ class SyncProgress @Inject constructor() {
         if (runningRepositories.isEmpty() && !sourcesRunning) {
             repositories = emptyMap()
             sources = null
+            lastRaw = 0f
             _fraction.value = null
         } else {
-            _fraction.value = syncFraction(repositories.values, sources)
+            val raw = syncFraction(repositories.values, sources) ?: return
+            val previous = _fraction.value ?: 0f
+            if (raw > lastRaw) {
+                val share = (raw - lastRaw) / (1f - lastRaw)
+                _fraction.value = (previous + share * (1f - previous)).coerceAtMost(0.99f)
+            } else {
+                _fraction.value = previous
+            }
+            lastRaw = raw
         }
     }
 }

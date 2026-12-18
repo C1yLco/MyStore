@@ -327,14 +327,8 @@ fun TvHomeScreen(
         if (externalKey != null) onExternalAppClick(externalKey) else onAppClick(pkg)
     }
 
-    // Same "sync everything" as the phone's sync button and "Check now": the catalogue's own worker
-    // plus a forced external-sources refresh.
-    val syncEverything = remember(viewModel, externalViewModel) {
-        {
-            viewModel.sync()
-            externalViewModel.refresh(force = true)
-        }
-    }
+    // The worker owns both halves, including the forced external check.
+    val syncEverything = remember(viewModel) { viewModel::sync }
     val lastUpdateCheck by viewModel.lastUpdateCheck.collectAsStateWithLifecycle()
     val updateCheckInterval by viewModel.updateCheckInterval.collectAsStateWithLifecycle()
     val followedApps = remember(installedApps, installedExternalApps) {

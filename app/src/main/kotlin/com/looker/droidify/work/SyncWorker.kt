@@ -74,27 +74,25 @@ class SyncWorker @AssistedInject constructor(
             return@withContext Result.success()
         }
         try {
-            val success = coroutineScope {
-                // "Sync everything" means the external sources too, not just the catalogue
-                // repositories: they are the other half of the same Updates tab, and until this ran
-                // here they had no background check at all. Alongside the catalogue rather than after
-                // it, so they don't wait on its slowest server. Skipped when syncing one named
-                // repository, which is a catalogue-only action. Failures are contained: a provider
-                // being unreachable must not fail a catalogue sync that worked, and ExternalRefresher's
-                // own throttle decides whether this actually does anything.
-                if (repoId == null) {
-                    launch {
-                        try {
-                            externalRefresher.refresh()
-                        } catch (t: Throwable) {
-                            t.exceptCancellation()
-                            Log.w(TAG, "External source refresh failed", t)
-                        }
-                    }
-                }
+            val success = if (repoId != null) {
                 syncCatalogue(repoId)
+            } else {
+                fullScan.run {
+                    val completed = coroutineScope {
+                        launch {
+                            try {
+                                externalRefresher.refresh(force = trigger == TRIGGER_USER && runAttemptCount == 0)
+                            } catch (t: Throwable) {
+                                t.exceptCancellation()
+                                Log.w(TAG, "External source refresh failed", t)
+                            }
+                        }
+                        repoRepository.syncAll()
+                    }
+                    if (completed) updateCheckHistory.checkFinished()
+                    completed
+                }
             }
-            if (repoId == null && success) updateCheckHistory.checkFinished()
             if (trigger == TRIGGER_PERIODIC) updateCheckHistory.backgroundRan()
             // Now that both halves have been re-checked, hand over to the automatic installer if the
             // user asked for one. Only on a pass nobody pressed for, the catch-up being a scheduled one
@@ -131,10 +129,10 @@ class SyncWorker @AssistedInject constructor(
         }
     }
 
-    /** Syncs [repoId], or every enabled repository when it is null. */
-    private suspend fun syncCatalogue(repoId: Int?): Boolean = if (repoId != null) {
+    /** Syncs the requested repository. */
+    private suspend fun syncCatalogue(repoId: Int): Boolean {
         val repo = repoRepository.getRepo(repoId)
-        if (repo != null) {
+        return if (repo != null) {
             // Once for the whole sync rather than in createForegroundInfo, which runs on every
             // progress update below.
             applicationContext.createNotificationChannel(
@@ -163,8 +161,6 @@ class SyncWorker @AssistedInject constructor(
             Log.w(TAG, "Repo not found for id=$repoId; falling back to syncAll")
             repoRepository.syncAll()
         }
-    } else {
-        repoRepository.syncAll()
     }
 
     /**
@@ -223,6 +219,8 @@ class SyncWorker @AssistedInject constructor(
     }
 
     companion object {
+        private val fullScan = FullScan()
+        private const val TRIGGER_LAUNCH = "launch"
         private const val TAG = "SyncWorker"
         private const val SYNC_CHANNEL_ID = "sync_channel"
         // Total tries (initial + retries) before a failing sync gives up so it can't block the ones
@@ -234,8 +232,7 @@ class SyncWorker @AssistedInject constructor(
         private const val TRIGGER_PERIODIC = "periodic"
         private const val TRIGGER_CATCH_UP = "catchUp"
 
-        /** The one queue every sync the user is waiting on goes through, so they run one after another
-         *  rather than several large indexes at once. */
+        private const val FULL_WORK_NAME = "$TAG.full"
         private const val USER_WORK_NAME = "$TAG.user"
 
         private const val CATCH_UP_WORK_NAME = "$TAG.catchUp"
@@ -261,6 +258,7 @@ class SyncWorker @AssistedInject constructor(
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
                 .addTag(TAG)
+                .apply { if (trigger != TRIGGER_CATCH_UP) addTag(USER_WORK_NAME) }
                 // A per-repo tag, since WorkInfo never exposes its own inputData back (only tags,
                 // progress and outputData) — this is what lets isSyncingRepo() below tell *this*
                 // repo's sync apart from any other queued/running one.
@@ -272,6 +270,10 @@ class SyncWorker @AssistedInject constructor(
             oneTimeRequest(TRIGGER_USER, userSyncConstraints, repoId)
 
         fun enqueueUserSync(context: Context, repoId: Int? = null) {
+            if (repoId == null) {
+                enqueueFull(context, TRIGGER_USER, ExistingWorkPolicy.KEEP)
+                return
+            }
             // APPEND_OR_REPLACE, not KEEP: enabling several repos in quick succession enqueues one sync
             // each under the same unique name. KEEP dropped every sync after the first (only some repos
             // synced, the rest needed a manual re-sync). Appending chains them so all enabled repos are
@@ -303,14 +305,19 @@ class SyncWorker @AssistedInject constructor(
          * merely run the same work twice over.
          */
         fun restartUserSync(context: Context) {
-            WorkManager
-                .getInstance(context)
-                .enqueueUniqueWork(
-                    uniqueWorkName = USER_WORK_NAME,
-                    existingWorkPolicy = ExistingWorkPolicy.REPLACE,
-                    request = userSyncRequest(repoId = null),
-                )
-            Log.i(TAG, "User sync restarted")
+            enqueueFull(context, TRIGGER_LAUNCH, ExistingWorkPolicy.REPLACE)
+        }
+
+        fun enqueueLaunchSync(context: Context) {
+            enqueueFull(context, TRIGGER_LAUNCH, ExistingWorkPolicy.KEEP)
+        }
+
+        private fun enqueueFull(context: Context, trigger: String, policy: ExistingWorkPolicy) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                FULL_WORK_NAME,
+                policy,
+                oneTimeRequest(trigger, userSyncConstraints),
+            )
         }
 
         fun syncRepo(context: Context, repoId: Int) {
@@ -426,7 +433,7 @@ class SyncWorker @AssistedInject constructor(
          */
         fun isSyncScheduled(context: Context): Flow<Boolean> =
             WorkManager.getInstance(context)
-                .getWorkInfosForUniqueWorkFlow(USER_WORK_NAME)
+                .getWorkInfosByTagFlow(USER_WORK_NAME)
                 .map { infos -> infos.any { !it.state.isFinished } }
 
         private fun repoSyncTag(repoId: Int): String = "$TAG.repo.$repoId"

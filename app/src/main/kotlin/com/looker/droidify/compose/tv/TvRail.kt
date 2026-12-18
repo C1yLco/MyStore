@@ -321,11 +321,18 @@ internal fun TvRailSyncButton(
             Crossfade(targetState = busy && !cancelled, label = "tvSyncLabel") { showsBar ->
                 if (showsBar) {
                     // Its own layer, so its every frame doesn't draw again what it sits in (see LoadingBar).
-                    LinearWavyProgressIndicator(
-                        modifier = Modifier.width(80.dp).graphicsLayer(),
-                        color = LocalContentColor.current,
-                        trackColor = LocalContentColor.current.copy(alpha = 0.24f),
-                    )
+                    val bar = Modifier.width(80.dp).graphicsLayer()
+                    val tint = LocalContentColor.current
+                    if (syncFraction == null) {
+                        LinearWavyProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
+                    } else {
+                        LinearWavyProgressIndicator(
+                            progress = { syncFraction },
+                            modifier = bar,
+                            color = tint,
+                            trackColor = tint.copy(alpha = 0.24f),
+                        )
+                    }
                 } else {
                     Text(
                         text = label,

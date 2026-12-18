@@ -52,4 +52,23 @@ class SyncProgressTest {
         assertNull(syncFraction(emptyList(), null))
         assertNull(syncFraction(emptyList(), 0 to 0))
     }
+
+    @Test
+    fun fallbackAndLateSourcesKeepProgressMovingForward() {
+        val progress = SyncProgress()
+        progress.expectRepositories(listOf(1))
+        progress.reportRepository(1, 0.5f)
+        progress.reportRepository(1, 0.1f)
+        assertEquals(0.5f, progress.fraction.value)
+        progress.startSources(1)
+        assertEquals(0.5f, progress.fraction.value)
+        progress.sourceChecked()
+        assertEquals(5f / 6, progress.fraction.value!!, 0.0001f)
+        progress.finishRepositories(listOf(1))
+        assertEquals(0.99f, progress.fraction.value)
+        progress.finishSources()
+        assertNull(progress.fraction.value)
+        progress.expectRepositories(listOf(1))
+        assertEquals(0f, progress.fraction.value)
+    }
 }
