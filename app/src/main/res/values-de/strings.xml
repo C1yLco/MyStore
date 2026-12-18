@@ -502,7 +502,6 @@
     <string name="translation_engine_none">Keiner (deaktiviert)</string>
     <string name="translation_engine_google">Google Übersetzer (kostenlos, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (Open Source)</string>
-    <string name="translation_engine_mlkit">Auf deinem Gerät (offline, ML Kit)</string>
     <string name="recommended">Empfohlen</string>
     <string name="translation_engine_bergamot">Auf deinem Gerät (offline, Open Source, Mozilla)</string>
     <string name="translation_model_downloading">Sprachmodell wird heruntergeladen …</string>

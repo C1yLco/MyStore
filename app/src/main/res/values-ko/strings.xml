@@ -565,7 +565,6 @@
     <string name="translation_engine_none">없음(사용 안 함)</string>
     <string name="translation_engine_google">Google 번역(무료, 온라인)</string>
     <string name="translation_engine_libretranslate">LibreTranslate(오픈소스)</string>
-    <string name="translation_engine_mlkit">기기에서(오프라인, Google ML Kit)</string>
     <string name="recommended">추천</string>
     <string name="translation_engine_bergamot">기기에서(오프라인, 오픈소스, Mozilla)</string>
     <string name="translation_model_downloading">언어 모델 다운로드 중…</string>

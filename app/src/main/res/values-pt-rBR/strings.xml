@@ -472,7 +472,6 @@
     <string name="translation_engine_none">Nenhum (desativado)</string>
     <string name="translation_engine_google">Google Tradutor (gratuito, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (código aberto)</string>
-    <string name="translation_engine_mlkit">No seu dispositivo (offline, ML Kit)</string>
     <string name="recommended">Recomendado</string>
     <string name="translation_engine_bergamot">No seu dispositivo (offline, código aberto, Mozilla)</string>
     <string name="translation_model_downloading">Baixando o modelo de idioma…</string>

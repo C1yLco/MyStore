@@ -573,7 +573,6 @@
     <string name="translation_engine_none">Ei mitään (pois käytöstä)</string>
     <string name="translation_engine_google">Google Kääntäjä (ilmainen, verkossa)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (avoin lähdekoodi)</string>
-    <string name="translation_engine_mlkit">Laitteellasi (offline, Google ML Kit)</string>
     <string name="recommended">Suositeltu</string>
     <string name="translation_engine_bergamot">Laitteellasi (offline, avoin lähdekoodi, Mozilla)</string>
     <string name="translation_model_downloading">Ladataan kielimallia…</string>

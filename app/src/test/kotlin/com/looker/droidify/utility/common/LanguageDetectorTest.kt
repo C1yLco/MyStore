@@ -21,4 +21,25 @@ class LanguageDetectorTest {
             "la masquer de la liste si elle ne vous intéresse pas, et la réafficher dans les réglages."
         assertEquals("fr", LanguageDetector.detectDominant(french))
     }
+
+    @Test
+    fun `short descriptions can trigger automatic translation`() {
+        val examples = mapOf(
+            "A simple app for your phone" to "en",
+            "Bug fixes" to "en",
+            "这是一个离线应用" to "zh",
+            "設定を変更" to "ja",
+            "한국어" to "ko",
+            "Привет мир" to "ru",
+            "مرحبا بالعالم" to "ar",
+            "Une application pour votre téléphone" to "fr",
+            "Eine App für dein Handy" to "de",
+            "Esta es una aplicación para tu móvil" to "es",
+        )
+        examples.forEach { (text, language) ->
+            assertEquals(language, LanguageDetector.detectForTranslation(text), text)
+        }
+        assertNull(LanguageDetector.detectForTranslation("🔧 1.2.3"))
+        assertNull(LanguageDetector.detect("Bug fixes"))
+    }
 }

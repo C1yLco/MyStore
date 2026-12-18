@@ -287,7 +287,6 @@
     <string name="translation_engine_none">Ingen (deaktivert)</string>
     <string name="translation_engine_google">Google Oversetter (gratis, på nett)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (åpen kildekode)</string>
-    <string name="translation_engine_mlkit">På enheten din (uten nett, Google ML Kit)</string>
     <string name="recommended">Anbefalt</string>
     <string name="translation_engine_bergamot">På enheten din (uten nett, åpen kildekode, Mozilla)</string>
     <string name="translation_model_downloading">Laster ned språkmodellen…</string>

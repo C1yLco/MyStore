@@ -473,7 +473,6 @@
     <string name="translation_engine_none">无（已禁用）</string>
     <string name="translation_engine_google">Google 翻译（免费，在线）</string>
     <string name="translation_engine_libretranslate">LibreTranslate（开源）</string>
-    <string name="translation_engine_mlkit">在您的设备上（离线，Google ML Kit）</string>
     <string name="recommended">推荐</string>
     <string name="translation_engine_bergamot">在您的设备上（离线、开源、Mozilla）</string>
     <string name="translation_model_downloading">正在下载语言模型…</string>

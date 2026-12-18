@@ -575,7 +575,6 @@
     <string name="translation_engine_none">Nincs (letiltva)</string>
     <string name="translation_engine_google">Google Fordító (ingyenes, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (nyílt forráskódú)</string>
-    <string name="translation_engine_mlkit">Az eszközön (offline, Google ML Kit)</string>
     <string name="recommended">Ajánlott</string>
     <string name="translation_engine_bergamot">Az eszközön (offline, nyílt forráskódú, Mozilla)</string>
     <string name="translation_model_downloading">Nyelvi modell letöltése…</string>

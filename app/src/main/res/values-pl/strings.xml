@@ -516,7 +516,6 @@
     <string name="translation_engine_none">Brak (wyłączony)</string>
     <string name="translation_engine_google">Tłumacz Google (darmowy, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (otwarty kod źródłowy)</string>
-    <string name="translation_engine_mlkit">Na Twoim urządzeniu (offline, ML Kit)</string>
     <string name="recommended">Zalecane</string>
     <string name="translation_engine_bergamot">Na Twoim urządzeniu (offline, open source, Mozilla)</string>
     <string name="translation_model_downloading">Pobieranie modelu językowego…</string>

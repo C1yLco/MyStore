@@ -110,6 +110,7 @@ android {
     }
 
     defaultConfig {
+        ndk { abiFilters += "arm64-v8a" }
         applicationId = "com.c1ylco.mystore"
         minSdk = 23
         // Spelled out rather than left to default, which is not the harmless omission it looks like:
@@ -443,10 +444,7 @@ dependencies {
     implementation(libs.bundles.room)
     ksp(libs.room.compiler)
 
-    // On-device translation engines (optional, user-selectable): ML Kit, and Mozilla's through
-    // translate-kit. Models download on first use.
-    implementation(libs.mlkit.translate)
-    implementation(libs.mlkit.language.id)
+    // Mozilla offline translation via translate-kit.
     implementation(libs.translate.kit)
     // Local Markdown -> HTML rendering for READMEs on Gitea/Forgejo and GitLab (their render APIs
     // require auth), so the README displays — and translates — without any external service.

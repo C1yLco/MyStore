@@ -502,7 +502,6 @@
     <string name="translation_engine_none">Yok (devre dışı)</string>
     <string name="translation_engine_google">Google Çeviri (ücretsiz, çevrimiçi)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (açık kaynak)</string>
-    <string name="translation_engine_mlkit">Aygıtınızda (çevrimdışı, ML Kit)</string>
     <string name="recommended">Önerilen</string>
     <string name="translation_engine_bergamot">Aygıtınızda (çevrimdışı, açık kaynak, Mozilla)</string>
     <string name="translation_model_downloading">Dil modeli indiriliyor…</string>

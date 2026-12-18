@@ -603,7 +603,6 @@
     <string name="translation_engine_none">Немає (вимкнено)</string>
     <string name="translation_engine_google">Google Translate (безкоштовно, онлайн)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (відкритий код)</string>
-    <string name="translation_engine_mlkit">На пристрої (офлайн, Google ML Kit)</string>
     <string name="recommended">Рекомендовано</string>
     <string name="translation_engine_bergamot">На пристрої (офлайн, відкритий код, Mozilla)</string>
     <string name="translation_model_downloading">Завантаження мовної моделі…</string>

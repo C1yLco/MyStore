@@ -2,7 +2,7 @@ package com.looker.droidify.utility.common
 
 /**
  * Best-effort, dependency-free detection of the natural language a run of UI text is written in — used
- * only to name the single base language of a MONOLINGUAL app whose compiled resources carry no locale
+ * for translation and to name the single base language of a MONOLINGUAL app whose compiled resources carry no locale
  * qualifier at all. Android's unqualified `res/values/` has no language tag, so a French-authored app
  * with no other translations is otherwise indistinguishable from an English one (the resource table
  * just reports "the default config"); reading the actual base strings and detecting their language is
@@ -57,6 +57,28 @@ object LanguageDetector {
         return stopwordLanguage(sample)
     }
 
+    /** Short descriptions rarely reach the thresholds used for whole APKs. */
+    fun detectForTranslation(text: String): String? {
+        val sample = text.take(4096)
+        val letters = sample.filter { it.isLetter() }
+        if (letters.length < 2) return null
+        val threshold = maxOf(2, (letters.length + 3) / 4)
+        scriptLanguage(letters, threshold, mixedKana = true)?.let { return it }
+
+        val cyrillic = letters.count { it.code in 0x0400..0x052F }
+        val arabic = letters.count { it.code in 0x0600..0x06FF }
+        if (cyrillic > letters.length / 2) {
+            return stopwordLanguage(sample, shortText = true)
+                ?.takeIf { it in setOf("ru", "uk", "bg") }
+                ?: if (letters.any { it in "іїєґІЇЄҐ" }) "uk" else "ru"
+        }
+        if (arabic > letters.length / 2) {
+            return if (stopwordLanguage(sample, shortText = true) == "fa") "fa" else "ar"
+        }
+        return stopwordLanguage(sample, shortText = true)
+            ?: "en".takeIf { letters.all { it in 'a'..'z' || it in 'A'..'Z' } }
+    }
+
     /**
      * As [detect], for a text that may be in one language with a few words of another: an English app
      * listing "中文" and "日本語" among its language settings, or thanking its translators by name. A script
@@ -79,7 +101,7 @@ object LanguageDetector {
      * dominant script by character count; returns null for the shared scripts (handled by [stopwordLanguage])
      * and when there isn't enough of any one script.
      */
-    private fun scriptLanguage(text: String): String? {
+    private fun scriptLanguage(text: String, minimum: Int = MIN_SCRIPT_CHARS, mixedKana: Boolean = false): String? {
         var hangul = 0
         var kana = 0
         var han = 0
@@ -101,12 +123,12 @@ object LanguageDetector {
             }
         }
         // Kana present at all means Japanese (Japanese mixes kana with Han; Chinese uses no kana).
-        if (kana >= MIN_SCRIPT_CHARS) return "ja"
+        if (kana >= minimum || (kana > 0 && kana + han >= minimum && mixedKana)) return "ja"
         val best = listOf(
             "ko" to hangul, "th" to thai, "he" to hebrew, "el" to greek,
             "ka" to georgian, "hy" to armenian, "zh" to han,
         ).maxByOrNull { it.second } ?: return null
-        return if (best.second >= MIN_SCRIPT_CHARS) best.first else null
+        return if (best.second >= minimum) best.first else null
     }
 
     /**
@@ -115,16 +137,16 @@ object LanguageDetector {
      * so scoring against every set at once can't cross scripts. Null when too little text, too few hits,
      * or the top two are too close (see [MIN_LEAD_RATIO]).
      */
-    private fun stopwordLanguage(text: String): String? {
+    private fun stopwordLanguage(text: String, shortText: Boolean = false): String? {
         val tokens = text.lowercase().split(WORD_SEPARATOR).filter { token ->
             token.isNotEmpty() && token.all { it.isLetter() }
         }
-        if (tokens.size < MIN_TOKENS) return null
+        if (!shortText && tokens.size < MIN_TOKENS) return null
         val ranked = STOPWORDS
             .map { (lang, set) -> lang to tokens.count { it in set } }
             .sortedByDescending { it.second }
         val top = ranked.firstOrNull() ?: return null
-        if (top.second < MIN_STOPWORD_HITS) return null
+        if (top.second < (if (shortText) 2 else MIN_STOPWORD_HITS)) return null
         val second = ranked.getOrNull(1)?.second ?: 0
         if (second > 0 && top.second < second * MIN_LEAD_RATIO) return null
         return top.first

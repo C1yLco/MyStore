@@ -6,6 +6,7 @@ import com.looker.droidify.datastore.model.TranslationEngine
 import com.looker.droidify.di.ApplicationScope
 import com.looker.droidify.translation.bergamot.BergamotTranslator
 import com.looker.droidify.translation.bergamot.ENGLISH
+import com.looker.droidify.utility.common.LanguageDetector
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -33,17 +34,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Translates app-description text into the device language using whichever backend the user picked in
- * settings ([TranslationEngine]). Network engines reuse the app's shared Ktor client; the on-device
- * engine is delegated to [MlKitTranslator]. Suspends; throws on any failure (the caller turns that into
- * a friendly "couldn't translate" state). Nothing is contacted or downloaded until the user taps
- * Translate.
+ * Network engines use the shared Ktor client. Mozilla runs on the device.
  */
 @Singleton
 class TranslationManager @Inject constructor(
     private val httpClient: HttpClient,
     private val settingsRepository: SettingsRepository,
-    private val mlKitTranslator: MlKitTranslator,
     private val bergamotTranslator: BergamotTranslator,
     @param:ApplicationScope private val appScope: CoroutineScope,
 ) {
@@ -52,12 +48,10 @@ class TranslationManager @Inject constructor(
         explicitNulls = false
     }
 
-    private val mlKitPreparation = MutableStateFlow<ModelPreparation?>(null)
     private val noPreparation = MutableStateFlow<ModelPreparation?>(null)
 
     fun modelPreparation(engine: TranslationEngine): StateFlow<ModelPreparation?> = when (engine) {
         TranslationEngine.BERGAMOT -> bergamotTranslator.preparation
-        TranslationEngine.MLKIT -> mlKitPreparation
         else -> noPreparation
     }
 
@@ -72,36 +66,28 @@ class TranslationManager @Inject constructor(
     fun prepare(engine: TranslationEngine, retry: ModelPreparation.Failed? = null) {
         preparation?.cancel()
         val target = retry?.target ?: Locale.getDefault().language
-        mlKitPreparation.value = null
-        if (engine != TranslationEngine.MLKIT && engine != TranslationEngine.BERGAMOT) return
+        if (engine != TranslationEngine.BERGAMOT) return
         if (retry == null && target == ENGLISH) return
         preparation = appScope.launch {
             try {
-                if (engine == TranslationEngine.MLKIT) {
-                    mlKitPreparation.value = ModelPreparation.Preparing
-                    mlKitTranslator.prepare(target)
-                    mlKitPreparation.value = ModelPreparation.Ready
-                } else {
-                    bergamotTranslator.prepare(target, retry?.source ?: ENGLISH)
-                }
+                bergamotTranslator.prepare(target, retry?.source ?: ENGLISH)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Model download failed", e)
-                if (engine == TranslationEngine.MLKIT) mlKitPreparation.value = ModelPreparation.Failed(ENGLISH, target)
             }
         }
     }
 
-    /** On-device detection of [text]'s language (a BCP-47 tag): drives the "translate automatically"
-     *  decision. ML Kit's whatever the engine, except with Mozilla's, which brings its own so that
-     *  nothing of Google runs. Null/"und" when unknown. */
-    suspend fun detectLanguage(text: String): String? =
-        if (settingsRepository.getInitial().translationEngine == TranslationEngine.BERGAMOT) {
+    /** Unknown text does not trigger automatic translation. */
+    suspend fun detectLanguage(text: String): String? = withContext(Dispatchers.Default) {
+        val guess = LanguageDetector.detectForTranslation(text)
+        if (guess == null && settingsRepository.getInitial().translationEngine == TranslationEngine.BERGAMOT) {
             bergamotTranslator.detectLanguage(text)
         } else {
-            mlKitTranslator.detectLanguage(text)
+            guess
         }
+    }
 
     /** [html] translated whole, tags kept in place by the engine itself, or null when the chosen engine
      *  can't (see [translateHtml], which cuts it into pieces then). */
@@ -120,7 +106,7 @@ class TranslationManager @Inject constructor(
      *
      * [sourceLanguage] is for callers translating one document in several pieces: detect it once over
      * the whole thing and pass it to every piece. The network engines detect server side and ignore it;
-     * the on-device one needs it (see [MlKitTranslator.translate]). Null leaves each engine to work the
+     * the on-device one needs it. Null leaves each engine to work the
      * source language out for itself.
      */
     suspend fun translate(
@@ -130,14 +116,6 @@ class TranslationManager @Inject constructor(
     ): String = withContext(Dispatchers.IO) {
         translatePreservingSymbols(text) { translateWithEngine(it, targetLanguage, sourceLanguage) }
     }
-
-    /**
-     * Whether the chosen engine returns a text with its line breaks where they were, which lets
-     * [translateHtml] send many pieces of a page in one request. ML Kit's on-device engine joins every
-     * line into one (measured on a SHIELD TV, five batches out of five).
-     */
-    suspend fun keepsLineBreaks(): Boolean =
-        settingsRepository.getInitial().translationEngine != TranslationEngine.MLKIT
 
     private suspend fun translateWithEngine(
         text: String,
@@ -157,7 +135,6 @@ class TranslationManager @Inject constructor(
                 )
             }
 
-            TranslationEngine.MLKIT -> mlKitTranslator.translate(text, targetLanguage, sourceLanguage)
             TranslationEngine.BERGAMOT ->
                 bergamotTranslator.translate(text, targetLanguage, sourceLanguage, isHtml = false)
         }

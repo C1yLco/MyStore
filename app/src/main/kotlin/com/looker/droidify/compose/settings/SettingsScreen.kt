@@ -208,7 +208,6 @@ private fun translationEngineLabel(engine: TranslationEngine): String = stringRe
         TranslationEngine.NONE -> R.string.translation_engine_none
         TranslationEngine.GOOGLE -> R.string.translation_engine_google
         TranslationEngine.LIBRETRANSLATE -> R.string.translation_engine_libretranslate
-        TranslationEngine.MLKIT -> R.string.translation_engine_mlkit
         TranslationEngine.BERGAMOT -> R.string.translation_engine_bergamot
     },
 )

@@ -24,7 +24,7 @@ sealed interface DescriptionTranslation {
     /** Showing the original text. */
     data object Original : DescriptionTranslation
 
-    /** Translation in progress (covers the first-use ML Kit model download too). */
+    /** Translation in progress (covers the first-use offline model download too). */
     data object Loading : DescriptionTranslation
 
     /** Showing the translated summary + description, plus the what's-new text when there is one. */
