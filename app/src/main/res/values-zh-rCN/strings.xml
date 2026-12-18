@@ -835,4 +835,8 @@
     <string name="last_updated">最后更新：</string>
     <string name="search_no_results">没有找到与“%1$s”相关的结果</string>
     <string name="search_no_results_DESC">请检查拼写，或搜索名称的一部分。</string>
+    <string name="installed_source_all">全部</string>
+    <string name="installed_source_fdroid">F-Droid</string>
+    <string name="installed_source_external">第三方追踪</string>
+    <string name="installed_source_external_short">第三方追踪</string>
 </resources>
