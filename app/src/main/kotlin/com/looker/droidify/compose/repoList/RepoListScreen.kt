@@ -282,7 +282,7 @@ fun RepoListScreen(
     // there.
     val curatedExternalApps = remember(sortedExternalApps) {
         sortedExternalApps.filter { it.curated && !it.curatedTv }
-            .sortedBy { if (it.key == ExternalApp.OMNIFY_REPO_KEY) "" else it.label.trim().lowercase() }
+            .sortedBy { if (ExternalApp.isSelfUpdateSource(it.key)) "" else it.label.trim().lowercase() }
     }
     // A repository the user added themselves comes first: it's the one they went looking for and the
     // one they'll come back to, and sorted purely by name it would sit lost among the several dozen
@@ -781,7 +781,7 @@ internal fun AppLauncherIcon(modifier: Modifier = Modifier) {
         if (icon != null) {
             Image(bitmap = icon, contentDescription = null, modifier = Modifier.fillMaxSize())
         } else {
-            MonogramAvatar(name = "Omnify")
+            MonogramAvatar(name = "MyStore")
         }
     }
 }
@@ -798,7 +798,7 @@ internal fun OmnifyLogoIcon(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_omnify_logo),
+            painter = painterResource(R.drawable.ic_mystore_logo),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(0.62f),
         )
@@ -827,7 +827,7 @@ internal enum class RepoTab(
     ),
     OMNIFY(
         label = R.string.installer_self_name,
-        icon = R.drawable.ic_omnify_logo,
+        icon = R.drawable.ic_mystore_logo,
         count = R.plurals.repo_tab_sources_COUNT,
         enabledCount = R.plurals.repo_tab_enabled_sources_COUNT,
     ),
@@ -1173,7 +1173,7 @@ private fun ExternalAccountItem(
                 .clickable(onClick = onOpen)
                 .padding(vertical = 4.dp),
         ) {
-            if (account.key == ExternalAccount.OMNIFY_KEY) {
+            if (ExternalAccount.isMaintainerAccount(account.key)) {
                 // The built-in Omnify source is branded with the app's own logo so it's recognisable.
                 OmnifyLogoIcon(
                     modifier = Modifier
@@ -1184,7 +1184,7 @@ private fun ExternalAccountItem(
                 RepoIcon(
                     iconUrl = account.iconUrl,
                     fallbackUrl = null,
-                    name = account.label,
+                    name = account.displayLabel,
                     modifier = Modifier
                         .size(48.dp)
                         .alpha(contentAlpha),
@@ -1196,7 +1196,7 @@ private fun ExternalAccountItem(
                     .weight(1F)
                     .alpha(contentAlpha),
             ) {
-                Text(text = account.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = account.displayLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // Subtitle: the app count once known; "disabled" while off (it isn't scanned until
                 // enabled); a spinner + "searching…" during the first scan of a freshly-enabled account
                 // (isFirstScan); a spinner alone, count untouched, during a later manual rescan of an
@@ -1226,7 +1226,7 @@ private fun ExternalAccountItem(
         Spacer(modifier = Modifier.size(8.dp))
         // Rescan / remove in an overflow menu, before the toggle so every toggle lines up at the far
         // right (as for sources).
-        OverflowMenu(title = account.label) { run ->
+        OverflowMenu(title = account.displayLabel) { run ->
             ActionSettingItem(
                 title = stringResource(R.string.external_account_rescan),
                 description = null,

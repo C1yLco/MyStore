@@ -40,5 +40,5 @@ internal object WelcomeCatalog {
 
     /** What is ticked before anything is touched, as the list [WelcomeViewModel] keeps its selection in
      *  (an [ArrayList], the form a saved state can hold). */
-    fun defaultChecked(): ArrayList<String> = arrayListOf(ExternalApp.OMNIFY_REPO_KEY, FDROID, IZZY)
+    fun defaultChecked(): ArrayList<String> = arrayListOf(ExternalApp.CURRENT_KEY, FDROID, IZZY)
 }

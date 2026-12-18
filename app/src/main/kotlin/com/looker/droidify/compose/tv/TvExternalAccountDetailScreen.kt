@@ -84,18 +84,18 @@ fun TvExternalAccountDetailScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = spacedBy(12.dp)) {
                 Text(
-                    text = account.label,
+                    text = account.displayLabel,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${account.provider.name.lowercase().replaceFirstChar { it.uppercase() }} · ${account.owner}",
+                    text = "${account.sourceLabel} · ${account.displayOwner}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (account.description.isNotBlank()) {
+                if (account.displayDescription.isNotBlank()) {
                     Text(
-                        text = account.description,
+                        text = account.displayDescription,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

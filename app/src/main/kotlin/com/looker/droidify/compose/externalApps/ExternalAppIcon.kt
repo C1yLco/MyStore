@@ -84,7 +84,7 @@ fun ExternalAppIcon(
     modifier: Modifier = Modifier,
     onIconBitmap: ((source: String, bitmap: () -> Bitmap?) -> Unit)? = null,
 ) {
-    if (app.key == ExternalApp.OMNIFY_REPO_KEY) {
+    if (ExternalApp.isSelfUpdateSource(app.key)) {
         OmnifyLogoIcon(modifier = modifier.size(size))
         return
     }

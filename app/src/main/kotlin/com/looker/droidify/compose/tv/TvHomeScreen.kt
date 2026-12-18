@@ -741,13 +741,10 @@ private fun TvNavRail(
         // catalogue-plus-external sync the phone header's own button does. TV never had a way to
         // trigger a sync by hand before, only ever the periodic background one.
         TvRailSyncButton(syncing = syncing, syncFraction = syncFraction, onClick = onSync, onCancel = onCancelSync)
-        // External sources are GitHub/GitLab repos: the Git mark of the phone's External tab, in the
-        // orange of the Omnify logo's own — a small visual rhyme with the app's own icon.
         TvRailButton(
             painterResource(R.drawable.ic_home_tab_external),
             stringResource(R.string.tab_external),
             selected = section == TvSection.EXTERNAL,
-            iconColor = OmnifyLogoOrange,
             modifier = sectionTarget(TvSection.EXTERNAL),
         ) { onSelect(TvSection.EXTERNAL) }
         Spacer(Modifier.weight(1f))

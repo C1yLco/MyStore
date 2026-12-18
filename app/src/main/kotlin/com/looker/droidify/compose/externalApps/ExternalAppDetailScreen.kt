@@ -1797,7 +1797,7 @@ private const val PREINSTALL_NOTICE_LINK_MARKER = "##"
  *  (.github/ISSUE_TEMPLATE/bug_report.yml), skipping the template chooser GitHub would otherwise
  *  show first (blank issues are disabled repo-wide, see ISSUE_TEMPLATE/config.yml). */
 private const val PREINSTALL_NOTICE_ISSUE_URL =
-    "https://github.com/Victor-root/Omnify/issues/new?template=bug_report.yml"
+    "https://github.com/C1yLco/MyStore/issues/new?template=bug_report.yml"
 
 /** Tells the user that the name/icon/version shown are the repository's until the app is installed
  *  (a release carries no app metadata, so the real ones are only known once the APK is on-device),

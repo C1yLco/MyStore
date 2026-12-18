@@ -44,7 +44,7 @@ class WelcomeCatalogTest {
         val switchedOnBefore = Repository.defaultRepositories
             .filter { it.enabled }
             .map { it.address.trimEnd('/') }
-            .toSet() + ExternalApp.OMNIFY_REPO_KEY
+            .toSet() + ExternalApp.CURRENT_KEY
         assertEquals(switchedOnBefore, WelcomeCatalog.defaultChecked().toSet())
     }
 }

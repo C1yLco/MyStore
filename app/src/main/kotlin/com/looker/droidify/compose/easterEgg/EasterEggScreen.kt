@@ -118,11 +118,8 @@ fun EasterEggScreen(onBackClick: () -> Unit) {
         ) {
             val logoSize = if (isTelevision) 280.dp else 240.dp
             Image(
-                // A vector rendering of the app's own logo (assets/omnify.svg in the repo), not the
-                // launcher's adaptive-icon foreground layer: that one is a raster PNG capped at 432px,
-                // which showed clearly blurry once stretched up to this screen's much bigger display
-                // size. This is crisp at any size.
-                painter = painterResource(R.drawable.ic_omnify_logo),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                painter = painterResource(R.drawable.ic_mystore_logo),
                 contentDescription = null,
                 modifier = Modifier
                     .size(logoSize)

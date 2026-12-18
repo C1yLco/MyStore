@@ -74,11 +74,16 @@ class ExternalAppRepository @Inject constructor(
     suspend fun addApp(app: ExternalApp): Boolean = mutex.withLock {
         ensureLoadedInternal()
         if (_apps.value.any { it.key == app.key }) return@withLock false
+        if (ExternalApp.isSelfUpdateSource(app.key) && hasSelfUpdateSource()) {
+            return@withLock false
+        }
         val updated = _apps.value + app
         saveToFile(updated)
         _apps.value = updated
         true
     }
+
+    private fun hasSelfUpdateSource() = _apps.value.any { ExternalApp.isSelfUpdateSource(it.key) }
 
     /** Replaces the tracked app sharing [ExternalApp.key], or adds it when absent. */
     suspend fun upsertApp(app: ExternalApp) {
@@ -87,6 +92,7 @@ class ExternalAppRepository @Inject constructor(
             val updated = if (_apps.value.any { it.key == app.key }) {
                 _apps.value.map { if (it.key == app.key) app else it }
             } else {
+                if (ExternalApp.isSelfUpdateSource(app.key) && hasSelfUpdateSource()) return
                 _apps.value + app
             }
             saveToFile(updated)
@@ -157,7 +163,16 @@ class ExternalAppRepository @Inject constructor(
             val byKey = apps.associateBy { it.key }
             val replaced = _apps.value.map { byKey[it.key] ?: it }
             val existingKeys = _apps.value.map { it.key }.toSet()
-            val added = apps.filter { it.key !in existingKeys }
+            // Account discovery and imports can supply the other spelling of an existing source.
+            var hasSelf = hasSelfUpdateSource()
+            val added = apps.filter { app ->
+                if (app.key in existingKeys) return@filter false
+                if (ExternalApp.isSelfUpdateSource(app.key)) {
+                    if (hasSelf) return@filter false
+                    hasSelf = true
+                }
+                true
+            }
             val updated = replaced + added
             saveToFile(updated)
             _apps.value = updated
@@ -193,6 +208,9 @@ class ExternalAppRepository @Inject constructor(
             val updated = if (_accounts.value.any { it.key == account.key }) {
                 _accounts.value.map { if (it.key == account.key) account else it }
             } else {
+                if (ExternalAccount.isMaintainerAccount(account.key) &&
+                    _accounts.value.any { ExternalAccount.isMaintainerAccount(it.key) }
+                ) return
                 _accounts.value + account
             }
             saveAccountsToFile(updated)

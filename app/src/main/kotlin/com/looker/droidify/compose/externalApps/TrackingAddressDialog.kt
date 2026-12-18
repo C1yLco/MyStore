@@ -35,7 +35,7 @@ internal fun TrackingAddressRow(app: ExternalApp, onEdit: () -> Unit) {
             TextButton(onClick = { copyTrackingAddress(context, app.webUrl) }) {
                 Text(stringResource(R.string.tracking_copy))
             }
-            if (app.key != ExternalApp.OMNIFY_REPO_KEY) {
+            if (!ExternalApp.isSelfUpdateSource(app.key)) {
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.tracking_edit)) }
             }
         }

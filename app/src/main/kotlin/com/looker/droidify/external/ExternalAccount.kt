@@ -45,6 +45,18 @@ data class ExternalAccount(
     /** Origin shown in the UI: the provider name for a public host, else the instance host. */
     val sourceLabel: String get() = if (host.isEmpty()) provider.label else host
 
+    // Keep the saved account, subscription URL and custom name intact on upgrade.
+    val displayLabel: String
+        get() = if (key == OMNIFY_KEY && label == owner) "MyStore" else label
+
+    val displayDescription: String
+        get() = if (key == OMNIFY_KEY) description.replace("Omnify", "MyStore").replace(owner, "MyStore")
+        else description
+
+    val displayOwner: String get() = if (key == OMNIFY_KEY) displayLabel else owner
+
+    val displayAddress: String get() = if (key == OMNIFY_KEY) sourceLabel else webUrl
+
     val webUrl: String get() = "https://$effectiveHost/${owner.urlPathSegment()}"
 
     /** Account avatar where one is stably addressable by name (GitHub); null otherwise (falls back to a
@@ -60,5 +72,9 @@ data class ExternalAccount(
         /** Key of the built-in Omnify source (the developer's GitHub account), seeded on first run and
          *  shown with the app's own logo. */
         const val OMNIFY_KEY = "GITHUB/Victor-root"
+        const val CURRENT_KEY = "GITHUB/C1yLco"
+
+        fun isMaintainerAccount(key: String): Boolean =
+            key == OMNIFY_KEY || key == CURRENT_KEY
     }
 }

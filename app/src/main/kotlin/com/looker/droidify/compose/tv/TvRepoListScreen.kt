@@ -187,7 +187,7 @@ fun TvRepoListScreen(
     val regularExternalApps = remember(sortedExternalApps) { sortedExternalApps.filter { !it.curated } }
     val curatedExternalApps = remember(sortedExternalApps) {
         sortedExternalApps.filter { it.curated && !it.curatedTv }
-            .sortedBy { if (it.key == ExternalApp.OMNIFY_REPO_KEY) "" else it.label.trim().lowercase() }
+            .sortedBy { if (ExternalApp.isSelfUpdateSource(it.key)) "" else it.label.trim().lowercase() }
     }
     val curatedTvApps = remember(sortedExternalApps) {
         sortedExternalApps.filter { it.curated && it.curatedTv }
@@ -791,18 +791,18 @@ private fun TvAccountRow(
         enabled = account.enabled,
         onToggle = onToggle,
         icon = {
-            if (account.key == ExternalAccount.OMNIFY_KEY) {
+            if (ExternalAccount.isMaintainerAccount(account.key)) {
                 OmnifyLogoIcon(modifier = Modifier.size(56.dp))
             } else {
                 RepoIcon(
                     iconUrl = account.iconUrl,
                     fallbackUrl = null,
-                    name = account.label,
+                    name = account.displayLabel,
                     modifier = Modifier.size(56.dp),
                 )
             }
         },
-        title = account.label,
+        title = account.displayLabel,
         subtitle = {
             // A spinner + "searching…" during the first scan of a freshly-enabled account (isFirstScan);
             // a spinner alone, count untouched, during a later manual rescan of an already-populated

@@ -88,9 +88,6 @@ internal val RailNeutralStrong = Color.White        // dark onSurface
 
 private val RailButtonShape = RoundedCornerShape(16.dp)
 
-/** The orange of the Git mark in Omnify's logo (ic_omnify_logo). */
-internal val OmnifyLogoOrange = Color(0xFFFFB780)
-
 /** How long a rail button takes to turn into the focused pill, or back. */
 private const val RAIL_FOCUS_MS = 120
 
@@ -187,9 +184,6 @@ internal fun TvRailButton(
     label: String,
     selected: Boolean,
     badge: Int? = null,
-    // A colour the glyph keeps (the orange Git mark) instead of following the focus and selected state
-    // like every other rail icon.
-    iconColor: Color? = null,
     // Overrides the plain label Text below with custom content (the sync button's text-or-progress-bar
     // swap) while the icon, badge, focus and click handling stay exactly the same either way. Null
     // (every other button) renders [label] as the plain Text below, unchanged.
@@ -244,7 +238,7 @@ internal fun TvRailButton(
                     else -> Icon(
                         painter = icon,
                         contentDescription = label,
-                        tint = iconColor ?: tint,
+                        tint = tint,
                         modifier = Modifier.size(26.dp),
                     )
                 }

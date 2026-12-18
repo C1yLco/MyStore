@@ -100,6 +100,7 @@ import com.looker.droidify.utility.common.DeeplinkType
 import com.looker.droidify.utility.common.SdkCheck
 import com.looker.droidify.utility.common.sdkAbove
 import com.looker.droidify.utility.common.deeplinkType
+import com.looker.droidify.utility.common.sharedRepository
 import com.looker.droidify.utility.common.sharedSource
 import com.looker.droidify.utility.common.wallpaperAccentColor
 import com.looker.droidify.work.SyncWorker
@@ -152,8 +153,6 @@ class MainComposeActivity : ComponentActivity() {
 
         // Seeded once on first run: Omnify's own repo as the active update channel, plus the developer's
         // whole GitHub account as a separate, opt-in (disabled) source.
-        // The developer of the original Omnify; his whole account stays an opt-in source below.
-        private const val OMNIFY_SOURCE_OWNER = "Victor-root"
         // Where this build (MyStore) is published and updates itself from.
         private const val UPDATE_SOURCE_OWNER = "C1yLco"
         private const val OMNIFY_SOURCE_REPO = "MyStore"
@@ -173,7 +172,7 @@ class MainComposeActivity : ComponentActivity() {
         private const val KEY_ADAPTIVE_ICON_RETRY_V1 = "adaptive_icon_retry_v1"
     }
 
-    /** This build's own repo (github.com/C1yLco/Omnify) as the built-in update channel, active by
+    /** This build's own repo (github.com/C1yLco/MyStore) as the built-in update channel, active by
      *  default. [packageName] is the *running* build's applicationId (BuildConfig.APPLICATION_ID), so the
      *  source reports the version actually installed — a debug build shows its own version instead of a
      *  stale seeded value or an unrelated stable install. [installedTag] tracks the release channel for
@@ -196,10 +195,10 @@ class MainComposeActivity : ComponentActivity() {
      *  enables it to get every app of the account), forks included (the apps are published as forks),
      *  labelled with the account name but shown with Omnify's logo (see [ExternalAccount.OMNIFY_KEY]).
      *  The Omnify repo above is tracked separately, so the account won't absorb it. */
-    private fun victorAccount(): ExternalAccount = ExternalAccount(
+    private fun maintainerAccount(): ExternalAccount = ExternalAccount(
         provider = SourceProvider.GITHUB,
-        owner = OMNIFY_SOURCE_OWNER,
-        label = OMNIFY_SOURCE_OWNER,
+        owner = UPDATE_SOURCE_OWNER,
+        label = UPDATE_SOURCE_OWNER,
         description = getString(R.string.external_account_omnify_description),
         enabled = false,
         includeForks = true,
@@ -527,7 +526,13 @@ class MainComposeActivity : ComponentActivity() {
 
                 // A link shared from another app (e.g. a browser's "Share" on a GitHub/GitLab page).
                 Intent.ACTION_SEND -> {
-                    intent.sharedSource()?.let { openAddExternalSource(it, navController) }
+                    val sharedRepo = intent.sharedRepository()
+                    if (sharedRepo != null) {
+                        PendingRepoLink.set(sharedRepo.address)
+                        navController.navigateToRepoEdit()
+                    } else {
+                        intent.sharedSource()?.let { openAddExternalSource(it, navController) }
+                    }
                     // Consume the launching intent so an activity recreation can't re-run this branch.
                     intent.action = null
                     setIntent(intent)
@@ -670,11 +675,12 @@ class MainComposeActivity : ComponentActivity() {
             // switches it on if it is still ticked there.
             if (!firstRunPrefs.getBoolean(KEY_OMNIFY_SEED, false)) {
                 externalAppRepository.removeAppsByAccount(ExternalAccount.OMNIFY_KEY)
-                // upsert (not add): the Omnify source already exists from an earlier seed, and addApp is
-                // insert-only, so it would keep the stale packageName/version. Replace it so the corrected
-                // fields (running build's package) actually take effect.
-                externalAppRepository.upsertApp(omnifyUpdateSource().copy(enabled = !welcomePending))
-                externalAppRepository.upsertAccount(victorAccount())
+                if (externalAppRepository.getApps().none { ExternalApp.isSelfUpdateSource(it.key) }) {
+                    externalAppRepository.addApp(omnifyUpdateSource().copy(enabled = !welcomePending))
+                }
+                if (externalAppRepository.getAccounts().none { ExternalAccount.isMaintainerAccount(it.key) }) {
+                    externalAppRepository.upsertAccount(maintainerAccount())
+                }
                 firstRunPrefs.edit().putBoolean(KEY_OMNIFY_SEED, true).apply()
             }
 
@@ -686,10 +692,10 @@ class MainComposeActivity : ComponentActivity() {
             // the full seed above.
             if (!firstRunPrefs.getBoolean(KEY_OMNIFY_CURATED_MIGRATED, false)) {
                 externalAppRepository.getApps()
-                    .firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY && !it.curated }
+                    .firstOrNull { ExternalApp.isSelfUpdateSource(it.key) && !it.curated }
                     ?.let { externalAppRepository.upsertApp(it.copy(curated = true)) }
                 externalAppRepository.getAccounts()
-                    .firstOrNull { it.key == ExternalAccount.OMNIFY_KEY && !it.curated }
+                    .firstOrNull { ExternalAccount.isMaintainerAccount(it.key) && !it.curated }
                     ?.let { externalAppRepository.upsertAccount(it.copy(curated = true)) }
                 firstRunPrefs.edit().putBoolean(KEY_OMNIFY_CURATED_MIGRATED, true).apply()
             }
@@ -698,7 +704,7 @@ class MainComposeActivity : ComponentActivity() {
             // omnifyUpdateSource), which had taken the running build's.
             if (!firstRunPrefs.getBoolean(KEY_OMNIFY_LABEL_MIGRATED, false)) {
                 externalAppRepository.getApps()
-                    .firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY && !it.nameOverridden }
+                    .firstOrNull { ExternalApp.isSelfUpdateSource(it.key) && !it.nameOverridden }
                     ?.let { app ->
                         externalAppRepository.upsertApp(app.copy(label = UPDATE_SOURCE_LABEL, nameOverridden = true))
                     }

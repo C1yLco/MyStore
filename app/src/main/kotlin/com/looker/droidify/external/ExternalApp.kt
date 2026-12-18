@@ -197,7 +197,7 @@ data class ExternalApp(
     }
 
     /** "owner/repo", shown in the UI. */
-    val path: String get() = "$owner/$repo"
+    val path: String get() = if (key == OMNIFY_REPO_KEY) "C1yLco/MyStore" else "$owner/$repo"
 
     /** [path] for use inside a URL, where a name has to stay a name (see [urlPathSegment]). Every
      *  address built below goes through this rather than [path]. */
@@ -446,7 +446,7 @@ data class ExternalApp(
 
     val offersOtherReleaseChannel: Boolean
         get() {
-            if (key != OMNIFY_REPO_KEY) return false
+            if (!isSelfUpdateSource(key)) return false
             // Walking the switch through without publishing a release to trigger it (see the build
             // file). Never true in a release build, whatever is passed to the build.
             if (BuildConfig.SIMULATE_CHANNEL_SWITCH) return true
@@ -463,9 +463,13 @@ data class ExternalApp(
         get() = latestApkName?.let(::dottedVersionOrNull) ?: latestTag?.let(::dottedVersionOrNull)
 
     companion object {
-        /** Key of the built-in update source (github.com/C1yLco/Omnify, MyStore's releases). Pinned to the top of
+        /** Key of the built-in update source (github.com/C1yLco/MyStore, MyStore's releases). Pinned to the top of
          *  the sources list and only toggleable (no edit/remove) since it's the app's own channel. */
         const val OMNIFY_REPO_KEY = "GITHUB/C1yLco/Omnify"
+        const val CURRENT_KEY = "GITHUB/C1yLco/MyStore"
+
+        fun isSelfUpdateSource(key: String): Boolean =
+            key == OMNIFY_REPO_KEY || key == CURRENT_KEY
 
         /** Between [repoKey] and [variant] in [key]. Never part of a repository path, so a key can
          *  always be told apart from the repository's own. */

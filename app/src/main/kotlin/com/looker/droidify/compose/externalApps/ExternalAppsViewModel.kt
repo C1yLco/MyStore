@@ -1392,8 +1392,12 @@ class ExternalAppsViewModel @Inject constructor(
                 // Both lists asked of the repository rather than of [accounts]/[apps], for the reason
                 // the single-source add above gives: those flows are empty until a screen collects
                 // them, so an add arriving from a link compared against nothing.
-                if (repository.getAccounts().any { it.key == account.key }) {
-                    toast(context.getString(R.string.external_account_already_added, account.label))
+                val existingAccounts = repository.getAccounts()
+                if (existingAccounts.any { it.key == account.key } ||
+                    (ExternalAccount.isMaintainerAccount(account.key) &&
+                        existingAccounts.any { ExternalAccount.isMaintainerAccount(it.key) })
+                ) {
+                    toast(context.getString(R.string.external_account_already_added, account.displayLabel))
                     return@launch
                 }
                 // Don't absorb a repo the user already tracks as its own single-repo source (e.g. the
@@ -1424,7 +1428,7 @@ class ExternalAppsViewModel @Inject constructor(
                 }
                 repository.upsertApps(discovered)
                 repository.upsertAccount(account)
-                toast(context.getString(R.string.external_account_added, account.label, discovered.size))
+                toast(context.getString(R.string.external_account_added, account.displayLabel, discovered.size))
                 added = true
             } finally {
                 _addState.value = if (added) AddSourceState.SUCCESS else AddSourceState.IDLE

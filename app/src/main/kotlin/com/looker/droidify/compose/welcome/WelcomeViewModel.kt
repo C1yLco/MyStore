@@ -135,12 +135,12 @@ class WelcomeViewModel @Inject constructor(
             .filter { it !in Repository.defaultAddresses || reposByAddress.getValue(it).enabled }
         val addresses = offered + restored
         buildList<WelcomeItem> {
-            externalApps.firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY }?.let {
+            externalApps.firstOrNull { ExternalApp.isSelfUpdateSource(it.key) }?.let {
                 add(WelcomeItem(it.key, it.label, it.key in checked, WelcomeKind.OmnifySource))
             }
             if (!isTelevision) {
-                accounts.firstOrNull { it.key == ExternalAccount.OMNIFY_KEY }?.let {
-                    add(WelcomeItem(it.key, it.label, it.key in checked, WelcomeKind.OmnifyAccount))
+                accounts.firstOrNull { ExternalAccount.isMaintainerAccount(it.key) }?.let {
+                    add(WelcomeItem(it.key, it.displayLabel, it.key in checked, WelcomeKind.OmnifyAccount))
                 }
             }
             addresses.forEach { address ->
@@ -305,13 +305,13 @@ class WelcomeViewModel @Inject constructor(
                         if (repo.enabled != wanted) repoRepository.enableRepository(repo, enable = wanted)
                     }
                 externalAppRepository.getApps()
-                    .filter { it.key == ExternalApp.OMNIFY_REPO_KEY || it.curatedTv }
+                    .filter { ExternalApp.isSelfUpdateSource(it.key) || it.curatedTv }
                     .forEach { app ->
                         val wanted = app.key in checked
                         if (app.enabled != wanted) externalAppRepository.upsertApp(app.copy(enabled = wanted))
                     }
                 externalAppRepository.getAccounts()
-                    .firstOrNull { it.key == ExternalAccount.OMNIFY_KEY }
+                    .firstOrNull { ExternalAccount.isMaintainerAccount(it.key) }
                     ?.let { account ->
                         val wanted = account.key in checked
                         if (account.enabled != wanted) {

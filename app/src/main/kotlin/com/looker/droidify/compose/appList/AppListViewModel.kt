@@ -143,19 +143,11 @@ private data class RecommendedEntry(val packageName: String? = null, val externa
 
 private fun catalogue(packageName: String) = RecommendedEntry(packageName = packageName)
 
-/** A [RecommendedEntry] for a public GitHub source (see [ExternalApp.key]). */
-private fun githubExternal(owner: String, repo: String) = RecommendedEntry(externalKey = "GITHUB/$owner/$repo")
-
-/**
- * The developer's own hand-picked list for the Discover home's "Recommended by Victor-root" row, in
- * the order it's shown. Hardcoded on purpose: this is a personal recommendation list, not something
- * derived from any catalogue data.
- */
+/** MyStore recommendations in display order. */
 private val RECOMMENDED_BY_VICTOR: List<RecommendedEntry> = listOf(
     catalogue("net.thunderbird.android"), // Thunderbird
     catalogue("org.videolan.vlc"), // VLC
     catalogue("helium314.keyboard"), // HeliBoard
-    githubExternal("Victor-root", "OpenMessages"),
     catalogue("com.gitlab.mudlej.MjPdfReader"), // mjpdf
     RecommendedEntry(packageName = "com.topjohnwu.magisk", externalKey = "GITHUB/topjohnwu/Magisk"),
     catalogue("org.localsend.localsend_app"), // LocalSend
@@ -167,8 +159,6 @@ private val RECOMMENDED_BY_VICTOR: List<RecommendedEntry> = listOf(
     catalogue("org.fossify.phone"), // Fossify Phone
     catalogue("org.fossify.contacts"), // Fossify Contacts
     catalogue("org.fossify.gallery"), // Fossify Gallery
-    githubExternal("Victor-root", "AdAway-Community"),
-    githubExternal("Victor-root", "VFiles"),
 )
 
 private val RECOMMENDED_CATALOGUE_PACKAGES: List<String> =
@@ -934,22 +924,7 @@ class AppListViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .asHomeState(emptyList())
 
-    /**
-     * "Recommended by Victor-root": a plain vertical list (not a carousel) on the Discover home, of
-     * apps the developer personally recommends. A fixed, hand-picked list rather than one built from
-     * catalogue filters, mixing regular F-Droid catalogue apps with a few tracked external (GitHub)
-     * sources: three of the developer's own apps under his "Victor-root" account (see
-     * MainComposeActivity's victorAccount and ExternalAccount.OMNIFY_KEY), plus Magisk, which some
-     * users get from a catalogue repo (it's on F-Droid and IzzyOnDroid) and others, like this app,
-     * track directly as its own external source (topjohnwu/Magisk) instead (see [RecommendedEntry]).
-     *
-     * The whole list is an opt-in: it is empty until the user switches on the Victor-root account in
-     * the repositories screen (it ships disabled, see MainComposeActivity's victorAccount), and goes
-     * away again when they switch it off. Past that, a catalogue entry disappears on its own once its repo is
-     * disabled (a disabled repo's rows are deleted, see AppRepository.appsByPackageNames /
-     * AppDao.deleteByRepoId), and an external entry once its source is disabled, like every other
-     * repository/source in Omnify.
-     */
+    /** Show recommendations only while the maintainer account is enabled, using active sources. */
     val recommendedByVictorApps: StateFlow<List<FavouriteApp>> =
         combine(
             catalogChanges,
@@ -960,7 +935,7 @@ class AppListViewModel @Inject constructor(
             Triple(
                 hidden,
                 externalApps,
-                accounts.any { it.key == ExternalAccount.OMNIFY_KEY && it.enabled },
+                accounts.any { ExternalAccount.isMaintainerAccount(it.key) && it.enabled },
             )
         }
             .mapLatest { (hidden, externalApps, accountEnabled) ->

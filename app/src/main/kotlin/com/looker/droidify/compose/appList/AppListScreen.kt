@@ -1703,7 +1703,7 @@ private fun HomeTabRow(
 private fun OmnifyLogoBadge() {
     HeaderBadge {
         Image(
-            painter = painterResource(R.drawable.ic_omnify_logo),
+            painter = painterResource(R.drawable.ic_mystore_logo),
             contentDescription = null,
             modifier = Modifier.size(33.dp),
         )

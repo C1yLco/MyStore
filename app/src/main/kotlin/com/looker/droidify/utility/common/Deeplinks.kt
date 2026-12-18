@@ -20,12 +20,9 @@ private const val OBTAINIUM_HOST = "apps.obtainium.imranr.dev"
 private const val SITE_HOST = "victor-root.github.io"
 private const val SITE_PATH = "/Omnify/"
 
-/** Omnify's site page that hands a repository to the app, or says where to get it (website/repo.html). */
-private const val REPO_PAGE = "https://$SITE_HOST${SITE_PATH}repo.html"
-
 /** A link that adds the repository at [repoAddress] to Omnify, its [fingerprint] included when known. */
 fun repoShareUrl(repoAddress: String, fingerprint: String?): String = buildString {
-    append(REPO_PAGE).append("#fdroidrepos://").append(repoAddress.substringAfter("://").trimEnd('/'))
+    append("fdroidrepos://").append(repoAddress.substringAfter("://").trimEnd('/'))
     if (!fingerprint.isNullOrEmpty()) append("?fingerprint=").append(fingerprint)
 }
 
@@ -107,7 +104,7 @@ fun Intent.deeplinkType(): DeeplinkType? {
 
         // An app shared from Obtainium, with the settings it is followed with there.
         "obtainium" -> DeeplinkType.AddExternalSource(
-            parseObtainiumLink(dataString!!) ?: invalidDeeplink("Not an app Omnify can follow: $data"),
+            parseObtainiumLink(dataString!!) ?: invalidDeeplink("Not an app MyStore can follow: $data"),
         )
 
         in httpScheme -> {
@@ -126,7 +123,7 @@ fun Intent.deeplinkType(): DeeplinkType? {
                 }
 
                 OBTAINIUM_HOST -> DeeplinkType.AddExternalSource(
-                    parseObtainiumLink(dataString!!) ?: invalidDeeplink("Not an app Omnify can follow: $data"),
+                    parseObtainiumLink(dataString!!) ?: invalidDeeplink("Not an app MyStore can follow: $data"),
                 )
 
                 in supportedExternalHosts -> {
@@ -140,6 +137,14 @@ fun Intent.deeplinkType(): DeeplinkType? {
         }
         else -> null
     }
+}
+
+/** App shares include a title line. Keep the full repository URI, including its fingerprint. */
+fun Intent.sharedRepository(): DeeplinkType.AddRepository? {
+    val link = getStringExtra(Intent.EXTRA_TEXT)?.split(Regex("\\s+"))
+        ?.firstOrNull { it.startsWith("fdroidrepos://") || it.startsWith("fdroidrepo://") }
+        ?: return null
+    return viewIntent(link).deeplinkType() as? DeeplinkType.AddRepository
 }
 
 /**
