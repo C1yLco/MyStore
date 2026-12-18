@@ -45,7 +45,7 @@ const val FORMER_ACCENT_RED: Int = 0xFFD32F2F.toInt()
 
 @Serializable
 data class Settings(
-    val language: String = "system",
+    val language: String = "zh-rCN",
     val incompatibleVersions: Boolean = false,
     val notifyUpdate: Boolean = true,
     val theme: Theme = Theme.SYSTEM,

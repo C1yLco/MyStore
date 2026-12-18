@@ -77,29 +77,27 @@ class RepoRepository @Inject constructor(
 
     private val settings = settingsRepository.data
     private val keyStream = encryptionStorage.key
-    private val locale = settings.map { it.language }
 
     suspend fun getRepo(id: Int): Repo? {
         val repoEntity = repoDao.getRepo(id) ?: return null
         // The key only for a repository with a login: resolving it can mean unlocking the Keystore, and
         // every app detail page reads its repositories through here.
         val auth = authDao.authFor(id)?.toAuthentication(keyStream.first())
-        val currentLocale = locale.first()
         val enabled = id in settings.first().enabledRepoIds
         val mirrors = getMirrors(id)
-        val name = repoDao.name(id, currentLocale) ?: repoEntity.address
-        val description = repoDao.description(id, currentLocale) ?: ""
-        val icon = repoDao.icon(id, currentLocale)?.icon?.name
+        val name = repoDao.name(id) ?: repoEntity.address
+        val description = repoDao.description(id) ?: ""
+        val icon = repoDao.icon(id)?.icon?.name
         val repo = repoEntity.toRepo(
             mirrors = mirrors,
             enabled = enabled,
             authentication = auth,
-            name = name,
-            description = description,
+            name = name.simplifiedChinese(),
+            description = description.simplifiedChinese(),
             icon = icon,
         )
         trailRepoIcon {
-            "read: repo $id (${repoEntity.address}) locale=$currentLocale " +
+            "read: repo $id (${repoEntity.address}) " +
                 "stored=${repoDao.allIcons(id).joinToString { "${it.locale}:${it.icon.name}" }} " +
                 "chosen=[$icon] url=[${repo.icon?.path}]"
         }
@@ -113,12 +111,11 @@ class RepoRepository @Inject constructor(
         // Same as getRepo: the key only once there is a login to open with it.
         val auth = authDao.authFor(id)?.toAuthentication(keyStream.first())
         val mirrors = getMirrors(id)
-        val currentLocale = locale.first()
-        val name = repoDao.name(id, currentLocale) ?: repo?.address ?: "Unknown"
-        val description = repoDao.description(id, currentLocale) ?: ""
-        val icon = repoDao.icon(id, currentLocale)?.icon?.name
+        val name = repoDao.name(id) ?: repo?.address ?: "未知"
+        val description = repoDao.description(id) ?: ""
+        val icon = repoDao.icon(id)?.icon?.name
         trailRepoIcon {
-            "stream: repo $id (${repo?.address}) locale=$currentLocale " +
+            "stream: repo $id (${repo?.address}) " +
                 "stored=${repoDao.allIcons(id).joinToString { "${it.locale}:${it.icon.name}" }} " +
                 "chosen=[$icon]"
         }
@@ -126,8 +123,8 @@ class RepoRepository @Inject constructor(
             mirrors = mirrors,
             enabled = repo.id in enabled,
             authentication = auth,
-            name = name,
-            description = description,
+            name = name.simplifiedChinese(),
+            description = description.simplifiedChinese(),
             icon = icon,
         )
     }.flowOn(Dispatchers.Default)
@@ -144,17 +141,16 @@ class RepoRepository @Inject constructor(
         repoDao.stream(),
         settings.map { it.enabledRepoIds },
     ) { repos, enabledIds ->
-        val currentLocale = locale.first()
         repos.map { repoEntity ->
-            val name = repoDao.name(repoEntity.id, currentLocale) ?: repoEntity.address
-            val description = repoDao.description(repoEntity.id, currentLocale) ?: ""
-            val icon = repoDao.icon(repoEntity.id, currentLocale)?.icon?.name
+            val name = repoDao.name(repoEntity.id) ?: repoEntity.address
+            val description = repoDao.description(repoEntity.id) ?: ""
+            val icon = repoDao.icon(repoEntity.id)?.icon?.name
             repoEntity.toRepo(
                 mirrors = emptyList(),
                 authentication = null,
                 enabled = repoEntity.id in enabledIds,
-                name = name,
-                description = description,
+                name = name.simplifiedChinese(),
+                description = description.simplifiedChinese(),
                 icon = icon,
             )
         }

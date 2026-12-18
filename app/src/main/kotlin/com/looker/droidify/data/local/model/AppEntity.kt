@@ -8,6 +8,7 @@ import androidx.room.Index
 import androidx.room.Junction
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.looker.droidify.data.simplifiedChinese
 import com.looker.droidify.data.model.App
 import com.looker.droidify.data.model.FilePath
 import com.looker.droidify.data.model.Html
@@ -165,13 +166,13 @@ fun AppEntityRelations.toApp(
     locale: String,
     repo: RepoEntity,
 ): App {
-    val name = names.findLocale(locale).name
-    val description = if (descriptions.isEmpty()) "" else descriptions.findLocale(locale).description
-    val summary = if (summaries.isEmpty()) "" else summaries.findLocale(locale).summary
+    val name = names.findLocale(locale).name.simplifiedChinese()
+    val description = if (descriptions.isEmpty()) "" else descriptions.findLocale(locale).description.simplifiedChinese()
+    val summary = if (summaries.isEmpty()) "" else summaries.findLocale(locale).summary.simplifiedChinese()
     return App(
         repoId = app.repoId.toLong(),
         appId = app.id.toLong(),
-        categories = categories.filterLocalized(locale).map { it.defaultName },
+        categories = categories.map { it.defaultName }.distinct(),
         links = links?.toLinks(),
         metadata = app.toMetadata(
             baseAddress = repo.address,

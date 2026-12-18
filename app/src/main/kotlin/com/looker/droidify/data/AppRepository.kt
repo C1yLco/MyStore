@@ -28,15 +28,12 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import javax.inject.Inject
 
 /** How often a list built from the catalogue may refresh while a sync is still writing to it. */
@@ -272,30 +269,16 @@ class AppRepository @Inject constructor(
 
     /**
      * Categories with their localized display names (see [RepoDao.categoriesLocalized]), the ones a
-     * repository the user added themselves declares first. The user's language is resolved once on
-     * collection; changing it recreates the activity anyway.
+     * repository the user added themselves declares first.
      *
      * A private repository's own category otherwise sat alphabetically among the dozens the shipped
      * repositories bring, which is exactly where its owner would not think to look for it. The query
      * decides that from the addresses Omnify ships with, the same test the repositories list uses.
      */
     val categories: Flow<List<CatalogCategory>>
-        get() = flow {
-            val prefix = languagePrefix(localeStream.first())
-            emitAll(
-                repoDao.categoriesLocalized(prefix, Repository.defaultAddresses.toList()),
-            )
+        get() = repoDao.categoriesLocalized(Repository.defaultAddresses.toList()).map { categories ->
+            categories.map { it.copy(name = categoryDisplayName(it.defaultName, it.name)) }
         }
-
-    /** A SQL LIKE pattern (e.g. "fr%") for the user's language, so any region variant matches. */
-    private fun languagePrefix(language: String): String {
-        val lang = if (language == "system") {
-            Locale.getDefault().language
-        } else {
-            language.substringBefore('-').substringBefore('_')
-        }
-        return "$lang%"
-    }
 
     fun getApp(packageName: PackageName): Flow<List<App>> = combine(
         appDao.queryAppEntity(packageName.name),

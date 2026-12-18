@@ -449,14 +449,6 @@ fun SettingsScreen(
 
             settingsCard(SettingsSection.PERSONALIZATION, shownSection) {
                 row {
-                    LanguageSetting(
-                        icon = painterResource(R.drawable.ic_language),
-                        selectedLanguage = settings.language,
-                        onLanguageSelected = viewModel::setLanguage,
-                    )
-                }
-
-                row {
                     ThemeSetting(
                         icon = painterResource(R.drawable.ic_tabler_paint),
                         selectedTheme = settings.theme,

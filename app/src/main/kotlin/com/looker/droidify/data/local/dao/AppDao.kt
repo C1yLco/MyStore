@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.looker.droidify.data.simplifiedChinese
 import com.looker.droidify.data.local.model.AntiFeatureAppRelation
 import com.looker.droidify.data.local.model.AppEntity
 import com.looker.droidify.data.local.model.AppEntityRelations
@@ -101,8 +102,8 @@ interface AppDao {
         fun toAppMinimal() = AppMinimal(
             appId = appId.toLong(),
             packageName = PackageName(packageName),
-            name = name,
-            summary = summary,
+            name = name.simplifiedChinese(),
+            summary = summary?.simplifiedChinese(),
             icon = FilePath(baseAddress, iconName),
             suggestedVersion = suggestedVersion ?: "",
         )

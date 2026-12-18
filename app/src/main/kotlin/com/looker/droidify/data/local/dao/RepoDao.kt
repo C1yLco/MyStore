@@ -10,6 +10,18 @@ import com.looker.droidify.data.local.model.RepoEntity
 import com.looker.droidify.data.model.CatalogCategory
 import kotlinx.coroutines.flow.Flow
 
+// Keep in sync with CatalogueLanguage.rank. Compare locale tags, never translated text.
+private const val LOCALE_ORDER = """
+    ORDER BY CASE lower(replace(locale, '_', '-'))
+        WHEN 'zh-cn' THEN 0 WHEN 'zh-rcn' THEN 0
+        WHEN 'zh-hans-cn' THEN 1 WHEN 'zh-hans' THEN 2
+        WHEN 'zh-sg' THEN 3 WHEN 'zh-hans-sg' THEN 3 WHEN 'zh' THEN 4
+        WHEN 'zh-tw' THEN 5 WHEN 'zh-hk' THEN 5 WHEN 'zh-mo' THEN 5
+        WHEN 'zh-hant' THEN 5 WHEN 'zh-hant-tw' THEN 5
+        WHEN 'zh-hant-hk' THEN 5 WHEN 'zh-hant-mo' THEN 5
+        WHEN 'en-us' THEN 6 WHEN 'en' THEN 7 ELSE 8 END, locale LIMIT 1
+"""
+
 @Dao
 interface RepoDao {
 
@@ -37,8 +49,7 @@ interface RepoDao {
         >
 
     /**
-     * One row per category with its localized display name: the name whose locale matches the user's
-     * language ([langPrefix], e.g. "fr%"), else the en-US name, else any English name, else any name.
+     * Prefer mainland Chinese, then other simplified tags, then Chinese fallback.
      * [CatalogCategory.defaultName] stays the English key used for filtering and the icon mapping.
      *
      * Only categories some app is actually in. A category is never deleted from this table (nothing
@@ -55,12 +66,11 @@ interface RepoDao {
     @Query(
         """
         SELECT category.defaultName AS defaultName,
-            COALESCE(
-                MAX(CASE WHEN locale LIKE :langPrefix THEN name END),
-                MAX(CASE WHEN locale = 'en-US' THEN name END),
-                MAX(CASE WHEN locale LIKE 'en%' THEN name END),
-                MAX(name)
-            ) AS name,
+            COALESCE((
+                SELECT name FROM category AS translation
+                WHERE translation.defaultName = category.defaultName AND trim(name) != ''
+                $LOCALE_ORDER
+            ), category.defaultName) AS name,
             EXISTS (
                 SELECT 1 FROM category_repo_relation
                 JOIN repository ON repository.id = category_repo_relation.id
@@ -87,7 +97,7 @@ interface RepoDao {
             name COLLATE NOCASE
         """,
     )
-    fun categoriesLocalized(langPrefix: String, shippedAddresses: List<String>): Flow<List<CatalogCategory>>
+    fun categoriesLocalized(shippedAddresses: List<String>): Flow<List<CatalogCategory>>
 
     @Query(
         """
@@ -110,16 +120,14 @@ interface RepoDao {
     @Query("DELETE FROM repository WHERE id = :id")
     suspend fun delete(id: Int)
 
-    @Query("SELECT name FROM localized_repo_name WHERE repoId = :id AND (locale = :locale OR locale = \'en-US\')")
-    suspend fun name(id: Int, locale: String): String?
+    @Query("SELECT name FROM localized_repo_name WHERE repoId = :id AND trim(name) != '' $LOCALE_ORDER")
+    suspend fun name(id: Int): String?
 
-    @Query(
-        "SELECT description FROM localized_repo_description WHERE repoId = :id AND (locale = :locale OR locale = \'en-US\')",
-    )
-    suspend fun description(id: Int, locale: String): String?
+    @Query("SELECT description FROM localized_repo_description WHERE repoId = :id AND trim(description) != '' $LOCALE_ORDER")
+    suspend fun description(id: Int): String?
 
-    @Query("SELECT * FROM localized_repo_icon WHERE repoId = :id AND (locale = :locale OR locale = \'en-US\')")
-    suspend fun icon(id: Int, locale: String): LocalizedRepoIconEntity?
+    @Query("SELECT * FROM localized_repo_icon WHERE repoId = :id $LOCALE_ORDER")
+    suspend fun icon(id: Int): LocalizedRepoIconEntity?
 
     /** Every icon row a repo holds, whatever its locale, so a logo that isn't the one expected can be
      *  compared against what a sync actually stored. Debug trail only (see trailRepoIcon). */
