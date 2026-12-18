@@ -124,10 +124,16 @@ internal fun rememberUpToDateEntrance(hasUpdates: Boolean): UpToDateEntrance {
 /** Every installed app Omnify updates, each once: a package in the catalogue and followed from a source
  *  too counts as the catalogue's. */
 internal fun followedApps(catalogue: List<AppMinimal>, external: List<ExternalApp>): List<FollowedApp> {
-    val catalogueApps = catalogue.map { FollowedApp.Catalogue(it) }
-    val cataloguePackages = catalogueApps.mapTo(HashSet()) { it.packageName }
-    return catalogueApps + external.mapNotNull { app ->
-        app.packageName?.takeIf { it !in cataloguePackages }?.let { FollowedApp.External(app, it) }
+    val seen = HashSet<String>()
+    return buildList {
+        for (app in catalogue) {
+            if (seen.add(app.packageName.name)) add(FollowedApp.Catalogue(app))
+        }
+        // Different source keys (including renamed repositories) can track the same installed APK.
+        for (app in external) {
+            val packageName = app.packageName?.takeIf { it.isNotBlank() } ?: continue
+            if (seen.add(packageName)) add(FollowedApp.External(app, packageName))
+        }
     }
 }
 
@@ -546,7 +552,7 @@ private fun relativeTime(time: Long, now: Long): String =
 /** The [apps] updated in the last [RECENT_WINDOW], most recent first. */
 private fun Context.recentUpdates(apps: List<FollowedApp>): List<RecentUpdate> {
     val since = System.currentTimeMillis() - RECENT_WINDOW.inWholeMilliseconds
-    return apps.mapNotNull { app ->
+    return apps.distinctBy { it.packageName }.mapNotNull { app ->
         val info = packageManager.getPackageInfoCompat(app.packageName, flags = 0) ?: return@mapNotNull null
         // The first install is no update.
         if (info.lastUpdateTime <= info.firstInstallTime || info.lastUpdateTime < since) return@mapNotNull null
