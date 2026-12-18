@@ -59,6 +59,6 @@ data class ExternalAccount(
     companion object {
         /** Key of the built-in Omnify source (the developer's GitHub account), seeded on first run and
          *  shown with the app's own logo. */
-        const val OMNIFY_KEY = "GITHUB/Victor-root"
+        const val OMNIFY_KEY = "GITHUB/C1yLco"
     }
 }

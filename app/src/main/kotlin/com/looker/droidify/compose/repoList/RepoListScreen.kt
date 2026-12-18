@@ -768,7 +768,7 @@ internal fun AppLauncherIcon(modifier: Modifier = Modifier) {
         if (icon != null) {
             Image(bitmap = icon, contentDescription = null, modifier = Modifier.fillMaxSize())
         } else {
-            MonogramAvatar(name = "Omnify")
+            MonogramAvatar(name = "MyStore")
         }
     }
 }
@@ -785,7 +785,7 @@ internal fun OmnifyLogoIcon(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_omnify_logo),
+            painter = painterResource(R.drawable.ic_mystore_logo),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(0.62f),
         )
@@ -814,7 +814,7 @@ internal enum class RepoTab(
     ),
     OMNIFY(
         label = R.string.installer_self_name,
-        icon = R.drawable.ic_omnify_logo,
+        icon = R.drawable.ic_mystore_logo,
         count = R.plurals.repo_tab_sources_COUNT,
         enabledCount = R.plurals.repo_tab_enabled_sources_COUNT,
     ),

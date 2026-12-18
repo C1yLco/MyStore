@@ -151,9 +151,8 @@ class MainComposeActivity : ComponentActivity() {
 
         // Seeded once on first run: Omnify's own repo as the active update channel, plus the developer's
         // whole GitHub account as a separate, opt-in (disabled) source.
-        // The developer of the original Omnify; his whole account stays an opt-in source below.
-        private const val OMNIFY_SOURCE_OWNER = "Victor-root"
         // Where this build (MyStore) is published and updates itself from.
+        private const val LEGACY_ACCOUNT_KEY = "GITHUB/Victor-root"
         private const val UPDATE_SOURCE_OWNER = "C1yLco"
         private const val OMNIFY_SOURCE_REPO = "MyStore"
         private const val UPDATE_SOURCE_LABEL = "MyStore"
@@ -172,7 +171,7 @@ class MainComposeActivity : ComponentActivity() {
         private const val KEY_ADAPTIVE_ICON_RETRY_V1 = "adaptive_icon_retry_v1"
     }
 
-    /** This build's own repo (github.com/C1yLco/Omnify) as the built-in update channel, active by
+    /** This build's own repo (github.com/C1yLco/MyStore) as the built-in update channel, active by
      *  default. [packageName] is the *running* build's applicationId (BuildConfig.APPLICATION_ID), so the
      *  source reports the version actually installed — a debug build shows its own version instead of a
      *  stale seeded value or an unrelated stable install. [installedTag] tracks the release channel for
@@ -195,10 +194,10 @@ class MainComposeActivity : ComponentActivity() {
      *  enables it to get every app of the account), forks included (the apps are published as forks),
      *  labelled with the account name but shown with Omnify's logo (see [ExternalAccount.OMNIFY_KEY]).
      *  The Omnify repo above is tracked separately, so the account won't absorb it. */
-    private fun victorAccount(): ExternalAccount = ExternalAccount(
+    private fun maintainerAccount(): ExternalAccount = ExternalAccount(
         provider = SourceProvider.GITHUB,
-        owner = OMNIFY_SOURCE_OWNER,
-        label = OMNIFY_SOURCE_OWNER,
+        owner = UPDATE_SOURCE_OWNER,
+        label = UPDATE_SOURCE_OWNER,
         description = getString(R.string.external_account_omnify_description),
         enabled = false,
         includeForks = true,
@@ -667,13 +666,28 @@ class MainComposeActivity : ComponentActivity() {
             // install the update channel starts switched off like the repositories, and the welcome page
             // switches it on if it is still ticked there.
             if (!firstRunPrefs.getBoolean(KEY_OMNIFY_SEED, false)) {
-                externalAppRepository.removeAppsByAccount(ExternalAccount.OMNIFY_KEY)
+                externalAppRepository.removeAppsByAccount(LEGACY_ACCOUNT_KEY)
                 // upsert (not add): the Omnify source already exists from an earlier seed, and addApp is
                 // insert-only, so it would keep the stale packageName/version. Replace it so the corrected
                 // fields (running build's package) actually take effect.
                 externalAppRepository.upsertApp(omnifyUpdateSource().copy(enabled = !welcomePending))
-                externalAppRepository.upsertAccount(victorAccount())
+                if (externalAppRepository.getAccounts().none { it.key == ExternalAccount.OMNIFY_KEY }) {
+                    externalAppRepository.upsertAccount(maintainerAccount())
+                }
                 firstRunPrefs.edit().putBoolean(KEY_OMNIFY_SEED, true).apply()
+            }
+
+            // Replace only the unused default suggestion. Never redirect an active subscription.
+            val accounts = externalAppRepository.getAccounts()
+            val legacy = accounts.firstOrNull { it.key == LEGACY_ACCOUNT_KEY }
+            if (legacy != null && legacy.curated && !legacy.enabled && legacy.lastScan == 0L &&
+                legacy.label == legacy.owner && legacy.includeForks &&
+                externalAppRepository.getApps().none { it.accountKey == legacy.key }
+            ) {
+                if (accounts.none { it.key == ExternalAccount.OMNIFY_KEY }) {
+                    externalAppRepository.upsertAccount(maintainerAccount())
+                }
+                externalAppRepository.removeAccount(legacy.key)
             }
 
             // One-time: backfill curated = true onto the already-seeded Omnify source and account, for

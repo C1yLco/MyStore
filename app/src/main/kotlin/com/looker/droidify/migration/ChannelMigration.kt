@@ -87,9 +87,9 @@ class ChannelMigration @Inject constructor(
             MigrationProvider.METHOD_EXPORT,
             null,
             null,
-        ) ?: error("Omnify Beta returned nothing")
+        ) ?: error("MyStore Beta returned nothing")
         val archive = result.getByteArray(MigrationProvider.KEY_ARCHIVE)
-            ?: error("Omnify Beta returned no data")
+            ?: error("MyStore Beta returned no data")
         val inspection = backupRepository.inspectBackupBytes(archive).getOrThrow()
         // Everything the archive turned out to hold: this is the user's own data coming across from
         // their own install, not a file of unknown provenance, so there is nothing here to pick from.

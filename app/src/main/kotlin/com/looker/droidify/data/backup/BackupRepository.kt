@@ -257,7 +257,7 @@ class BackupRepository @Inject constructor(
     }
 
     private fun inspectEntries(entries: Map<String, String>): BackupInspection {
-        val manifestText = entries[ENTRY_MANIFEST] ?: error("Missing manifest.json — not an Omnify backup")
+        val manifestText = entries[ENTRY_MANIFEST] ?: error("Missing manifest.json — not a MyStore backup")
         val manifest = json.decodeFromString<BackupManifest>(manifestText)
         val available = manifest.categories.filterTo(mutableSetOf()) { category ->
             CATEGORY_ENTRY_NAMES[category] in entries

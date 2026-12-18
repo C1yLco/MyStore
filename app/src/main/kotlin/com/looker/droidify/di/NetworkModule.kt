@@ -81,7 +81,7 @@ object NetworkModule {
         }
         return HttpClient(engine) {
             install(UserAgent) {
-                agent = "Omnify/${VERSION_NAME}-${BUILD_TYPE}"
+                agent = "MyStore/${VERSION_NAME}-${BUILD_TYPE}"
             }
             install(HttpTimeout) {
                 connectTimeoutMillis = 30_000L

@@ -142,7 +142,7 @@ import kotlin.time.Duration
 private const val BACKUP_MIME_TYPE = "application/zip"
 
 private fun defaultBackupFileName(): String =
-    "omnify-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".zip"
+    "mystore-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".zip"
 
 /** Localised label for a background style choice in the dropdown. */
 @Composable
@@ -218,9 +218,9 @@ private const val FOXY_DROID_URL = "https://github.com/kitsunyan/foxy-droid"
 private const val DROID_IFY_ORIGINAL = "Original Droid-ify"
 private const val DROID_IFY_URL = "https://github.com/Droid-ify/client"
 private const val DROID_IFY_AUTHOR = "LooKeR"
-private const val AUTHOR_NAME = "Victor-root"
-private const val AUTHOR_REPO_URL = "https://github.com/Victor-root/Omnify"
-private const val AUTHOR_GITHUB_URL = "https://github.com/Victor-root"
+private const val AUTHOR_NAME = "C1yLco"
+private const val AUTHOR_REPO_URL = "https://github.com/C1yLco/MyStore"
+private const val AUTHOR_GITHUB_URL = "https://github.com/C1yLco"
 private const val GITHUB_TOKENS_URL = "https://github.com/settings/tokens"
 
 /** Stable key on the GitHub token row's own `item {}`, so [SettingsScreen] can find its live index (via
@@ -970,6 +970,15 @@ fun SettingsScreen(
             settingsCard(SettingsSection.CREDITS, shownSection) {
                 row {
                     ActionSettingItem(
+                        title = "Omnify",
+                        description = stringResource(R.string.upstream_credit),
+                        icon = painterResource(R.drawable.ic_github),
+                        onClick = { context.openLink("https://github.com/Victor-root/Omnify") },
+                    )
+                }
+
+                row {
+                    ActionSettingItem(
                         title = FOXY_DROID_TITLE,
                         description = FOXY_DROID_AUTHOR,
                         icon = painterResource(R.drawable.ic_github),
@@ -1138,7 +1147,7 @@ private fun VersionFooter(onEasterEgg: () -> Unit) {
             // On touch, the logo itself on its launcher icon's dark ground, as in the home header.
             SettingIconTile(colorResource(R.color.ic_launcher_background)) {
                 Image(
-                    painter = painterResource(R.drawable.ic_omnify_logo),
+                    painter = painterResource(R.drawable.ic_mystore_logo),
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
                 )
