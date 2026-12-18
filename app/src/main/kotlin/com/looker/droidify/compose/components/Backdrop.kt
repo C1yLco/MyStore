@@ -47,7 +47,13 @@ private const val GrainSize = 96
  * dark or very light tint of the accent, or pure black for the black theme) and [tone], for the
  * decoration drawn over it. [intensity] scales how strong that decoration is.
  */
-internal class BackdropTones(accent: Color, val dark: Boolean, val black: Boolean, private val intensity: Float) {
+internal class BackdropTones(
+    accent: Color,
+    val dark: Boolean,
+    val black: Boolean,
+    private val intensity: Float,
+    page: Color? = null,
+) {
     private val hue: Float
     private val saturation: Float
 
@@ -58,7 +64,7 @@ internal class BackdropTones(accent: Color, val dark: Boolean, val black: Boolea
         saturation = hsl[1].coerceAtMost(0.85f)
     }
 
-    val base: Color = when {
+    val base: Color = page ?: when {
         black -> Color.Black
         dark -> Color.hsl(hue, saturation.coerceAtMost(0.35f), 0.07f)
         else -> Color.hsl(hue, saturation.coerceAtMost(0.5f), 0.975f)

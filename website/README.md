@@ -71,9 +71,9 @@ Variants of the same three attributes cover every case:
 
 ## Notes
 
-- The logo (`assets/omnify-logo.svg`) is the app's own launcher mark, converted
-  from `app/src/main/res/drawable/ic_omnify_logo.xml`, so the site and the app
-  never drift apart. Same for the `#7ADA9D` / `#FFB780` brand pair and the
+- The website retains the original logo (`assets/omnify-logo.svg`). The app now uses
+  `app/src/main/res/drawable/ic_mystore_logo.xml`. Both share the
+  `#7ADA9D` / `#FFB780` brand pair and the
   drifting aurora background, which mirrors the one the app renders behind its
   own screens.
 - Icons are [Tabler](https://tabler.io/icons) outlines, inlined as an SVG sprite,

@@ -220,7 +220,7 @@ class ExternalInstaller @Inject constructor(
         if (BuildConfig.TRACES) {
             Log.d(TAG, "installed $key: tag=$tag token=$token version=$versionName")
         }
-        repository.upsertApp(
+        repository.replaceApp(
             current.copy(
                 packageName = packageName,
                 installedTag = tag,

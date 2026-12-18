@@ -49,6 +49,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -180,17 +181,31 @@ import androidx.compose.material3.LocalContentColor
 import com.looker.droidify.compose.components.scrollToVersions
 import com.looker.droidify.compose.components.versionsJumpTopPx
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalFoundationApi::class,
-)
 @Composable
 fun ExternalAppDetailScreen(
     appKey: String,
     viewModel: ExternalAppsViewModel,
     onBackClick: () -> Unit,
     onFixGithubToken: () -> Unit,
+) {
+    var currentKey by rememberSaveable(appKey) { mutableStateOf(appKey) }
+    key(currentKey) {
+        ExternalAppDetailContent(currentKey, viewModel, onBackClick, onFixGithubToken) { currentKey = it }
+    }
+}
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalFoundationApi::class,
+)
+@Composable
+private fun ExternalAppDetailContent(
+    appKey: String,
+    viewModel: ExternalAppsViewModel,
+    onBackClick: () -> Unit,
+    onFixGithubToken: () -> Unit,
+    onMoved: (String) -> Unit,
 ) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
@@ -245,6 +260,13 @@ fun ExternalAppDetailScreen(
     }
 
     val app = remember(apps, appKey) { apps.firstOrNull { it.key == appKey } }
+    var editingAddress by remember { mutableStateOf(false) }
+    if (editingAddress && app != null) {
+        TrackingAddressDialog(app, viewModel, onDismiss = { editingAddress = false }) {
+            editingAddress = false
+            onMoved(it)
+        }
+    }
     // The repositories offering the same app too.
     val catalogueRepoNames by remember(app?.packageName) { viewModel.catalogueRepoNames(app?.packageName) }
         .collectAsStateWithLifecycle(emptyList())
@@ -742,6 +764,7 @@ fun ExternalAppDetailScreen(
                             installedVersionName = installedVersion,
                             primaryActionFocusRequester = primaryActionFocusRequester,
                         )
+                        TrackingAddressRow(app) { editingAddress = true }
                     }
                 },
                 footer = heroStatus(

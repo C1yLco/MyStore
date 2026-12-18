@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
+import com.looker.droidify.datastore.model.UiStyle
 
 /**
  * The styled frame shared by every "big white card" (hero card, repo settings sections, the
@@ -27,6 +30,7 @@ import androidx.core.graphics.ColorUtils
  */
 @Composable
 fun premiumCardBorder(shape: Shape, width: Dp = 1.dp): Modifier {
+    if (LocalUiStyle.current != UiStyle.DEFAULT) return stylePanel(shape)
     val accent = MaterialTheme.colorScheme.primary
     val brush = remember(accent) { Brush.linearGradient(colors = premiumBorderColors(accent)) }
     return Modifier.border(width = width, brush = brush, shape = shape)
@@ -50,6 +54,10 @@ private const val TONE_STEP = 0.2f
 /** The middle tone's share of the accent's saturation: a deep teal turned neon cyan at its full one. */
 private const val TONE_SATURATION = 0.75f
 
+@Composable
+fun premiumCardColor(): Color =
+    if (LocalUiStyle.current == UiStyle.DEFAULT) MaterialTheme.colorScheme.surface else Color.Transparent
+
 /** A plain white card in [premiumCardBorder]'s frame, the app page's own card (see [HeroCard]). */
 @Composable
 fun PremiumCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -59,7 +67,7 @@ fun PremiumCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
+            color = premiumCardColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
             content = content,
         )

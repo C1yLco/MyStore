@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.looker.droidify.compose.theme.LocalAccentBarColor
 import com.looker.droidify.compose.theme.LocalOnAccentBarColor
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.datastore.model.UiStyle
 
 /**
  * A section of a page as one card like the app page's own ([PremiumCard]), its [title], when it has one,
@@ -46,10 +48,12 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    PremiumCard(modifier = modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp)) {
+    val spacious = LocalUiStyle.current == UiStyle.HYPER_OS
+    val margin = if (spacious) 14.dp else 8.dp
+    PremiumCard(modifier = modifier.padding(start = margin, end = margin, top = if (spacious) 20.dp else 14.dp)) {
         Column {
             if (title != null) SectionCardBand(title, icon)
-            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp), content = content)
+            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = if (spacious) 14.dp else 8.dp), content = content)
         }
     }
 }
@@ -127,14 +131,22 @@ private fun SectionCardPiece(
     val card = MaterialTheme.shapes.large
     val first = index == 0
     val last = index == pieces - 1
-    val colors = premiumBorderColors(MaterialTheme.colorScheme.primary)
-    val surface = MaterialTheme.colorScheme.surface
+    val scheme = MaterialTheme.colorScheme
+    val style = LocalUiStyle.current
+    val edge = scheme.onSurface.copy(alpha = 0.12f)
+    val colors = when (style) {
+        UiStyle.DEFAULT -> premiumBorderColors(scheme.primary)
+        UiStyle.LIQUID_GLASS -> listOf(Color.White.copy(alpha = 0.7f), edge, edge)
+        UiStyle.HYPER_OS -> listOf(Color.Transparent, Color.Transparent)
+        else -> listOf(edge, edge)
+    }
+    val surface = if (style == UiStyle.LIQUID_GLASS) scheme.surfaceContainer.copy(alpha = 0.85f) else scheme.surface
     Column(
         modifier = modifier
             .padding(horizontal = 8.dp)
             .fillMaxWidth()
             .drawWithCache {
-                val width = 1.dp.toPx()
+                val width = (if (style == UiStyle.DEFAULT) 1.dp else 0.5.dp).toPx()
                 val radius = CornerRadius(card.topStart.toPx(size, this))
                 // The card drawn past this piece's open ends and cut there, so only its sides show: round
                 // rectangles, which the GPU draws as they are, where a path of the same outline took a

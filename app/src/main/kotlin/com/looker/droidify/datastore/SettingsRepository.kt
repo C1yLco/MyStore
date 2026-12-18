@@ -9,6 +9,7 @@ import com.looker.droidify.datastore.model.ProxyType
 import com.looker.droidify.datastore.model.SortOrder
 import com.looker.droidify.datastore.model.Theme
 import com.looker.droidify.datastore.model.TranslationEngine
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.PrereleaseMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,6 +44,8 @@ interface SettingsRepository {
     suspend fun setThemeColor(color: Int)
 
     suspend fun setEdgeToEdge(enable: Boolean)
+
+    suspend fun setUiStyle(style: UiStyle)
 
     suspend fun setBackgroundStyle(style: BackgroundStyle)
 
@@ -82,6 +85,8 @@ interface SettingsRepository {
     suspend fun setExploreCarousels(keys: List<String>?)
 
     suspend fun setTvOnly(value: Boolean)
+
+    suspend fun moveExternalKey(old: String, new: String)
 
     suspend fun toggleFavourites(packageName: String)
 

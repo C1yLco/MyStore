@@ -786,6 +786,14 @@
     <string name="external_save">Save</string>
     <string name="external_empty_hint">Add a project (e.g. github.com/owner/repo) to install and update its release APKs directly.</string>
     <string name="external_empty_tab">No external apps yet.\nAdd sources from the Repositories screen.</string>
+    <string name="tracking_address">Tracking URL</string>
+    <string name="tracking_copy">Copy</string>
+    <string name="tracking_edit">Edit</string>
+    <string name="tracking_copied">Tracking URL copied</string>
+    <string name="tracking_copy_address">Copy tracking URL</string>
+    <string name="tracking_edit_address">Edit tracking URL</string>
+    <string name="tracking_save_failed">Could not save the tracking URL. Try again.</string>
+    <string name="tracking_preferences_failed">URL saved, but favorites and hidden apps could not be updated.</string>
     <string name="external_invalid_url">Not a valid project URL (GitHub, GitLab or Codeberg)</string>
     <string name="external_unsupported_host">Unsupported host. Use GitHub, GitLab, Codeberg, or a self-hosted Gitea, Forgejo or GitLab instance.</string>
     <string name="external_pick_app_families">This repository publishes several apps. Tick the ones you want to follow.</string>
@@ -895,4 +903,8 @@
     <string name="device_app_android_FORMAT">Android %1$s</string>
     <string name="device_app_version_code">Version code</string>
     <string name="device_app_system_note">Came with the system: it can\'t be uninstalled, only turned off in Android\'s settings (the gear)</string>
+    <string name="installed_source_all">All</string>
+    <string name="installed_source_fdroid">F-Droid</string>
+    <string name="installed_source_external">Third-party tracking</string>
+    <string name="installed_source_external_short">Third-party</string>
 </resources>

@@ -832,4 +832,8 @@
     <string name="close">關閉</string>
     <string name="categories">分類</string>
     <string name="upstream_credit">基於 Omnify 和 Droid-ify，遵循 GPL-3.0</string>
+    <string name="installed_source_all">全部</string>
+    <string name="installed_source_fdroid">F-Droid</string>
+    <string name="installed_source_external">第三方追蹤</string>
+    <string name="installed_source_external_short">第三方追蹤</string>
 </resources>

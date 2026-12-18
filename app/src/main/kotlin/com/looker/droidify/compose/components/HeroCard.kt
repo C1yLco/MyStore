@@ -109,7 +109,7 @@ fun HeroCard(
             // behind it (see FloatingAppCardsBackground), a flat grey card read as washed-out and
             // didn't stand out. The gradient border (premiumCardBorder) above is what ties it
             // back to the theme instead of a flat colour fill.
-            color = MaterialTheme.colorScheme.surface,
+            color = premiumCardColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
         ) {

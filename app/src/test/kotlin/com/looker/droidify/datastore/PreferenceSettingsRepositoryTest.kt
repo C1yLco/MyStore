@@ -6,6 +6,7 @@ import com.looker.droidify.datastore.model.AutoSync
 import com.looker.droidify.datastore.model.HomeTabsStyle
 import com.looker.droidify.datastore.model.SortOrder
 import com.looker.droidify.datastore.model.Theme
+import com.looker.droidify.datastore.model.UiStyle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,6 +47,18 @@ class PreferenceSettingsRepositoryTest {
     }
 
     @Test
+    fun `moving a tracked source keeps its favourite date and hidden state`() = runTest {
+        repository.toggleFavourites("old")
+        repository.toggleHidden("old")
+        val timestamp = repository.getInitial().favouritedAt.getValue("old")
+        repository.moveExternalKey("old", "new")
+        val settings = repository.getInitial()
+        assertEquals(setOf("new"), settings.favouriteApps)
+        assertEquals(setOf("new"), settings.hiddenApps)
+        assertEquals(mapOf("new" to timestamp), settings.favouritedAt)
+    }
+
+    @Test
     fun `getInitial returns default settings`() = runTest {
         val settings = repository.getInitial()
         assertEquals("system", settings.language)
@@ -53,6 +66,18 @@ class PreferenceSettingsRepositoryTest {
         assertEquals(AutoSync.WIFI_ONLY, settings.autoSync)
         assertEquals(SortOrder.UPDATED, settings.sortOrder)
         assertFalse(settings.dynamicTheme)
+        assertEquals(UiStyle.DEFAULT, settings.uiStyle)
+    }
+
+    @Test
+    fun `style changes preserve the selected theme`() = runTest {
+        repository.setTheme(Theme.DARK)
+        for (style in UiStyle.entries.reversed()) {
+            repository.setUiStyle(style)
+            val settings = repository.getInitial()
+            assertEquals(style, settings.uiStyle)
+            assertEquals(Theme.DARK, settings.theme)
+        }
     }
 
     @Test

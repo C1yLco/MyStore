@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -131,10 +132,15 @@ import com.looker.droidify.compose.externalApps.AppFamilyChoice
 import com.looker.droidify.compose.externalApps.ExternalAppIcon
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
 import com.looker.droidify.compose.externalApps.PendingSharedSource
+import com.looker.droidify.compose.externalApps.TrackingAddressDialog
+import com.looker.droidify.compose.externalApps.copyTrackingAddress
 import com.looker.droidify.compose.externalApps.rememberObtainiumImportPicker
 import com.looker.droidify.compose.quickshare.QuickShareSendDialog
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.data.trailRepoIcon
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.SourceDraft
@@ -195,6 +201,7 @@ fun RepoListScreen(
     val importObtainium = rememberObtainiumImportPicker(externalViewModel)
     var showAddExternal by rememberSaveable { mutableStateOf(false) }
     var showAddAccount by rememberSaveable { mutableStateOf(false) }
+    var editingAddress by remember { mutableStateOf<ExternalApp?>(null) }
     var editingExternal by remember { mutableStateOf<ExternalApp?>(null) }
     var sendingExternal by remember { mutableStateOf<ExternalApp?>(null) }
 
@@ -424,6 +431,7 @@ fun RepoListScreen(
                                     onOpen = { onSourceClick(app.key) },
                                     onToggle = { externalViewModel.setSourceEnabled(app, !app.enabled) },
                                     onEdit = { editingExternal = app },
+                                    onEditAddress = { editingAddress = app },
                                     onSend = { sendingExternal = app },
                                     onRemove = { externalViewModel.remove(app.key) },
                                 )
@@ -597,6 +605,11 @@ fun RepoListScreen(
     }
     sendingExternal?.let { app ->
         QuickShareSendDialog(app = app, onDismiss = { sendingExternal = null })
+    }
+    editingAddress?.let { app ->
+        TrackingAddressDialog(app, externalViewModel, onDismiss = { editingAddress = null }) {
+            editingAddress = null
+        }
     }
     editingExternal?.let { app ->
         // Launcher icons found in the repo, for the picker. null = still loading, empty = none found.
@@ -966,6 +979,7 @@ private fun ExternalSourceItem(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onEdit: (() -> Unit)?,
+    onEditAddress: (() -> Unit)? = null,
     onSend: (() -> Unit)?,
     onRemove: (() -> Unit)?,
 ) {
@@ -1022,8 +1036,23 @@ private fun ExternalSourceItem(
         // Edit / remove live in an overflow menu so the row stays narrow and the source name has room
         // (three trailing buttons truncated it). It sits before the toggle so every toggle lines up at
         // the far right. The pinned Omnify source has neither action, so no menu.
+        val context = LocalContext.current
         if (onEdit != null || onSend != null || onRemove != null) {
             OverflowMenu(title = app.label) { run ->
+                if (onEditAddress != null) {
+                    ActionSettingItem(
+                        title = stringResource(R.string.tracking_copy_address),
+                        description = app.webUrl,
+                        onClick = { run({ copyTrackingAddress(context, app.webUrl) }) },
+                        icon = painterResource(R.drawable.ic_tabler_link),
+                    )
+                    ActionSettingItem(
+                        title = stringResource(R.string.tracking_edit_address),
+                        description = null,
+                        onClick = { run(onEditAddress) },
+                        icon = rememberVectorPainter(Icons.Default.Edit),
+                    )
+                }
                 if (onEdit != null) {
                     ActionSettingItem(
                         title = stringResource(R.string.external_edit_source),
@@ -1077,10 +1106,14 @@ private fun OverflowMenu(title: String, content: @Composable ColumnScope.(run: (
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val sheetColor = accentSheetColor()
+    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val shape = BottomSheetDefaults.ExpandedShape
     ModalBottomSheet(
+        modifier = if (glass) stylePanel(shape, overlay = true) else Modifier,
         onDismissRequest = { open = false },
         sheetState = sheetState,
-        containerColor = sheetColor,
+        containerColor = if (glass) Color.Transparent else sheetColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         // The sheet runs on under the navigation bar.
         DialogNavigationBarShowsContent(lightContent = sheetColor.luminance() > 0.5f)

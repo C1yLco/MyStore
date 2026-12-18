@@ -304,9 +304,11 @@ fun CatalogAppTile(
     modifier: Modifier = Modifier,
     isUpdating: Boolean = false,
     updateFraction: Float? = null,
+    installedSource: InstalledSource? = null,
 ) {
     val iconSize = if (LocalIsTelevision.current) TvTileIconSize else TileIconSize
     AppTile(
+        installedSource = installedSource,
         name = app.name,
         isInstalled = isInstalled,
         onClick = onClick,

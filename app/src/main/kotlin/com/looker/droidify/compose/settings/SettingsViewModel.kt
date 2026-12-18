@@ -26,6 +26,7 @@ import com.looker.droidify.datastore.model.LegacyInstallerComponent
 import com.looker.droidify.datastore.model.ProxyType
 import com.looker.droidify.datastore.model.Theme
 import com.looker.droidify.datastore.model.TranslationEngine
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalApi
 import com.looker.droidify.external.ExternalAppRepository
 import com.looker.droidify.external.ExternalRefresher
@@ -120,6 +121,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.chooseAccentColor(color)
         }
+    }
+
+    fun setUiStyle(style: UiStyle) {
+        viewModelScope.launch { settingsRepository.setUiStyle(style) }
     }
 
     fun setBackgroundStyle(style: BackgroundStyle) {

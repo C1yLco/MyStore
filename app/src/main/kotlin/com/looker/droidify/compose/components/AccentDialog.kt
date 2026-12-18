@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
+import com.looker.droidify.datastore.model.UiStyle
 
 /**
  * The ground every dialog of the app shares: the surface tinted with the accent at the top, fading
@@ -21,6 +24,7 @@ import androidx.compose.ui.window.DialogProperties
  */
 @Composable
 fun accentDialogBackground(shape: Shape = AlertDialogDefaults.shape): Modifier {
+    if (LocalUiStyle.current != UiStyle.DEFAULT) return stylePanel(shape, overlay = true)
     val accent = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
     val tinted = accent.copy(alpha = TOP_TINT).compositeOver(surface)
@@ -32,8 +36,15 @@ fun accentDialogBackground(shape: Shape = AlertDialogDefaults.shape): Modifier {
 /** The ground of the app's sheets: the surface with a touch of the accent, so a sheet isn't a flat white
  *  or black. */
 @Composable
-fun accentSheetColor(): Color =
-    MaterialTheme.colorScheme.primary.copy(alpha = SHEET_TINT).compositeOver(MaterialTheme.colorScheme.surface)
+fun accentSheetColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return when (LocalUiStyle.current) {
+        UiStyle.DEFAULT -> colors.primary.copy(alpha = SHEET_TINT).compositeOver(colors.surface)
+        UiStyle.LIQUID_GLASS -> colors.surfaceContainer.copy(alpha = 0.94f)
+        UiStyle.COLOR_OS -> colors.surfaceContainerLow
+        else -> colors.surface
+    }
+}
 
 private const val SHEET_TINT = 0.1f
 

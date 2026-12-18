@@ -1,5 +1,7 @@
 package com.looker.droidify.compose.components
 
+import com.looker.droidify.compose.appList.InstalledBadge
+import com.looker.droidify.compose.appList.InstalledSource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
+import com.looker.droidify.datastore.model.UiStyle
 
 /** The icon size shared by every catalogue/external app tile (touch). */
 val TileIconSize = 72.dp
@@ -60,6 +65,7 @@ fun AppTile(
     // "something is happening" and "it is 60 % through". Null keeps the previous indeterminate ring:
     // the size isn't always known, and the install phase has no bytes to count.
     updateFraction: Float? = null,
+    installedSource: InstalledSource? = null,
     icon: @Composable () -> Unit,
 ) {
     // Android TV: the focused tile scales up inside a green focus box (see below). The scale is applied
@@ -105,7 +111,12 @@ fun AppTile(
                 if (isTelevision) {
                     Modifier.tvTileFocusBox(focused)
                 } else {
-                    Modifier.padding(vertical = 8.dp)
+                    when (LocalUiStyle.current) {
+                        UiStyle.DEFAULT -> Modifier.padding(vertical = 8.dp)
+                        else -> Modifier.padding(3.dp)
+                            .then(stylePanel(MaterialTheme.shapes.large))
+                            .padding(vertical = if (LocalUiStyle.current == UiStyle.HYPER_OS) 16.dp else 10.dp)
+                    }
                 },
             ),
     ) {
@@ -125,6 +136,7 @@ fun AppTile(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+        installedSource?.let { InstalledBadge(it) }
     }
 }
 

@@ -52,6 +52,7 @@ import com.looker.droidify.external.apkVersionToken
 import com.looker.droidify.external.SourceProvider
 import com.looker.droidify.external.parseAccountSource
 import com.looker.droidify.external.parseExternalSource
+import com.looker.droidify.external.trackingAddress
 import com.looker.droidify.external.parseObtainiumExport
 import com.looker.droidify.external.parseObtainiumLink
 import com.looker.droidify.external.prettifyRepoName
@@ -559,8 +560,10 @@ class ExternalAppsViewModel @Inject constructor(
         if (cached != null || releaseHistoryKey != app.key) showReleaseHistory(cached?.history)
         releaseHistoryKey = app.key
         val fetching = fetchReleaseHistory(app, limit) { history ->
-            showReleaseHistory(history)
-            _releaseHistoryReloading.value = false
+            if (releaseHistoryKey == app.key) {
+                showReleaseHistory(history)
+                _releaseHistoryReloading.value = false
+            }
         }
         _releaseHistoryReloading.value = fetching && keptOnScreen
     }
@@ -1006,6 +1009,42 @@ class ExternalAppsViewModel @Inject constructor(
     suspend fun loadIconCandidates(app: ExternalApp): List<String> =
         externalApi.fetchIconCandidates(app)
 
+    internal fun editTrackingAddress(
+        app: ExternalApp,
+        input: String,
+        onSaved: (String) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        val address = trackingAddress(input)
+            ?: return onError(context.getString(R.string.external_invalid_url))
+        viewModelScope.launch {
+            val moved = try {
+                val ref = externalApi.resolveSource(address)
+                if (ref?.provider == null) {
+                    return@launch onError(context.getString(R.string.external_unsupported_host))
+                }
+                repository.moveApp(app.key, ref)
+                    ?: return@launch onError(context.getString(R.string.external_already_added, address))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch onError(context.getString(R.string.tracking_save_failed))
+            }
+            if (app.key == moved.key) return@launch onSaved(app.key)
+            releaseHistoryCache.remove(app.key)
+            releaseHistoryCache.remove(moved.key)
+            releaseHistories.update { it - app.key - moved.key }
+            _prereleaseChoices.update { it - app.key - moved.key }
+            onSaved(moved.key)
+            launch(Dispatchers.IO) { externalRefresher.refreshOne(moved) }
+            try {
+                settingsRepository.moveExternalKey(app.key, moved.key)
+            } catch (_: java.io.IOException) {
+                toast(context.getString(R.string.tracking_preferences_failed))
+            }
+        }
+    }
+
     /** Adds a project from a GitHub, GitLab, Codeberg or self-hosted Gitea/Forgejo URL after
      *  confirming it has a release. A repository publishing several apps stops on the question of which
      *  to follow ([appFamilies]), answered through [addFamilies]. Its pre-release choice is [prereleases],
@@ -1365,7 +1404,7 @@ class ExternalAppsViewModel @Inject constructor(
                 // built-in Omnify repo), or one app of it: leave it standalone.
                 val standaloneKeys = repository.getApps()
                     .filter { it.accountKey == null }
-                    .map { it.repoKey }
+                    .flatMap { listOfNotNull(it.repoKey, it.movedFromAccountRepo) }
                     .toSet()
                 val discovered = externalRefresher.discoverAccountApps(
                     account = account,
@@ -1472,7 +1511,7 @@ class ExternalAppsViewModel @Inject constructor(
         viewModelScope.launch {
             val filter = variantFilter(release.assets, asset, releaseTag = release.tag)
             val following = if (filter != app.apkFilter) {
-                withOfferedRelease(app.copy(apkFilter = filter)).also { repository.upsertApp(it) }
+                withOfferedRelease(app.copy(apkFilter = filter)).also { repository.replaceApp(it) }
             } else {
                 app
             }
@@ -1551,7 +1590,7 @@ class ExternalAppsViewModel @Inject constructor(
     /** Enables or disables a source — like toggling an F-Droid repo. Disabled sources are hidden
      *  from the External tab and the Updates tab, and skipped when checking for new releases. */
     fun setSourceEnabled(app: ExternalApp, enabled: Boolean) {
-        viewModelScope.launch { repository.upsertApp(app.copy(enabled = enabled)) }
+        viewModelScope.launch { repository.replaceApp(app.copy(enabled = enabled)) }
     }
 
     /** Adds every source an Obtainium export follows that Omnify can follow too (see
@@ -1631,7 +1670,7 @@ class ExternalAppsViewModel @Inject constructor(
             ) {
                 updated = withOfferedRelease(updated)
             }
-            repository.upsertApp(updated)
+            repository.replaceApp(updated)
         }
     }
 
@@ -1645,7 +1684,7 @@ class ExternalAppsViewModel @Inject constructor(
         viewModelScope.launch {
             val chosen = app.copy(prereleases = mode)
             releaseHistoryCache.remove(app.key)
-            repository.upsertApp(chosen)
+            repository.replaceApp(chosen)
             val release = externalApi.latestReleaseFor(chosen)
             // Onto the source as it now stands, unless another choice was made meanwhile.
             repository.updateApp(app.key) { current ->
@@ -1697,7 +1736,7 @@ class ExternalAppsViewModel @Inject constructor(
                     if (realLabel != app.label) app.copy(label = realLabel) else null
                 }
             }
-            updated.forEach { repository.upsertApp(it) }
+            updated.forEach { repository.replaceApp(it) }
         }
     }
 
@@ -1747,7 +1786,7 @@ class ExternalAppsViewModel @Inject constructor(
             // which fills packageName itself — don't clobber that with a copy of the stale snapshot.
             val current = apps.value.firstOrNull { it.key == key } ?: return@launch
             if (current.packageName != resolved) {
-                repository.upsertApp(current.copy(packageName = resolved))
+                repository.replaceApp(current.copy(packageName = resolved))
             }
         }
     }
@@ -1888,7 +1927,7 @@ class ExternalAppsViewModel @Inject constructor(
             // written below alongside installedTag/installedApkToken/installedVersionName instead, once
             // the system install is confirmed to have actually reached the device under this exact id.
             val token = release.apkVersionToken(filter = app.apkFilter)
-            repository.upsertApp(
+            repository.replaceApp(
                 app.copy(
                     label = realLabel ?: app.label,
                     latestTag = if (releaseOverride == null) release.tag else app.latestTag,

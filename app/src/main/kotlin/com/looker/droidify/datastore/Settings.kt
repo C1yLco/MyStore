@@ -11,6 +11,7 @@ import com.looker.droidify.datastore.model.ProxyPreference
 import com.looker.droidify.datastore.model.SortOrder
 import com.looker.droidify.datastore.model.Theme
 import com.looker.droidify.datastore.model.TranslationEngine
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.PrereleaseMode
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -138,6 +139,7 @@ data class Settings(
     /** The pre-release choice made on a catalogue app's own page, by package name; an app missing here
      *  follows [defaultPrereleases]. */
     val cataloguePrereleases: Map<String, PrereleaseMode> = emptyMap(),
+    val uiStyle: UiStyle = UiStyle.DEFAULT,
 ) {
     /** What [packageName]'s pre-releases do in the catalogue: its own choice, else the default one. */
     fun cataloguePrereleasesOf(packageName: String): PrereleaseMode =

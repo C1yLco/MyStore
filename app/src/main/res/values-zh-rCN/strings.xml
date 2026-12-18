@@ -731,6 +731,14 @@
     <string name="external_save">保存</string>
     <string name="external_empty_hint">添加一个项目（例如 github.com/owner/repo），即可直接安装并更新其发布版本的 APK。</string>
     <string name="external_empty_tab">暂无外部应用。\n请从存储库页面添加来源。</string>
+    <string name="tracking_address">追踪地址</string>
+    <string name="tracking_copy">复制</string>
+    <string name="tracking_edit">修改</string>
+    <string name="tracking_copied">已复制追踪地址</string>
+    <string name="tracking_copy_address">复制追踪地址</string>
+    <string name="tracking_edit_address">修改追踪地址</string>
+    <string name="tracking_save_failed">无法保存追踪地址，请重试。</string>
+    <string name="tracking_preferences_failed">地址已保存，但收藏和隐藏状态未能迁移。</string>
     <string name="external_invalid_url">不是有效的项目网址（GitHub、GitLab 或 Codeberg）</string>
     <string name="external_unsupported_host">不支持的主机。请使用 GitHub、GitLab、Codeberg，或自托管的 Gitea/Forgejo 实例。</string>
     <string name="external_pick_app_families">此存储库发布了多个应用。勾选您想跟随的应用。</string>
@@ -836,4 +844,8 @@
     <string name="search_no_results">没有找到与“%1$s”相关的结果</string>
     <string name="search_no_results_DESC">请检查拼写，或搜索名称的一部分。</string>
     <string name="upstream_credit">基于 Omnify 和 Droid-ify，遵循 GPL-3.0</string>
+    <string name="installed_source_all">全部</string>
+    <string name="installed_source_fdroid">F-Droid</string>
+    <string name="installed_source_external">第三方追踪</string>
+    <string name="installed_source_external_short">第三方追踪</string>
 </resources>

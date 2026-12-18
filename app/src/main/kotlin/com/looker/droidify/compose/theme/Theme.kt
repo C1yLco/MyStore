@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavBackStackEntry
@@ -56,6 +56,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.looker.droidify.datastore.DEFAULT_THEME_COLOR
 import com.looker.droidify.datastore.model.BackgroundStyle
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.utility.common.IconAccent
 import com.looker.droidify.utility.common.device.isTelevision
 import com.looker.droidify.utility.common.wallpaperAccentColor
@@ -323,10 +324,14 @@ fun ScopedAccentColor(accent: IconAccent?, content: @Composable () -> Unit) {
         IconAccent.Monochrome ->
             if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) BLACK_ARGB else WHITE_ARGB
     }
-    val barColor = accentColor?.let(::Color)
+    val style = LocalUiStyle.current
+    val barColor = if (style == UiStyle.DEFAULT) accentColor?.let(::Color) else null
     val baseColorScheme = MaterialTheme.colorScheme
-    val scopedColorScheme = remember(baseColorScheme, accentColor) {
-        accentColor?.let { baseColorScheme.withVividAccent(it, overrideAccentRoles = true).withReadableAccent() }
+    val scopedColorScheme = remember(baseColorScheme, accentColor, style) {
+        accentColor?.let {
+            val scheme = baseColorScheme.withVividAccent(it, overrideAccentRoles = true).withReadableAccent()
+            if (style == UiStyle.DEFAULT) scheme else scheme.withButtonContrast()
+        }
     }
     PublishAccentToSystemBar(barColor)
     // The same calls with or without an accent: returning [content] bare when there was none rebuilt the
@@ -339,12 +344,9 @@ fun ScopedAccentColor(accent: IconAccent?, content: @Composable () -> Unit) {
     }
 }
 
-/** How long a screen takes to show or leave (see the NavHost in MainComposeActivity). */
-const val SCREEN_TRANSITION_MS = 700
-
 /**
  * [composable] for a screen of the NavHost, that does not take touches while it leaves. A screen going away
- * stays on top of the one it uncovers for the whole of its fade ([SCREEN_TRANSITION_MS]), invisible by the
+ * stays on top of the one it uncovers for the whole of its fade, invisible by the
  * end but not out of reach: a tap on the next item of the list under it landed on the page being left, on
  * one of its versions (opening "Install version…?", which then vanished with the page) or on one of its
  * links (opening the browser).
@@ -412,7 +414,7 @@ private fun PublishAccentToSystemBar(scopedBarColor: Color?) {
     // Followed from the screen's first frame, accent or not: the icon's accent is usually read while the
     // screen is still appearing, and an animation started only then ran late behind the header.
     val shown = LocalScreenTransition.current?.animateFloat(
-        transitionSpec = { tween(SCREEN_TRANSITION_MS) },
+        transitionSpec = { if (targetState == EnterExitState.Visible) ScreenEnter else ScreenExit },
         label = "scopedBarAccent",
     ) { if (it == EnterExitState.Visible) 1f else 0f } ?: remember { mutableFloatStateOf(1f) }
     if (scopedBarColor == null) return
@@ -433,6 +435,7 @@ fun DroidifyTheme(
     accentColor: Int = DEFAULT_THEME_COLOR,
     edgeToEdge: Boolean = true,
     backgroundStyle: BackgroundStyle = BackgroundStyle.HALO,
+    uiStyle: UiStyle = UiStyle.DEFAULT,
     content:
     @Composable()
     () -> Unit,
@@ -450,7 +453,8 @@ fun DroidifyTheme(
     // Kept across recompositions: ColorScheme compares by identity, so a fresh one on every pass (this
     // recomposes while a header collapses or the system-bar colour animates) recomposed the whole app.
     // Every theme setting change recreates the activity, so these keys cover everything read here.
-    val palette = remember(context, darkTheme, amoled, useDynamic, wallpaperAccent, accentColor) {
+    val seed = if (accentColor == DEFAULT_THEME_COLOR) uiStyle.seed(darkTheme) else accentColor
+    val palette = remember(context, darkTheme, amoled, useDynamic, wallpaperAccent, seed, uiStyle) {
         when {
             useDynamic && wallpaperAccent != null ->
                 context.toComposeColorScheme(if (darkTheme) darkScheme else lightScheme)
@@ -462,17 +466,24 @@ fun DroidifyTheme(
             // The roles are derived from the chosen accent (see accentColorScheme), but the accent itself is
             // used RAW (vivid) for primary instead of the muted tone-40 Material derives from it; that
             // washed-out tone is what made the colours look dull. Mirrors VFiles.
-            else -> accentColorScheme(accentColor, darkTheme).withVividAccent(accentColor)
-        }.withNeutralSurfaces(darkTheme, amoled)
+            else -> accentColorScheme(seed, darkTheme).withVividAccent(seed)
+        }.withNeutralSurfaces(darkTheme, amoled).styled(uiStyle, darkTheme, amoled)
     }
 
-    // The header and system bars use one fixed accent red in BOTH light and dark mode. Material 3
-    // lightens `primary` in dark mode, but `inversePrimary` there is exactly the light-mode primary,
-    // so the bar colour stays identical. Title/icons use a colour that contrasts with it.
-    val barColor = if (darkTheme) palette.inversePrimary else palette.primary
+    // Keep the original fixed accent bars. The other styles use neutral chrome in the page's tone.
+    val barColor = when (uiStyle) {
+        UiStyle.DEFAULT -> if (darkTheme) palette.inversePrimary else palette.primary
+        UiStyle.IOS -> palette.background.copy(alpha = 0.92f)
+        UiStyle.HYPER_OS -> palette.background
+        UiStyle.COLOR_OS -> palette.surfaceContainerLow.copy(alpha = 0.95f)
+        UiStyle.LIQUID_GLASS -> palette.surfaceContainer.copy(alpha = 0.88f)
+    }
     val onBarColor = barColor.contentColor()
     // The bar above keeps the accent exact; what the page writes or draws with it is made readable.
-    val colorScheme = remember(palette) { palette.withReadableAccent() }
+    val colorScheme = remember(palette, uiStyle) {
+        val readable = palette.withReadableAccent()
+        if (uiStyle == UiStyle.DEFAULT) readable else readable.withButtonContrast()
+    }
 
     // A detail screen matching its app's icon publishes its own accent here (see ScopedAccentColor);
     // the system bars follow it so they stay part of that screen's header rather than keeping the
@@ -487,9 +498,16 @@ fun DroidifyTheme(
 
     SystemBarAppearance(systemBarColor, statusBarContent, darkTheme, edgeToEdge)
 
+    val baseShapes = MaterialTheme.shapes
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        shapes = remember(baseShapes, uiStyle) { uiStyle.shapes(baseShapes) },
+        typography = remember(uiStyle) {
+            if (uiStyle == UiStyle.IOS) Typography.copy(
+                titleLarge = Typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                titleMedium = Typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            ) else Typography
+        },
     ) {
         val baseDensity = LocalDensity.current
         // TV only: a uniform shrink of every dp/sp in the app (see TV_UI_SCALE), not just this or that
@@ -509,6 +527,7 @@ fun DroidifyTheme(
             LocalAccentBarColor provides barColor,
             LocalOnAccentBarColor provides onBarColor,
             LocalEdgeToEdge provides edgeToEdge,
+            LocalUiStyle provides uiStyle,
             LocalBackgroundStyle provides backgroundStyle,
             LocalScopedBarAccents provides scopedBarAccents,
             LocalStatusBarContent provides statusBarContent,

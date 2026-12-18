@@ -47,7 +47,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -128,7 +130,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import com.looker.droidify.BuildConfig
 import com.looker.droidify.R
@@ -146,6 +150,8 @@ import com.looker.droidify.compose.components.rememberDepartures
 import com.looker.droidify.compose.components.rememberEmptyStateExit
 import com.looker.droidify.compose.components.updateDeparture
 import com.looker.droidify.compose.repoList.RepoIcon
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.compose.trailUpdatesNav
 import com.looker.droidify.compose.externalApps.ExternalAppTile
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
@@ -175,6 +181,7 @@ import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.LocalOnAccentBarColor
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import com.looker.droidify.datastore.model.HomeTabsStyle
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.shownOnExternalTab
 import com.looker.droidify.compose.welcome.backgroundActivityHint
@@ -184,6 +191,11 @@ import com.looker.droidify.utility.common.openBackgroundActivitySettings
 import com.looker.droidify.work.BatchUpdateProgress
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/** During a predictive preview only the visible page needs its grid and images. */
+internal fun shouldBuildHomePage(page: Int, current: Int, resumed: Boolean, scrolling: Boolean): Boolean =
+    page == current || (abs(current - page) == 1 && (resumed || scrolling))
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -319,7 +331,7 @@ fun AppListScreen(
         PendingAppListTab.clear()
     }
 
-    // The tabs' pages, swiped (when page swiping is on) or faded through to a tab picked (see TabPages).
+    // The tabs' pages, swiped (when page swiping is on) or switched by tapping a tab (see TabPages).
     val tabPages = rememberTabPages(selectedTab.ordinal, AppTab.entries.size) { page ->
         viewModel.selectTab(AppTab.entries[page])
     }
@@ -378,7 +390,11 @@ fun AppListScreen(
     val isRefreshingExternal by externalViewModel.isRefreshing.collectAsStateWithLifecycle()
     // External-repo updates surface in the Updates tab too (no difference from F-Droid repos), so we
     // refresh release tags on screen entry — not only when the External tab is open.
-    LaunchedEffect(Unit) {
+    // A cancelled predictive back must not launch work in the longer-lived ViewModel.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState = lifecycle.currentStateAsState()
+    LaunchedEffect(lifecycle) {
+        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
         externalViewModel.refresh()
         externalViewModel.refreshInstalled()
     }
@@ -394,7 +410,8 @@ fun AppListScreen(
     }
     // Replace stored repo names with the real installed app names (e.g. "GlassKeep"). Keyed on the
     // count so it runs once apps load and converges (label-only changes don't change the count).
-    LaunchedEffect(externalApps.size) {
+    LaunchedEffect(lifecycle, externalApps.size) {
+        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
         externalViewModel.reconcileInstalledLabels()
     }
     // Disabled sources are hidden from the catalogue and updates, exactly like a disabled F-Droid repo.
@@ -434,12 +451,6 @@ fun AppListScreen(
     // When "Everything is up to date" (or the spinner) began fading out for the first tiles, which wait
     // for it to be gone.
     val updatesEmptyStateExit = rememberEmptyStateExit(hasUpdateTiles)
-    // The Installed tab's catalogue half, as tiles that never leave.
-    val installedTiles = remember(installedCatalogueApps) {
-        installedCatalogueApps.map { Departing(it, leaving = false) }
-    }
-    // The Installed tab's external half. A package the catalogue half already lists stays its tile
-    // alone, which opens the source's page when the source is what installed it (openInstalledApp).
     val followedApps = remember(installedCatalogueApps, installedExternalApps) {
         followedApps(installedCatalogueApps, installedExternalApps)
     }
@@ -453,6 +464,15 @@ fun AppListScreen(
         val listed = installedCatalogueApps.mapTo(HashSet()) { it.packageName.name }
         installedExternalApps.filter { it.packageName !in listed && it.matchesSearch(activeSearch) }
     }
+    var sourceFilter by rememberSaveable { mutableStateOf<InstalledSource?>(null) }
+    val sources = rememberInstalledSources(
+        installedCatalogueApps, externallyInstalled, searchedInstalledExternal.size,
+        if (showDeviceApps) deviceApps.size else 0, sourceFilter,
+    )
+    val installedTiles = remember(sources.visible) {
+        sources.visible.map { Departing(it, leaving = false) }
+    }
+    val visibleExternal = if (sources.showExternal) searchedInstalledExternal else emptyList()
     // The favourites full page's own order, independent of the carousel above it: catalogue and
     // external favourites merged into one list and sorted by whatever favouritesSortOrder currently
     // is. Just a re-sort of data already resolved elsewhere (including the PackageManager lookups
@@ -848,8 +868,14 @@ fun AppListScreen(
             // Built once it comes within a page of the shown one, then kept: building a page again each
             // time it came back cost a whole tab's work in one frame, the Explore one with all its
             // carousels above all.
-            val inReach by remember(page) {
-                derivedStateOf { kotlin.math.abs(pagerState.currentPage - page) <= 1 }
+            val inReach by remember(page, pagerState, lifecycleState) {
+                derivedStateOf {
+                    shouldBuildHomePage(
+                        page, pagerState.currentPage,
+                        resumed = lifecycleState.value == Lifecycle.State.RESUMED,
+                        scrolling = pagerState.isScrollInProgress,
+                    )
+                }
             }
             var built by remember(page) { mutableStateOf(false) }
             LaunchedEffect(inReach) { if (inReach) built = true }
@@ -857,7 +883,7 @@ fun AppListScreen(
             val tab = AppTab.entries[page]
             val tabApps = when (tab) {
                 AppTab.AVAILABLE -> availableApps
-                AppTab.INSTALLED -> installedCatalogueApps
+                AppTab.INSTALLED -> sources.visible
                 AppTab.UPDATES -> updatableCatalogueApps
                 AppTab.EXTERNAL -> emptyList()
             }
@@ -893,6 +919,11 @@ fun AppListScreen(
                     .then(if (page == pagerState.currentPage) Modifier.focusRequester(contentFocusRequester) else Modifier)
                     .focusGroup(),
             ) {
+                if (tab == AppTab.INSTALLED) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "installed-filters") {
+                        InstalledFilters(sources, sourceFilter) { sourceFilter = it }
+                    }
+                }
                 // Installed package names, used to badge every tile that's already installed.
                 val installedPackages = installedVersionNames.keys
                 if (tab == AppTab.EXTERNAL) {
@@ -1181,7 +1212,8 @@ fun AppListScreen(
                     AppTab.AVAILABLE ->
                         isSearching && !sectionView && activeSearch.isNotEmpty() &&
                             tabApps.isEmpty() && searchedExternalApps.isEmpty()
-                    AppTab.INSTALLED -> tabApps.isEmpty() && searchedInstalledExternal.isEmpty() && deviceApps.isEmpty()
+                    AppTab.INSTALLED -> tabApps.isEmpty() && visibleExternal.isEmpty() &&
+                        (!sources.showDevice || !showDeviceApps || deviceApps.isEmpty())
                     // The tiles rather than the lists: the last updated app shrinks away before anything
                     // takes its place.
                     AppTab.UPDATES -> !updatesStillLoading && !hasUpdateTiles
@@ -1375,6 +1407,9 @@ fun AppListScreen(
                         CatalogAppTile(
                             app = app,
                             isInstalled = app.packageName.name in installedPackages,
+                            installedSource = if (tab == AppTab.INSTALLED) {
+                                externallyInstalled.sourceOf(app.packageName.name)
+                            } else null,
                             // On the Updates tab, ring the tile of the app the "update all" batch is
                             // downloading right now, so progress is visible in real time, and of every app
                             // still waiting to be installed or being installed.
@@ -1406,13 +1441,14 @@ fun AppListScreen(
                 // Tracked sources installed on the device, after the catalogue's own on the Installed tab.
                 if (tab == AppTab.INSTALLED) {
                     items(
-                        items = searchedInstalledExternal,
+                        items = visibleExternal,
                         key = { "ext-${it.key}" },
                         contentType = { "ext-tile" },
                     ) { app ->
                         ExternalAppTile(
                             app = app,
                             isInstalled = true,
+                            installedSource = InstalledSource.EXTERNAL,
                             onClick = { openExternalApp(app.key) },
                             modifier = Modifier.restoreFocusTarget(
                                 isTelevision && restoreFocusId == "ext:${app.key}",
@@ -1422,7 +1458,7 @@ fun AppListScreen(
                     }
                 }
                 // The device's other apps, once Settings asks for them, under a heading of their own.
-                if (tab == AppTab.INSTALLED && showDeviceApps) {
+                if (tab == AppTab.INSTALLED && showDeviceApps && sources.showDevice) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "device-apps", contentType = "device-apps") {
                         DeviceAppsHeading(
                             showSystem = showSystemApps,
@@ -1560,8 +1596,19 @@ private fun HomeBottomBar(
     onSelectTab: (AppTab) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))) {
-        HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+    val uiStyle = LocalUiStyle.current
+    val bar = when (uiStyle) {
+        UiStyle.DEFAULT -> Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))
+        UiStyle.IOS -> Modifier.background(colors.background.copy(alpha = 0.92f))
+        else -> stylePanel(
+            shape = MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+            overlay = true,
+        )
+    }
+    Column(bar) {
+        if (uiStyle == UiStyle.DEFAULT || uiStyle == UiStyle.IOS) {
+            HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1573,7 +1620,13 @@ private fun HomeBottomBar(
                 Tab(
                     selected = selected,
                     onClick = { onSelectTab(tab) },
-                    modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = if (uiStyle == UiStyle.HYPER_OS) 72.dp else 60.dp)
+                        .then(
+                            if (selected && uiStyle == UiStyle.COLOR_OS) {
+                                Modifier.padding(5.dp).background(colors.surfaceContainerHigh, CircleShape)
+                            } else Modifier,
+                        ),
                     selectedContentColor = colors.primary,
                     unselectedContentColor = colors.onSurfaceVariant,
                 ) {

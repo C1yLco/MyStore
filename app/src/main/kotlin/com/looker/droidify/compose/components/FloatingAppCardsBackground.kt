@@ -25,11 +25,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.looker.droidify.compose.theme.AccentHeaderCornerRadius
 import com.looker.droidify.compose.theme.LocalBackgroundStyle
 import com.looker.droidify.compose.theme.LocalEdgeToEdge
 import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.compose.theme.LocalUiStyle
 import com.looker.droidify.datastore.model.BackgroundStyle
+import com.looker.droidify.datastore.model.UiStyle
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 
@@ -66,16 +71,24 @@ fun FloatingAppCardsBackground(
     // for every colour.
     val accent = MaterialTheme.colorScheme.primary
     val style = LocalBackgroundStyle.current
+    val uiStyle = LocalUiStyle.current
+    val page = background.takeUnless { uiStyle == UiStyle.DEFAULT }
+    val strength = when (uiStyle) {
+        UiStyle.IOS -> 0.10f
+        UiStyle.HYPER_OS -> 0.24f
+        UiStyle.COLOR_OS -> 0.55f
+        else -> 1f
+    } * intensity
     if (style == BackgroundStyle.NONE) {
-        Spacer(modifier.fillMaxSize().background(if (dark) Color.Black else Color.White))
+        Spacer(modifier.fillMaxSize().background(page ?: if (dark) Color.Black else Color.White))
         return
     }
     if (style == BackgroundStyle.AURORA) {
-        AuroraBackground(modifier, accent, dark, intensity)
+        AuroraBackground(modifier, accent, dark, strength)
         return
     }
-    val tones = remember(accent, dark, background, intensity) {
-        BackdropTones(accent, dark, black = background == Color.Black, intensity)
+    val tones = remember(accent, dark, background, strength, page) {
+        BackdropTones(accent, dark, black = background == Color.Black, strength, page)
     }
     val clock = rememberDriftClock()
     // The clock is read inside the draw lambda only, so each tick re-runs that draw and nothing else.
@@ -111,18 +124,22 @@ fun FloatingAppCardsBackground(
 @Composable
 private fun rememberDriftClock(): State<Long> {
     val clock = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        var last = withInfiniteAnimationFrameNanos { it }
+    // Keep the cached frame while NavHost has two STARTED destinations, including during a back gesture.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
         var elapsedNanos = 0L
-        while (true) {
-            delay(DriftStepMillis)
-            val now = withInfiniteAnimationFrameNanos { it }
-            val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-            if (scale > 0f) {
-                elapsedNanos += ((now - last) / scale).toLong()
-                clock.longValue = elapsedNanos / 1_000_000
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = withInfiniteAnimationFrameNanos { it }
+            while (true) {
+                delay(DriftStepMillis)
+                val now = withInfiniteAnimationFrameNanos { it }
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                if (scale > 0f) {
+                    elapsedNanos += ((now - last) / scale).toLong()
+                    clock.longValue = elapsedNanos / 1_000_000
+                }
+                last = now
             }
-            last = now
         }
     }
     return clock
