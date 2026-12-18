@@ -19,6 +19,20 @@ import org.robolectric.annotation.Config
 class ScannedCodeTest {
 
     @Test
+    fun `direct repository shares keep their fingerprint through scanning and text sharing`() {
+        val address = "https://repo.example.org/fdroid/repo"
+        val url = repoShareUrl("$address/", "ABCD")
+        assertEquals("fdroidrepos://repo.example.org/fdroid/repo?fingerprint=ABCD", url)
+        val scanned = scannedCodeIntent(url)!!.deeplinkType() as DeeplinkType.AddRepository
+        val shared = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "Example\n$url")
+        assertEquals(scanned.address, shared.sharedRepository()!!.address)
+        val parsed = parseRepoLink(scanned.address)!!
+        assertEquals(address, parsed.address)
+        assertEquals("ABCD", parsed.fingerprint)
+    }
+
+
+    @Test
     fun `a project page a browser made a code of is shared to the app`() {
         val intent = scannedCodeIntent("https://github.com/Victor-root/Melyxar")!!
         assertEquals(Intent.ACTION_SEND, intent.action)

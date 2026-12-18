@@ -313,7 +313,7 @@ fun TvExternalAppDetailScreen(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = "${app.owner}/${app.repo}",
+                                    text = app.path,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

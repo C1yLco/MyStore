@@ -446,6 +446,7 @@ internal fun SourceInfoTab(
     description: AnnotatedString?,
     address: String,
     bottomInset: Dp,
+    addressLabel: String = address,
     more: @Composable ColumnScope.() -> Unit = {},
 ) {
     val handler = LocalUriHandler.current
@@ -495,7 +496,7 @@ internal fun SourceInfoTab(
             title = stringResource(R.string.links),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
         )
-        LinkRow(R.drawable.ic_public, stringResource(R.string.address), address) {
+        LinkRow(R.drawable.ic_public, stringResource(R.string.address), addressLabel) {
             runCatching { handler.openUri(address) }
         }
         more()

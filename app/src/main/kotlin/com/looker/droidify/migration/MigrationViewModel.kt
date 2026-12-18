@@ -120,7 +120,7 @@ class MigrationViewModel @Inject constructor(
     }
 
     private suspend fun omnifySource(): ExternalApp? = externalAppRepository.apps.first()
-        .firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY }
+        .firstOrNull { ExternalApp.isSelfUpdateSource(it.key) }
 
     /**
      * Downloads and installs the stable build from right here, so the prompt that explains the switch

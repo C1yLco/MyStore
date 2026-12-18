@@ -935,7 +935,7 @@ class AppListViewModel @Inject constructor(
             Triple(
                 hidden,
                 externalApps,
-                accounts.any { it.key == ExternalAccount.OMNIFY_KEY && it.enabled },
+                accounts.any { ExternalAccount.isMaintainerAccount(it.key) && it.enabled },
             )
         }
             .mapLatest { (hidden, externalApps, accountEnabled) ->

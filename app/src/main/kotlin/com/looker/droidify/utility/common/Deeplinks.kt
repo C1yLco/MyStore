@@ -139,6 +139,14 @@ fun Intent.deeplinkType(): DeeplinkType? {
     }
 }
 
+/** App shares include a title line. Keep the full repository URI, including its fingerprint. */
+fun Intent.sharedRepository(): DeeplinkType.AddRepository? {
+    val link = getStringExtra(Intent.EXTRA_TEXT)?.split(Regex("\\s+"))
+        ?.firstOrNull { it.startsWith("fdroidrepos://") || it.startsWith("fdroidrepo://") }
+        ?: return null
+    return viewIntent(link).deeplinkType() as? DeeplinkType.AddRepository
+}
+
 /**
  * The source from a shared-text intent (ACTION_SEND, e.g. a browser's "Share link" on a repo page).
  * Browsers usually put just the URL in EXTRA_TEXT, but some prepend a title, so the first link token

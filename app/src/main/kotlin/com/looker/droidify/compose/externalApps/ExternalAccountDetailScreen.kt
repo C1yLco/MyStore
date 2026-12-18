@@ -94,7 +94,7 @@ fun ExternalAccountDetailScreen(
     }
 
     val account = accounts.firstOrNull { it.key == accountKey }
-    val description = account?.description.orEmpty()
+    val description = account?.displayDescription.orEmpty()
     LaunchedEffect(accountKey, description) { viewModel.openAccountDescription(accountKey, description) }
     val accountApps = remember(apps, accountKey, hiddenApps) {
         apps.filter { it.accountKey == accountKey && it.key !in hiddenApps }
@@ -126,7 +126,7 @@ fun ExternalAccountDetailScreen(
                     expandedHeight = AccentBarHeight,
                     title = {
                         Text(
-                            text = account?.label.orEmpty(),
+                            text = account?.displayLabel.orEmpty(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -227,13 +227,13 @@ private fun AccountInfoTab(
         icon = { modifier ->
             // The built-in Omnify account is branded with Omnify's logo; every other account uses its
             // avatar (GitHub) or the letter monogram.
-            if (account.key == ExternalAccount.OMNIFY_KEY) {
+            if (ExternalAccount.isMaintainerAccount(account.key)) {
                 OmnifyLogoIcon(modifier = modifier)
             } else {
-                RepoIcon(iconUrl = account.iconUrl, fallbackUrl = null, name = account.label, modifier = modifier)
+                RepoIcon(iconUrl = account.iconUrl, fallbackUrl = null, name = account.displayLabel, modifier = modifier)
             }
         },
-        name = account.label,
+        name = account.displayLabel,
         subtitle = account.sourceLabel,
         // Only while on: an account turned off lists no apps, its count reading 0.
         stats = if (account.enabled) {
@@ -244,11 +244,12 @@ private fun AccountInfoTab(
         enabled = account.enabled,
         onToggle = onToggle,
         // The translation while there is one: a translation comes back as HTML, the original is plain.
-        description = remember(translation, account.description) {
-            ((translation as? DescriptionTranslation.Translated)?.description?.let(::htmlPlainText) ?: account.description)
+        description = remember(translation, account.displayDescription) {
+            ((translation as? DescriptionTranslation.Translated)?.description?.let(::htmlPlainText) ?: account.displayDescription)
                 .takeIf { it.isNotEmpty() }?.let(::AnnotatedString)
         },
         address = account.webUrl,
+        addressLabel = account.displayAddress,
         bottomInset = bottomInset,
     )
 }
