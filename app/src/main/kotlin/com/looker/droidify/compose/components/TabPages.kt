@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import com.looker.droidify.compose.theme.EmphasizedAccelerate
 import com.looker.droidify.compose.theme.EmphasizedDecelerate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.drop
@@ -22,10 +21,7 @@ import kotlinx.coroutines.launch
 /**
  * The pages of a row of tabs, side by side ([pager]): a swipe moves them with the finger, where the
  * screen lets it, and the page it settles on becomes the selected tab. A tab picked any other way (its
- * pill, a notification) fades through instead, as the system apps do: the pages fade out ([alpha]), the
- * picked one is put in place at once and fades in, while the tab pill glides over to it ([position]). A
- * whole screen width slid in a fraction of a second jumps visibly between frames, where a finger's drag
- * does not.
+ * pill, a notification) switches immediately with a light fade-in ([alpha]) while the pill glides over ([position]).
  */
 @Stable
 class TabPages internal constructor(
@@ -43,8 +39,8 @@ class TabPages internal constructor(
     val position: Float
         get() = if (pillGliding) pill.value else pager.currentPage + pager.currentPageOffsetFraction
 
-    /** Fades the pages through to [page], the pill gliding over to it in [scope] meanwhile. */
-    internal suspend fun fadeTo(page: Int, scope: CoroutineScope) {
+    /** Switches to [page], the pill gliding over to it in [scope] meanwhile. */
+    internal suspend fun switchTo(page: Int, scope: CoroutineScope) {
         if (pager.currentPage == page) return
         pill.snapTo(pager.currentPage + pager.currentPageOffsetFraction)
         pillGliding = true
@@ -55,8 +51,8 @@ class TabPages internal constructor(
                 pillGliding = false
             }
         }
-        fade.animateTo(0f, tween(TAB_FADE_OUT_MS, easing = EmphasizedAccelerate))
         pager.scrollToPage(page)
+        fade.snapTo(0.85f)
     }
 
     internal suspend fun fadeIn() {
@@ -65,7 +61,7 @@ class TabPages internal constructor(
 }
 
 /**
- * [TabPages] of [pageCount] pages, on [selected]: picked by the caller, it fades through to it, and
+ * [TabPages] of [pageCount] pages, on [selected]: picked by the caller, it switches to it, and
  * [onSettle] hears of each page a swipe settles on.
  */
 @Composable
@@ -86,7 +82,7 @@ fun rememberTabPages(selected: Int, pageCount: Int, onSettle: (Int) -> Unit): Ta
     LaunchedEffect(pages, selected) {
         steering.value = true
         try {
-            pages.fadeTo(selected, this)
+            pages.switchTo(selected, this)
         } finally {
             steering.value = false
         }
@@ -96,8 +92,5 @@ fun rememberTabPages(selected: Int, pageCount: Int, onSettle: (Int) -> Unit): Ta
     return pages
 }
 
-/** A tab picked rather than swiped to: how long the pages take to fade out, then in, and how long the
- *  tab pill takes to glide over. */
-private const val TAB_FADE_OUT_MS = 100
-private const val TAB_FADE_IN_MS = 200
-private const val TAB_PILL_MS = 300
+private const val TAB_FADE_IN_MS = 100
+private const val TAB_PILL_MS = 160

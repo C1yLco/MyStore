@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -339,12 +338,9 @@ fun ScopedAccentColor(accent: IconAccent?, content: @Composable () -> Unit) {
     }
 }
 
-/** How long a screen takes to show or leave (see the NavHost in MainComposeActivity). */
-const val SCREEN_TRANSITION_MS = 700
-
 /**
  * [composable] for a screen of the NavHost, that does not take touches while it leaves. A screen going away
- * stays on top of the one it uncovers for the whole of its fade ([SCREEN_TRANSITION_MS]), invisible by the
+ * stays on top of the one it uncovers for the whole of its fade, invisible by the
  * end but not out of reach: a tap on the next item of the list under it landed on the page being left, on
  * one of its versions (opening "Install version…?", which then vanished with the page) or on one of its
  * links (opening the browser).
@@ -412,7 +408,7 @@ private fun PublishAccentToSystemBar(scopedBarColor: Color?) {
     // Followed from the screen's first frame, accent or not: the icon's accent is usually read while the
     // screen is still appearing, and an animation started only then ran late behind the header.
     val shown = LocalScreenTransition.current?.animateFloat(
-        transitionSpec = { tween(SCREEN_TRANSITION_MS) },
+        transitionSpec = { if (targetState == EnterExitState.Visible) ScreenEnter else ScreenExit },
         label = "scopedBarAccent",
     ) { if (it == EnterExitState.Visible) 1f else 0f } ?: remember { mutableFloatStateOf(1f) }
     if (scopedBarColor == null) return

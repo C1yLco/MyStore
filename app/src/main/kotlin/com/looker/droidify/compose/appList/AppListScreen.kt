@@ -128,7 +128,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import com.looker.droidify.BuildConfig
 import com.looker.droidify.R
@@ -184,6 +186,11 @@ import com.looker.droidify.utility.common.openBackgroundActivitySettings
 import com.looker.droidify.work.BatchUpdateProgress
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+
+/** During a predictive preview only the visible page needs its grid and images. */
+internal fun shouldBuildHomePage(page: Int, current: Int, resumed: Boolean, scrolling: Boolean): Boolean =
+    page == current || (abs(current - page) == 1 && (resumed || scrolling))
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -319,7 +326,7 @@ fun AppListScreen(
         PendingAppListTab.clear()
     }
 
-    // The tabs' pages, swiped (when page swiping is on) or faded through to a tab picked (see TabPages).
+    // The tabs' pages, swiped (when page swiping is on) or switched by tapping a tab (see TabPages).
     val tabPages = rememberTabPages(selectedTab.ordinal, AppTab.entries.size) { page ->
         viewModel.selectTab(AppTab.entries[page])
     }
@@ -378,7 +385,11 @@ fun AppListScreen(
     val isRefreshingExternal by externalViewModel.isRefreshing.collectAsStateWithLifecycle()
     // External-repo updates surface in the Updates tab too (no difference from F-Droid repos), so we
     // refresh release tags on screen entry — not only when the External tab is open.
-    LaunchedEffect(Unit) {
+    // A cancelled predictive back must not launch work in the longer-lived ViewModel.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState = lifecycle.currentStateAsState()
+    LaunchedEffect(lifecycle) {
+        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
         externalViewModel.refresh()
         externalViewModel.refreshInstalled()
     }
@@ -394,7 +405,8 @@ fun AppListScreen(
     }
     // Replace stored repo names with the real installed app names (e.g. "GlassKeep"). Keyed on the
     // count so it runs once apps load and converges (label-only changes don't change the count).
-    LaunchedEffect(externalApps.size) {
+    LaunchedEffect(lifecycle, externalApps.size) {
+        lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
         externalViewModel.reconcileInstalledLabels()
     }
     // Disabled sources are hidden from the catalogue and updates, exactly like a disabled F-Droid repo.
@@ -848,8 +860,14 @@ fun AppListScreen(
             // Built once it comes within a page of the shown one, then kept: building a page again each
             // time it came back cost a whole tab's work in one frame, the Explore one with all its
             // carousels above all.
-            val inReach by remember(page) {
-                derivedStateOf { kotlin.math.abs(pagerState.currentPage - page) <= 1 }
+            val inReach by remember(page, pagerState, lifecycleState) {
+                derivedStateOf {
+                    shouldBuildHomePage(
+                        page, pagerState.currentPage,
+                        resumed = lifecycleState.value == Lifecycle.State.RESUMED,
+                        scrolling = pagerState.isScrollInProgress,
+                    )
+                }
             }
             var built by remember(page) { mutableStateOf(false) }
             LaunchedEffect(inReach) { if (inReach) built = true }

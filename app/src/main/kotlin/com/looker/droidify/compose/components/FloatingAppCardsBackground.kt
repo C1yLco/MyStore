@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.looker.droidify.compose.theme.AccentHeaderCornerRadius
 import com.looker.droidify.compose.theme.LocalBackgroundStyle
 import com.looker.droidify.compose.theme.LocalEdgeToEdge
@@ -111,18 +114,22 @@ fun FloatingAppCardsBackground(
 @Composable
 private fun rememberDriftClock(): State<Long> {
     val clock = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        var last = withInfiniteAnimationFrameNanos { it }
+    // Keep the cached frame while NavHost has two STARTED destinations, including during a back gesture.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
         var elapsedNanos = 0L
-        while (true) {
-            delay(DriftStepMillis)
-            val now = withInfiniteAnimationFrameNanos { it }
-            val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-            if (scale > 0f) {
-                elapsedNanos += ((now - last) / scale).toLong()
-                clock.longValue = elapsedNanos / 1_000_000
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = withInfiniteAnimationFrameNanos { it }
+            while (true) {
+                delay(DriftStepMillis)
+                val now = withInfiniteAnimationFrameNanos { it }
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                if (scale > 0f) {
+                    elapsedNanos += ((now - last) / scale).toLong()
+                    clock.longValue = elapsedNanos / 1_000_000
+                }
+                last = now
             }
-            last = now
         }
     }
     return clock

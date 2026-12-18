@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -85,7 +84,8 @@ import com.looker.droidify.external.ExternalRefresher
 import com.looker.droidify.external.SourceDraft
 import com.looker.droidify.external.SourceProvider
 import com.looker.droidify.compose.externalApps.PendingSharedSource
-import com.looker.droidify.compose.theme.SCREEN_TRANSITION_MS
+import com.looker.droidify.compose.theme.ScreenEnter
+import com.looker.droidify.compose.theme.ScreenExit
 import com.looker.droidify.external.parseAccountSource
 import com.looker.droidify.external.parseExternalSource
 import com.looker.droidify.datastore.extension.getThemeRes
@@ -947,26 +947,26 @@ class MainComposeActivity : ComponentActivity() {
                         modifier = Modifier.padding(innerPadding),
                         navController = navController,
                         startDestination = if (welcomePending) Welcome else AppList,
-                        // Navigation's own fade and timing, spelled out for the system bars to follow the
-                        // same (see PublishAccentToSystemBar). A phone screen paints its whole window, so
+                        // Share fade timing with PublishAccentToSystemBar.
+                        // A phone screen paints its whole window, so
                         // only the one on top fades: the new one in over the one it replaces, and going
                         // back, the one left (NavHost lays a popped screen on top) out over the one
                         // returned to. It looks the same as both fading, without the dip to the window's
                         // own colour halfway, and spares drawing the screen underneath through a layer of
                         // its own for every frame of the fade. TV screens are see-through, their
                         // background lying under the NavHost, so both still fade there.
-                        enterTransition = { fadeIn(tween(SCREEN_TRANSITION_MS)) },
+                        enterTransition = { fadeIn(ScreenEnter) },
                         exitTransition = {
                             if (isTelevision) {
-                                fadeOut(tween(SCREEN_TRANSITION_MS))
+                                fadeOut(ScreenExit)
                             } else {
                                 ExitTransition.KeepUntilTransitionsFinished
                             }
                         },
                         popEnterTransition = {
-                            if (isTelevision) fadeIn(tween(SCREEN_TRANSITION_MS)) else EnterTransition.None
+                            if (isTelevision) fadeIn(ScreenExit) else EnterTransition.None
                         },
-                        popExitTransition = { fadeOut(tween(SCREEN_TRANSITION_MS)) },
+                        popExitTransition = { fadeOut(ScreenExit) },
                     ) {
                         welcome(onDone = { navController.navigateFromWelcomeToAppList() })
 
