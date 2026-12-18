@@ -509,8 +509,8 @@ class ExternalAppsViewModel @Inject constructor(
 
     fun showOriginalAccountDescription() = accountDescriptionTranslator.showOriginal()
 
-    private fun pageTranslation(label: String, newestFirst: Boolean = false) =
-        PageTranslation(viewModelScope, translationManager, settingsRepository, context, label, newestFirst)
+    private fun pageTranslation(label: String) =
+        PageTranslation(viewModelScope, translationManager, settingsRepository, context, label)
 
     /** Recent releases of the app shown on the detail screen, for the "choose a version to install"
      *  list — the external-app equivalent of the F-Droid catalogue's version list. Null while loading;
@@ -772,9 +772,9 @@ class ExternalAppsViewModel @Inject constructor(
     }
 
     /** The changelog dialog's content and its translation. Reset by [dismissChangelog]. */
-    val changelog = ChangelogPage(viewModelScope, pageTranslation("Changelog", newestFirst = true))
+    val changelog = ChangelogPage(viewModelScope) { pageTranslation("Changelog") }
 
-    private val changelogHtmlCache = mutableMapOf<String, Pair<Long, String?>>()
+    private val changelogHtmlCache = mutableMapOf<String, Pair<Long, List<String>?>>()
 
     /** Opens the changelog dialog and loads its content — rendered in-app exactly like the README,
      *  instead of sending the user to the browser and out of the app to read what's new. */

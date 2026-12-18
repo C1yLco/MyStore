@@ -152,3 +152,23 @@ internal fun List<Release>.changelogRelease(versionName: String?): Release? {
         version.isNotEmpty() && it.tag.trim().replaceFirst(tagPrefix, "").equals(version, ignoreCase = true)
     } ?: notes.firstOrNull { !it.isPrerelease } ?: notes.firstOrNull()
 }
+
+/** For changelog files, use the highest repeated version heading and keep any intro with the first. */
+internal fun splitChangelog(html: String): List<String> {
+    for (level in 1..6) {
+        val headings = Regex("<h$level[\\s>].*?</h$level>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        val starts = headings.findAll(html)
+            .filter { VERSION_HEADING.containsMatchIn(it.value.replace(HTML_TAG, "")) }
+            .map { it.range.first }
+            .toList()
+        if (starts.size >= 2) {
+            return starts.indices.map { index ->
+                html.substring(if (index == 0) 0 else starts[index], starts.getOrNull(index + 1) ?: html.length)
+            }
+        }
+    }
+    return listOf(html)
+}
+
+private val HTML_TAG = Regex("<[^>]+>")
+private val VERSION_HEADING = Regex("""\d+\.\d+|\bv\d+|^\s*(?:version\s+)?\d+\b|\bunreleased\b""", RegexOption.IGNORE_CASE)

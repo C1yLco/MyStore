@@ -658,7 +658,7 @@ fun AppDetailScreen(
                                 val url = project.baseUrl + "releases"
                                 LinkRow(R.drawable.ic_history, stringResource(R.string.changelog), url) {
                                     showChangelog = project
-                                    viewModel.changelog.load { html }
+                                    viewModel.changelog.load { listOf(html) }
                                 }
                             }
                         }

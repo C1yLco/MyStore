@@ -260,6 +260,7 @@
     <string name="show_original">Show original</string>
     <string name="translating">Translating…</string>
     <string name="translation_failed">Couldn\'t translate</string>
+    <string name="retry_translation">Retry translation</string>
     <string name="translate_older_versions">Translate older versions</string>
     <string name="translation_section">Translation</string>
     <string name="translation_engine">Translation engine</string>

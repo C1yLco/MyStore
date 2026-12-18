@@ -468,6 +468,7 @@
     <string name="show_original">显示原文</string>
     <string name="translating">翻译中…</string>
     <string name="translation_failed">无法翻译</string>
+    <string name="retry_translation">重试翻译</string>
     <string name="translation_section">翻译</string>
     <string name="translation_engine">翻译引擎</string>
     <string name="translation_engine_none">无（已禁用）</string>
