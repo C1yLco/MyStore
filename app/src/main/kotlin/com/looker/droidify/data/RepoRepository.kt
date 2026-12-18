@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -427,8 +429,8 @@ class RepoRepository @Inject constructor(
         val repos = getEnabledRepos().first()
         Log.i(TAG, "syncAll: ${repos.size} enabled repo(s): ${repos.joinToString { it.name }}")
         val counted = syncProgress.expectRepositories(repos.map { it.id })
-        // Every repository at once, so a slow server holds up only its own: a small repository is up to
-        // date in a second while F-Droid's tens of MB are still on their way. Reading and saving the
+        // Bound concurrent downloads while letting small repositories finish independently.
+        // Reading and saving the
         // indexes stays one at a time all the same (see sync): decoding a full index allocates many
         // times the file size, and several at once ran out of memory on a fresh full sync.
         return try {
@@ -436,7 +438,7 @@ class RepoRepository @Inject constructor(
                 repos.map { repo ->
                     async {
                         try {
-                            sync(repo)
+                            downloads.withPermit { sync(repo) }
                         } catch (t: Throwable) {
                             t.exceptCancellation()
                             Log.e(TAG, "Sync failed for ${repo.name} (id=${repo.id})", t)
@@ -463,6 +465,7 @@ class RepoRepository @Inject constructor(
     private companion object {
         private const val TAG = "RepoRepository"
 
+        private val downloads = Semaphore(4)
         private val fetchLocks = ConcurrentHashMap<Int, Mutex>()
 
         /** One index read and saved at a time, across every instance (see sync). */

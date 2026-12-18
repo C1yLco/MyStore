@@ -58,7 +58,7 @@ class ExternalRefresher @Inject constructor(
      *  because this object is: the ViewModel is obtained with `hiltViewModel()` inside each navigation
      *  destination, so the app list and every detail screen get their own instance, and a per-instance
      *  timer would start back at zero on every single screen open. */
-    private var lastRefreshAt = 0L
+    private var lastRefreshAt: Long? = null
 
     /**
      * Re-checks every tracked source for a new release, and backfills one-time metadata (package id,
@@ -86,42 +86,39 @@ class ExternalRefresher @Inject constructor(
         // arrive together, and testing outside would let both pass while neither had run yet, so the
         // second would go on to repeat the whole scan the moment the first released the lock.
         mutex.withLock {
-            val now = SystemClock.elapsedRealtime()
-            if (!force && now - lastRefreshAt < REFRESH_THROTTLE_MS) return
-            lastRefreshAt = now
+            if (!force && refreshTooSoon(lastRefreshAt, SystemClock.elapsedRealtime())) return
             val tracked = repository.getApps()
-            // No sources yet, so nothing was requested: give the throttle window back instead of sitting
-            // it out over a pass that cost nothing. This is a real first-launch case, since the seeded
-            // sources are still being written by MainComposeActivity while the first screen composes.
-            if (tracked.isEmpty()) {
-                lastRefreshAt = 0L
-                return
+            val accounts = repository.getAccounts().filter {
+                it.enabled && it.lastScan != 0L &&
+                    System.currentTimeMillis() - it.lastScan > ACCOUNT_RESCAN_INTERVAL_MS
             }
-            ExternalIconCache.markPending(tracked.filter(::iconStillToFind).map { it.key })
-            syncProgress.startSources(tracked.size)
+            if (tracked.isEmpty() && accounts.isEmpty()) return
+            val pending = tracked.filter(::iconStillToFind).map { it.key }
+            ExternalIconCache.markPending(pending)
+            syncProgress.startSources(tracked.size + accounts.size)
             try {
                 tracked.forEach { app ->
                     try {
-                        refreshOne(app)
+                        checkSource { refreshOne(app) }
                     } finally {
                         ExternalIconCache.clearPending(app.key)
                         syncProgress.sourceChecked()
                     }
                 }
+                accounts.forEach { account ->
+                    checkSource(timeoutMillis = 180_000L) { rescanAccountNow(account) }
+                    syncProgress.sourceChecked()
+                }
+                lastRefreshAt = SystemClock.elapsedRealtime()
             } finally {
                 syncProgress.finishSources()
+                pending.forEach { ExternalIconCache.clearPending(it) }
             }
-            // Once a day, re-scan each enabled account for newly published apps (the apps it already
-            // found are refreshed by the loop above). Disabled accounts and never-scanned ones (handled
-            // by the ViewModel's init watcher) are skipped, so this barely adds to the API cost.
-            repository.getAccounts()
-                .filter {
-                    it.enabled &&
-                        it.lastScan != 0L &&
-                        System.currentTimeMillis() - it.lastScan > ACCOUNT_RESCAN_INTERVAL_MS
-                }
-                .forEach { rescanAccountNow(it) }
         }
+    }
+
+    private suspend fun checkSource(timeoutMillis: Long = 60_000L, check: suspend () -> Unit) {
+        if (!trySourceCheck(timeoutMillis, check)) Log.w(TAG, "External source failed or timed out")
     }
 
     /**
@@ -571,9 +568,6 @@ class ExternalRefresher @Inject constructor(
 
 private const val TAG = "ExternalRefresher"
 
-/** Minimum gap between automatic network refreshes of external sources (they fire on every screen entry
- *  and each enabled source is one provider API call, so this protects the rate-limit budget). */
-private const val REFRESH_THROTTLE_MS = 10 * 60 * 1000L
 
 /** How often an account source is re-scanned for newly published apps. Listing a whole account is
  *  several API calls, so it runs at most once a day rather than on every refresh. */

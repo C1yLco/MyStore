@@ -228,6 +228,18 @@ class ConditionalRequestTest {
     }
 
     @Test
+    fun explicitRetryAfterPausesRequestsUntilCredentialsChange() = runTest {
+        reply = { respond("", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "120")) }
+        assertTrue(listOnGithub().isEmpty())
+        val afterLimit = sent.size
+        reply = { pageOne(it) }
+        assertTrue(listOnGithub().isEmpty())
+        assertEquals(afterLimit, sent.size)
+        settings = Settings(githubToken = "test-only")
+        assertEquals(listOf("alpha", "beta"), listOnGithub())
+    }
+
+    @Test
     fun `the quota gauge is read from a 304 as well as from a 200`() = runTest {
         listOnGithub()
         ageCache()

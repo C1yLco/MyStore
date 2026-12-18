@@ -398,16 +398,8 @@ fun AppListScreen(
         externalViewModel.refresh()
         externalViewModel.refreshInstalled()
     }
-    // What the header's sync button and the Updates tab's "Check now" both do: both halves of the
-    // catalogue, since neither says which it means and an external source's update lands in the Updates
-    // tab like a repository's. Forced, so pressing it inside the external refresh's throttle window
-    // still does something: see ExternalAppsViewModel.refresh.
-    val syncEverything = remember(viewModel, externalViewModel) {
-        {
-            viewModel.sync()
-            externalViewModel.refresh(force = true)
-        }
-    }
+    // The worker owns both halves, including the forced external check.
+    val syncEverything = remember(viewModel) { viewModel::sync }
     // Replace stored repo names with the real installed app names (e.g. "GlassKeep"). Keyed on the
     // count so it runs once apps load and converges (label-only changes don't change the count).
     LaunchedEffect(lifecycle, externalApps.size) {

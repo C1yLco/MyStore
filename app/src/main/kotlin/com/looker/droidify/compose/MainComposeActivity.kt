@@ -898,7 +898,7 @@ class MainComposeActivity : ComponentActivity() {
             // so the filter above syncs nothing and the list would stay blank until the next 12 h
             // periodic sync. When there are enabled repos but no apps, kick one full sync now.
             if (appRepository.appCount() == 0 && repository.getEnabledRepos().first().isNotEmpty()) {
-                SyncWorker.enqueueUserSync(this@MainComposeActivity)
+                SyncWorker.enqueueLaunchSync(this@MainComposeActivity)
             }
         }
         setContent {

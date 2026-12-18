@@ -265,10 +265,7 @@ fun TvRepoListScreen(
                 TvRailSyncButton(
                     syncing = isSyncing || isRefreshingExternal,
                     syncFraction = syncFraction,
-                    onClick = {
-                        viewModel.sync()
-                        externalViewModel.refresh(force = true)
-                    },
+                    onClick = viewModel::sync,
                     onCancel = {
                         viewModel.cancelSync()
                         externalViewModel.cancelRefresh()

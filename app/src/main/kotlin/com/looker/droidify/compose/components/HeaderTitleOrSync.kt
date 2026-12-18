@@ -175,15 +175,18 @@ fun HeaderTitleOrSync(
                     // instead of a fixed dp guess that undershoots a wide bar and risks overflowing a
                     // narrow one.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LinearWavyProgressIndicator(
-                            // Its own layer: its every frame drew the whole header again (see LoadingBar).
-                            modifier = Modifier
-                                .weight(1f)
-                                .graphicsLayer()
-                                .semantics { contentDescription = syncingLabel },
-                            color = LocalOnAccentBarColor.current,
-                            trackColor = LocalOnAccentBarColor.current.copy(alpha = 0.24f),
-                        )
+                        val bar = Modifier.weight(1f).graphicsLayer().semantics { contentDescription = syncingLabel }
+                        val tint = LocalOnAccentBarColor.current
+                        if (syncFraction == null) {
+                            LinearWavyProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
+                        } else {
+                            LinearWavyProgressIndicator(
+                                progress = { syncFraction },
+                                modifier = bar,
+                                color = tint,
+                                trackColor = tint.copy(alpha = 0.24f),
+                            )
+                        }
                         if (syncFraction != null) {
                             Spacer(Modifier.width(8.dp))
                             SyncPercent(fraction = syncFraction, color = LocalOnAccentBarColor.current)
