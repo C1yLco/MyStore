@@ -194,8 +194,8 @@ private val UNMARKED = TagMarker(name = null, keyword = null)
  * pre-release qualifier ("-bwa", but not "-rc" or "-beta.2"). [UNMARKED] when there is neither, null
  * when the tag carries no version number at all.
  */
-private fun tagMarker(tag: String): TagMarker? {
-    val version = VERSION_IN_TAG.find(tag) ?: return null
+private fun tagMarker(tag: String, pattern: Regex = VERSION_IN_TAG): TagMarker? {
+    val version = pattern.find(tag) ?: return null
     val rawPrefix = tag.substring(0, version.range.first)
     // A lone "v" is the version's own marker cut off by a separator ("v.2.5.5"), not an app's name.
     val prefixName = rawPrefix.trim(*SEPARATORS).takeUnless { it.equals("v", ignoreCase = true) }.orEmpty()
@@ -212,8 +212,22 @@ private fun tagMarker(tag: String): TagMarker? {
     return TagMarker(token, keyword)
 }
 
-/** A version number, optionally "v"-prefixed, not glued to a word before it ("dev1.2" is no "v1.2"). */
-private val VERSION_IN_TAG = Regex("""(?<![A-Za-z0-9])[vV]?\d+(?:\.\d+)*""")
+// A three-part version can follow the app name directly (AppManager14.102.170).
+// Keep requiring a boundary for short numbers, e.g. the 2 in "player2-v1.0".
+private val LEGACY_VERSION_IN_TAG = Regex("""(?<![A-Za-z0-9])[vV]?\d+(?:\.\d+)*""")
+private val VERSION_IN_TAG = Regex(LEGACY_VERSION_IN_TAG.pattern + """|(?<=[A-Za-z])\d+(?:\.\d+){2,}""")
+
+/**
+ * Old family detection started at the minor number and saved e.g. "AppManager13.".
+ * Repair only the matching generated keyword and variant pair. The variant itself is
+ * part of the persisted update-source key and must stay unchanged.
+ */
+internal fun correctedFamilyKeyword(tag: String, variant: String, include: String): String? {
+    if (variant.isEmpty() || !include.endsWith('.')) return null
+    val old = tagMarker(tag, LEGACY_VERSION_IN_TAG) ?: return null
+    if (old.keyword != include || old.name == null || variantOf(prettifyRepoName(old.name)) != variant) return null
+    return tagMarker(tag)?.keyword?.takeIf { it != include && include.startsWith(it) }
+}
 
 private val SEPARATORS = charArrayOf('-', '_', '.', '+', '/', ' ')
 
