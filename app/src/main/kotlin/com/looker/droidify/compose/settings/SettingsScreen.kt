@@ -120,6 +120,7 @@ import com.looker.droidify.datastore.model.LegacyInstallerComponent
 import com.looker.droidify.datastore.model.ProxyType
 import com.looker.droidify.datastore.model.TranslationEngine
 import com.looker.droidify.datastore.model.Theme
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.PrereleaseMode
 import com.looker.droidify.translation.ModelPreparation
 import com.looker.droidify.translation.bergamot.bergamotSupported
@@ -469,6 +470,27 @@ fun SettingsScreen(
                         description = stringResource(R.string.theme_color_DESC),
                         icon = painterResource(R.drawable.ic_tabler_palette),
                         onClick = { showColorPicker = true },
+                    )
+                }
+
+                row {
+                    SelectionSettingItem(
+                        title = stringResource(R.string.ui_style),
+                        icon = painterResource(R.drawable.ic_tabler_palette),
+                        selectedValue = settings.uiStyle,
+                        values = UiStyle.entries,
+                        onValueSelected = viewModel::setUiStyle,
+                        valueToString = { style ->
+                            stringResource(
+                                when (style) {
+                                    UiStyle.DEFAULT -> R.string.ui_style_default
+                                    UiStyle.IOS -> R.string.ui_style_ios
+                                    UiStyle.HYPER_OS -> R.string.ui_style_hyper_os
+                                    UiStyle.COLOR_OS -> R.string.ui_style_color_os
+                                    UiStyle.LIQUID_GLASS -> R.string.ui_style_liquid_glass
+                                },
+                            )
+                        },
                     )
                 }
 

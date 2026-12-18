@@ -47,7 +47,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -148,6 +150,8 @@ import com.looker.droidify.compose.components.rememberDepartures
 import com.looker.droidify.compose.components.rememberEmptyStateExit
 import com.looker.droidify.compose.components.updateDeparture
 import com.looker.droidify.compose.repoList.RepoIcon
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.compose.trailUpdatesNav
 import com.looker.droidify.compose.externalApps.ExternalAppTile
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
@@ -177,6 +181,7 @@ import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.LocalOnAccentBarColor
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import com.looker.droidify.datastore.model.HomeTabsStyle
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.shownOnExternalTab
 import com.looker.droidify.compose.welcome.backgroundActivityHint
@@ -1578,8 +1583,19 @@ private fun HomeBottomBar(
     onSelectTab: (AppTab) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))) {
-        HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+    val uiStyle = LocalUiStyle.current
+    val bar = when (uiStyle) {
+        UiStyle.DEFAULT -> Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))
+        UiStyle.IOS -> Modifier.background(colors.background.copy(alpha = 0.92f))
+        else -> stylePanel(
+            shape = MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+            overlay = true,
+        )
+    }
+    Column(bar) {
+        if (uiStyle == UiStyle.DEFAULT || uiStyle == UiStyle.IOS) {
+            HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1591,7 +1607,13 @@ private fun HomeBottomBar(
                 Tab(
                     selected = selected,
                     onClick = { onSelectTab(tab) },
-                    modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = if (uiStyle == UiStyle.HYPER_OS) 72.dp else 60.dp)
+                        .then(
+                            if (selected && uiStyle == UiStyle.COLOR_OS) {
+                                Modifier.padding(5.dp).background(colors.surfaceContainerHigh, CircleShape)
+                            } else Modifier,
+                        ),
                     selectedContentColor = colors.primary,
                     unselectedContentColor = colors.onSurfaceVariant,
                 ) {

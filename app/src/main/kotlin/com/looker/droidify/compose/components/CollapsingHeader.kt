@@ -7,6 +7,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -18,14 +19,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.looker.droidify.compose.theme.LocalEdgeToEdge
 import com.looker.droidify.compose.theme.LocalHeaderAway
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.LocalStatusBarContent
+import com.looker.droidify.compose.theme.LocalUiStyle
 import com.looker.droidify.compose.theme.accentHeaderShape
+import com.looker.droidify.datastore.model.UiStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -40,7 +46,7 @@ import kotlin.math.roundToInt
 class CollapsibleHeader internal constructor(
     private val scrollBehavior: TopAppBarScrollBehavior,
     private val enabled: Boolean,
-    shaped: Boolean,
+    decoration: Modifier,
 ) {
     /** Lets the screen's scrolling content drive the header. */
     val scaffoldModifier: Modifier =
@@ -50,7 +56,7 @@ class CollapsibleHeader internal constructor(
      *  [accentHeaderShape]). */
     val headerModifier: Modifier =
         (if (enabled) Modifier.collapsingHeader(scrollBehavior) else Modifier)
-            .then(if (shaped) Modifier.accentHeaderShape() else Modifier)
+            .then(decoration)
 
     /** How many pixels of the header have slid away: 0 while it is fully shown. */
     val collapsedPx: Int get() = -scrollBehavior.state.heightOffset.roundToInt()
@@ -126,8 +132,21 @@ fun rememberCollapsibleHeader(endsWithTabs: Boolean = false, canScroll: () -> Bo
     val isTelevision = LocalIsTelevision.current
     val enabled = !isTelevision
     if (enabled) CollapsingHeaderStatusBar(scrollBehavior, LocalEdgeToEdge.current)
-    return remember(scrollBehavior, enabled, isTelevision, endsWithTabs) {
-        CollapsibleHeader(scrollBehavior, enabled, shaped = endsWithTabs && !isTelevision)
+    val style = LocalUiStyle.current
+    val divider = MaterialTheme.colorScheme.outlineVariant
+    return remember(scrollBehavior, enabled, endsWithTabs, style, divider) {
+        val decoration = when {
+            isTelevision -> Modifier
+            style == UiStyle.IOS || style == UiStyle.LIQUID_GLASS -> Modifier.drawWithContent {
+                drawContent()
+                val width = 0.5.dp.toPx()
+                val y = size.height - width / 2
+                drawLine(divider, Offset(0f, y), Offset(size.width, y), width)
+            }
+            endsWithTabs -> Modifier.accentHeaderShape()
+            else -> Modifier
+        }
+        CollapsibleHeader(scrollBehavior, enabled, decoration)
     }
 }
 

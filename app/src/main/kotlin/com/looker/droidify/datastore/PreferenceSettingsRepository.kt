@@ -21,6 +21,7 @@ import com.looker.droidify.datastore.model.ProxyType
 import com.looker.droidify.datastore.model.SortOrder
 import com.looker.droidify.datastore.model.Theme
 import com.looker.droidify.datastore.model.TranslationEngine
+import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.PrereleaseMode
 import com.looker.droidify.utility.common.extension.updateAsMutable
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +99,8 @@ class PreferenceSettingsRepository(
 
     override suspend fun setEdgeToEdge(enable: Boolean) =
         EDGE_TO_EDGE.update(enable)
+
+    override suspend fun setUiStyle(style: UiStyle) = UI_STYLE.update(style.name)
 
     override suspend fun setBackgroundStyle(style: BackgroundStyle) =
         BACKGROUND_STYLE.update(style.name)
@@ -411,6 +414,7 @@ class PreferenceSettingsRepository(
             dynamicTheme = dynamicTheme,
             themeColor = themeColor,
             edgeToEdge = edgeToEdge,
+            uiStyle = UiStyle.fromPreference(preferences[UI_STYLE]),
             backgroundStyle = backgroundStyle,
             installerType = installerType,
             legacyInstallerComponent = legacyInstallerComponent,
@@ -514,6 +518,7 @@ class PreferenceSettingsRepository(
         val SYNC_INTERVAL = longPreferencesKey("key_sync_interval")
         val SORT_ORDER = stringPreferencesKey("key_sort_order")
         val PROXY_TYPE = stringPreferencesKey("key_proxy_type")
+        val UI_STYLE = stringPreferencesKey("key_ui_style")
         val BACKGROUND_STYLE = stringPreferencesKey("key_background_style")
 
         fun MutablePreferences.setting(settings: Settings): Preferences {
@@ -524,6 +529,7 @@ class PreferenceSettingsRepository(
             set(DYNAMIC_THEME, settings.dynamicTheme)
             set(THEME_COLOR, settings.themeColor)
             set(EDGE_TO_EDGE, settings.edgeToEdge)
+            set(UI_STYLE, settings.uiStyle.name)
             set(BACKGROUND_STYLE, settings.backgroundStyle.name)
             when (settings.legacyInstallerComponent) {
                 is LegacyInstallerComponent.Component -> {

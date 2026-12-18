@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
+import com.looker.droidify.compose.theme.actionShape
 
 /**
  * The secondary button: the accent colour of the main buttons, muted towards the surface. It keeps the
@@ -23,6 +24,7 @@ fun MutedButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     FilledTonalButton(
+        shape = actionShape(),
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,

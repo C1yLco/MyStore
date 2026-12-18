@@ -2,11 +2,17 @@ package com.looker.droidify.compose.settings.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.looker.droidify.compose.components.SectionCard
 import com.looker.droidify.R
+import com.looker.droidify.compose.theme.LocalUiStyle
+import com.looker.droidify.datastore.model.UiStyle
 
 /** The rows of one settings card, the key its lazy item takes given with one of them. */
 class SettingsCardScope internal constructor() {
@@ -32,7 +38,12 @@ fun LazyListScope.settingsCard(
     val card = SettingsCardScope().apply(build)
     item(key = card.key) {
         SectionCard(title = title?.let { stringResource(it) }, icon = icon) {
-            card.rows.forEach { it() }
+            card.rows.forEachIndexed { index, row ->
+                if (index > 0 && LocalUiStyle.current == UiStyle.IOS) {
+                    HorizontalDivider(Modifier.padding(start = 52.dp, end = 12.dp), thickness = 0.5.dp)
+                }
+                row()
+            }
         }
     }
 }
