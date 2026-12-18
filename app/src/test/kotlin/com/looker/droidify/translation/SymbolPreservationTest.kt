@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
  * (the first block), and text without any emoji reaching that engine completely untouched (the
  * second). Holding an emoji back is only worth anything if it never changes what gets translated.
  *
- * [eatsEmoji] stands in for on-device ML Kit, which drops the pictographs it holds no token for; the
+ * [eatsEmoji] stands in for an engine, which drops the pictographs it holds no token for; the
  * uppercasing stands in for "the engine returned something different", so a result that still carries
  * its emoji proves the emoji never went through the engine at all.
  */

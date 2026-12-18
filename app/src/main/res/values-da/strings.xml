@@ -233,7 +233,6 @@
     <string name="translation_engine_none">Ingen (deaktiveret)</string>
     <string name="translation_engine_google">Google Oversæt (gratis, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (open source)</string>
-    <string name="translation_engine_mlkit">På din enhed (offline, Google ML Kit)</string>
     <string name="recommended">Anbefalet</string>
     <string name="translation_engine_bergamot">På din enhed (offline, open source, Mozilla)</string>
     <string name="translation_model_downloading">Henter sprogmodellen…</string>

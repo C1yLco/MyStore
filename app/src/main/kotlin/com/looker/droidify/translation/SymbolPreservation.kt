@@ -10,12 +10,7 @@ private data class SymbolSplit(val prefix: String, val core: String, val suffix:
  * Translates [text] through [translate] with every emoji that opens or closes a line kept out of the
  * engine's reach.
  *
- * On-device ML Kit silently drops any emoji its model holds no token for, and inconsistently: on one
- * README's release notes it kept the brain, the no-entry sign and the antenna bars while losing the
- * recycle arrows, the high voltage sign, the fire extinguisher and the check mark, leaving the
- * translated page looking half stripped. README bullets and headings open with one very often, so this
- * is the common case rather than an exotic one. An emoji sitting inside a sentence stays at the
- * engine's mercy, which no amount of surgery around the outside of a line can change.
+ * Models may drop pictographs in README bullets and headings. Inline emoji stay with the text.
  *
  * A run only counts when it actually holds a pictograph, never punctuation or a maths sign, so text
  * carrying no emoji reaches the engine byte for byte as it does today. Whatever the engine gives back

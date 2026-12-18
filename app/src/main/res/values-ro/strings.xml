@@ -609,7 +609,6 @@
     <string name="translation_engine_none">Niciunul (dezactivat)</string>
     <string name="translation_engine_google">Google Translate (gratuit, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (open source)</string>
-    <string name="translation_engine_mlkit">Pe dispozitivul tău (offline, Google ML Kit)</string>
     <string name="recommended">Recomandat</string>
     <string name="translation_engine_bergamot">Pe dispozitivul tău (offline, open source, Mozilla)</string>
     <string name="translation_model_downloading">Se descarcă modelul de limbă…</string>

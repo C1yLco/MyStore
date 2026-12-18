@@ -572,7 +572,6 @@
     <string name="translation_engine_none">Ingen (inaktiverad)</string>
     <string name="translation_engine_google">Google Translate (gratis, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (öppen källkod)</string>
-    <string name="translation_engine_mlkit">På din enhet (offline, Google ML Kit)</string>
     <string name="recommended">Rekommenderas</string>
     <string name="translation_engine_bergamot">På din enhet (offline, öppen källkod, Mozilla)</string>
     <string name="translation_model_downloading">Laddar ner språkmodellen…</string>

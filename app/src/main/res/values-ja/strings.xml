@@ -446,7 +446,6 @@
     <string name="translation_engine_none">なし (無効)</string>
     <string name="translation_engine_google">Google 翻訳 (無料・オンライン)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (オープンソース)</string>
-    <string name="translation_engine_mlkit">端末上 (オフライン・ML Kit)</string>
     <string name="recommended">おすすめ</string>
     <string name="translation_engine_bergamot">端末上 (オフライン・オープンソース・Mozilla)</string>
     <string name="translation_model_downloading">言語モデルをダウンロード中…</string>

@@ -61,6 +61,15 @@ jobs:
       - name: Build and test
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
 
+      - name: Verify APK architecture and size
+        run: |
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            stat -c '%n %s bytes' "$apk"
+            abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" {print $2}' | sort -u)
+            echo "Packaged ABIs: $abis"
+            test "$abis" = arm64-v8a
+          done
+
       # Only useful when something failed: the HTML report says which test, and why.
       - name: Upload test report
         if: failure()

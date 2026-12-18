@@ -588,7 +588,6 @@
     <string name="translation_engine_none">Žádný (vypnuto)</string>
     <string name="translation_engine_google">Google Translate (zdarma, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (open source)</string>
-    <string name="translation_engine_mlkit">Ve vašem zařízení (offline, Google ML Kit)</string>
     <string name="recommended">Doporučeno</string>
     <string name="translation_engine_bergamot">Ve vašem zařízení (offline, open source, Mozilla)</string>
     <string name="translation_model_downloading">Stahuji jazykový model…</string>

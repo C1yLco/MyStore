@@ -494,7 +494,6 @@
     <string name="translation_engine_none">Tidak ada (dinonaktifkan)</string>
     <string name="translation_engine_google">Google Translate (gratis, daring)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (sumber terbuka)</string>
-    <string name="translation_engine_mlkit">Di perangkat Anda (luring, ML Kit)</string>
     <string name="recommended">Direkomendasikan</string>
     <string name="translation_engine_bergamot">Di perangkat Anda (luring, sumber terbuka, Mozilla)</string>
     <string name="translation_model_downloading">Mengunduh model bahasa…</string>

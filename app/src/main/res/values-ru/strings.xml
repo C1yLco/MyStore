@@ -516,7 +516,6 @@
     <string name="translation_engine_none">Нет (отключено)</string>
     <string name="translation_engine_google">Google Translate (бесплатно, онлайн)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (с открытым исходным кодом)</string>
-    <string name="translation_engine_mlkit">На вашем устройстве (офлайн, ML Kit)</string>
     <string name="recommended">Рекомендуется</string>
     <string name="translation_engine_bergamot">На вашем устройстве (офлайн, открытый исходный код, Mozilla)</string>
     <string name="translation_model_downloading">Скачивание языковой модели…</string>

@@ -818,7 +818,6 @@
     <string name="translation_engine_none">Cap (desactivat)</string>
     <string name="translation_engine_google">Google Translate (gratuït, en línia)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (codi obert)</string>
-    <string name="translation_engine_mlkit">Al vostre dispositiu (sense connexió, Google ML Kit)</string>
     <string name="recommended">Recomanat</string>
     <string name="translation_engine_bergamot">Al vostre dispositiu (sense connexió, codi obert, Mozilla)</string>
     <string name="translation_model_downloading">S\'està baixant el model d\'idioma…</string>

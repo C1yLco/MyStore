@@ -562,7 +562,6 @@
     <string name="translation_engine_none">Không (tắt)</string>
     <string name="translation_engine_google">Google Dịch (miễn phí, trực tuyến)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (nguồn mở)</string>
-    <string name="translation_engine_mlkit">Trên thiết bị (ngoại tuyến, Google ML Kit)</string>
     <string name="recommended">Khuyên dùng</string>
     <string name="translation_engine_bergamot">Trên thiết bị (ngoại tuyến, nguồn mở, Mozilla)</string>
     <string name="translation_model_downloading">Đang tải mô hình ngôn ngữ…</string>

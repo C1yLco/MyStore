@@ -577,7 +577,6 @@
     <string name="translation_engine_none">Καμία (απενεργοποιημένη)</string>
     <string name="translation_engine_google">Google Translate (δωρεάν, online)</string>
     <string name="translation_engine_libretranslate">LibreTranslate (ανοιχτού κώδικα)</string>
-    <string name="translation_engine_mlkit">Στη συσκευή σας (εκτός σύνδεσης, Google ML Kit)</string>
     <string name="recommended">Προτείνεται</string>
     <string name="translation_engine_bergamot">Στη συσκευή σας (εκτός σύνδεσης, ανοιχτού κώδικα, Mozilla)</string>
     <string name="translation_model_downloading">Λήψη του γλωσσικού μοντέλου…</string>
