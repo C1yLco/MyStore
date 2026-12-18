@@ -70,7 +70,7 @@ class SyncWorker @AssistedInject constructor(
                 "attempt ${runAttemptCount + 1}",
         )
         // A catch-up can wait a long while for its connection, and another check may have run by then.
-        if (trigger == TRIGGER_CATCH_UP && !updateCheckHistory.isCheckDue(OPENING_CHECK_AGE)) {
+        if (trigger == TRIGGER_CATCH_UP && !updateCheckHistory.isCatchUpDue(settingsRepository.getInitial())) {
             return@withContext Result.success()
         }
         try {
