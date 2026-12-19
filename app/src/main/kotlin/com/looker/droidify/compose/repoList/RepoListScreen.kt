@@ -1871,7 +1871,7 @@ private fun IconPickerSection(
 ) {
     when {
         candidates == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.size(8.dp))
             Text(
                 text = stringResource(R.string.external_icon_searching),
