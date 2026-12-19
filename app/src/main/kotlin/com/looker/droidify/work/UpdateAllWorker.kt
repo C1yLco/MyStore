@@ -5,8 +5,10 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
-import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
+import com.looker.droidify.datastore.SettingsRepository
+import com.looker.droidify.datastore.model.AutoSync
+import java.io.File
+import java.io.IOException
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -101,12 +103,33 @@ class UpdateAllWorker @AssistedInject constructor(
     private val externalAppRepository: ExternalAppRepository,
     private val externalInstaller: ExternalInstaller,
     private val pendingUpdates: PendingUpdates,
+    private val settings: SettingsRepository,
     private val followedSources: FollowedSources,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val packages = inputData.getStringArray(KEY_PACKAGES)?.toList().orEmpty()
-        val externalKeys = inputData.getStringArray(KEY_EXTERNAL_KEYS)?.toList().orEmpty()
+        if (!permitted()) return@withContext Result.success()
+        val file = snapshot(applicationContext, id.toString())
+        val (packages, externalKeys) = when {
+            origin == BatchOrigin.AUTOMATIC -> UpdateBatch(
+                pendingUpdates.catalogueApps().map { it.packageName.name },
+                pendingUpdates.externalApps().map { it.key },
+            )
+            file.exists() -> try {
+                UpdateBatch.read(file)
+            } catch (e: IOException) {
+                Log.e(TAG, "Cannot read update batch", e)
+                return@withContext Result.failure()
+            } catch (e: kotlinx.serialization.SerializationException) {
+                Log.e(TAG, "Invalid update batch", e)
+                return@withContext Result.failure()
+            }
+            // Requests queued by versions before the snapshot migration.
+            else -> UpdateBatch(
+                inputData.getStringArray(KEY_PACKAGES)?.toList().orEmpty(),
+                inputData.getStringArray(KEY_EXTERNAL_KEYS)?.toList().orEmpty(),
+            )
+        }
         if (packages.isEmpty() && externalKeys.isEmpty()) return@withContext Result.success()
 
         // Resolved here rather than carried in the input: a source's latest release is what the
@@ -139,14 +162,19 @@ class UpdateAllWorker @AssistedInject constructor(
             batchProgress.end()
             if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("Update all: batch over")
         }
+        file.delete()
         Result.success()
     }
 
     /** This run's batch, as [BatchUpdateProgress.start] named it. */
     private var batch = 0
 
-    /** Whether the batch may still install: not once it was cancelled, even before the work stops. */
-    private fun stillGoing(): Boolean = !batchProgress.isStopped(batch)
+    private val origin get() = if (AUTO_TAG in tags) BatchOrigin.AUTOMATIC else BatchOrigin.MANUAL
+
+    private suspend fun permitted(): Boolean = !isStopped &&
+        (origin == BatchOrigin.MANUAL || origin.allowed(settings.getInitial().autoUpdate))
+
+    private suspend fun stillGoing(): Boolean = !batchProgress.isStopped(batch) && permitted()
 
     /** One package of the batch: [key] names it on screen, [isOmnify] when it is this app itself. */
     private class Step(val key: String, val isOmnify: Boolean, val update: suspend () -> Unit)
@@ -158,6 +186,7 @@ class UpdateAllWorker @AssistedInject constructor(
             steps.forEach { step ->
                 launch {
                     slots.withPermit {
+                        if (!stillGoing()) return@withPermit
                         batchProgress.startPackage(step.key)
                         logStep("started", step.key)
                         publishStep()
@@ -177,13 +206,11 @@ class UpdateAllWorker @AssistedInject constructor(
     }
 
     /**
-     * Publishes which packages are in flight, so the Updates tab can show a live spinner on those
-     * tiles, and moves the notification's count along. One at a time: the packages running together
+     * Moves the notification count along. One at a time: the packages running together
      * would otherwise publish over each other out of order.
      */
     private suspend fun publishStep() = stepPublishing.withLock {
         val state = batchProgress.state.value ?: return@withLock
-        setProgress(Data.Builder().putStringArray(KEY_CURRENT_PACKAGES, state.items.keys.toTypedArray()).build())
         showBatchStep(R.string.batch_updating_FORMAT, state.position, state.count)
     }
 
@@ -379,7 +406,7 @@ class UpdateAllWorker @AssistedInject constructor(
         private const val TAG = "UpdateAllWorker"
         private const val KEY_PACKAGES = "packages"
         private const val KEY_EXTERNAL_KEYS = "external_keys"
-        private const val KEY_CURRENT_PACKAGES = "current_packages"
+        private const val AUTO_TAG = "UpdateAllWorker.automatic"
 
         /** Packages downloaded at once: enough that one slow server no longer holds up the rest, few
          *  enough not to split a slow connection so many ways that nothing finishes. */
@@ -389,27 +416,42 @@ class UpdateAllWorker @AssistedInject constructor(
          * Enqueues a one-shot update of [packageNames] (catalogue) and [externalKeys] (tracked
          * sources); a second tap replaces a queued run.
          */
-        fun updateAll(context: Context, packageNames: List<String>, externalKeys: List<String>) {
+        suspend fun updateAll(context: Context, packageNames: List<String>, externalKeys: List<String>) {
             if (packageNames.isEmpty() && externalKeys.isEmpty()) return
-            val data = Data.Builder()
-                .putStringArray(KEY_PACKAGES, packageNames.toTypedArray())
-                .putStringArray(KEY_EXTERNAL_KEYS, externalKeys.toTypedArray())
-                .build()
+            withContext(Dispatchers.IO) {
+                val request = OneTimeWorkRequestBuilder<UpdateAllWorker>()
+                    .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+                    .addTag(TAG)
+                    .build()
+                val file = snapshot(context, request.id.toString())
+                try {
+                    // Only one manual request survives REPLACE. Reclaim abandoned snapshots lazily.
+                    file.parentFile?.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7) }
+                        ?.forEach { it.delete() }
+                    UpdateBatch(packageNames, externalKeys).save(file)
+                } catch (e: IOException) {
+                    file.delete()
+                    Log.e(TAG, "Cannot persist update batch", e)
+                    return@withContext
+                }
+                WorkManager.getInstance(context).enqueueUniqueWork(TAG, BatchOrigin.MANUAL.policy, request)
+            }
+        }
+
+        private fun snapshot(context: Context, id: String): File =
+            File(File(context.noBackupFilesDir, "update-batches").apply { mkdirs() }, id)
+
+        internal fun scheduleAutomatic(context: Context, mode: AutoSync) {
             val request = OneTimeWorkRequestBuilder<UpdateAllWorker>()
-                .setInputData(data)
-                .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+                .setConstraints(mode.downloadConstraints())
                 .addTag(TAG)
+                .addTag(AUTO_TAG)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                uniqueWorkName = TAG,
-                existingWorkPolicy = ExistingWorkPolicy.REPLACE,
-                request = request,
-            )
-            Log.i(
-                TAG,
-                "Update-all enqueued for ${packageNames.size} app(s) " +
-                    "and ${externalKeys.size} source(s)",
-            )
+            WorkManager.getInstance(context).enqueueUniqueWork(TAG, BatchOrigin.AUTOMATIC.policy, request)
+        }
+
+        internal fun cancelAutomatic(context: Context) {
+            WorkManager.getInstance(context).cancelAllWorkByTag(AUTO_TAG)
         }
 
         /**
@@ -435,17 +477,10 @@ class UpdateAllWorker @AssistedInject constructor(
             WorkManager.getInstance(context)
                 .getWorkInfosByTagFlow(TAG)
                 .map { infos ->
-                    infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
-                }
-
-        /** The packages the running batch is updating right now (empty when idle), so the Updates tab
-         *  can show a live spinner on those apps' tiles. */
-        fun currentPackages(context: Context): Flow<Set<String>> =
-            WorkManager.getInstance(context)
-                .getWorkInfosByTagFlow(TAG)
-                .map { infos ->
-                    infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
-                        ?.progress?.getStringArray(KEY_CURRENT_PACKAGES)?.toSet().orEmpty()
+                    infos.any {
+                        it.state == WorkInfo.State.RUNNING ||
+                            (it.state == WorkInfo.State.ENQUEUED && AUTO_TAG !in it.tags)
+                    }
                 }
     }
 }

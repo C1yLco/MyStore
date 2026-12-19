@@ -26,6 +26,7 @@ import com.looker.droidify.data.model.PackageName
 import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApi
 import com.looker.droidify.external.ExternalApp
+import com.looker.droidify.external.acceptsLookupFrom
 import com.looker.droidify.external.ExternalAppRepository
 import com.looker.droidify.external.ExternalIconCache
 import com.looker.droidify.external.ExternalInstalledState
@@ -1511,7 +1512,8 @@ class ExternalAppsViewModel @Inject constructor(
         viewModelScope.launch {
             val filter = variantFilter(release.assets, asset, releaseTag = release.tag)
             val following = if (filter != app.apkFilter) {
-                withOfferedRelease(app.copy(apkFilter = filter)).also { repository.replaceApp(it) }
+                val chosen = repository.editApp(app.key) { it.copy(apkFilter = filter) } ?: return@launch
+                resolveOffer(chosen) ?: return@launch
             } else {
                 app
             }
@@ -1590,7 +1592,7 @@ class ExternalAppsViewModel @Inject constructor(
     /** Enables or disables a source — like toggling an F-Droid repo. Disabled sources are hidden
      *  from the External tab and the Updates tab, and skipped when checking for new releases. */
     fun setSourceEnabled(app: ExternalApp, enabled: Boolean) {
-        viewModelScope.launch { repository.replaceApp(app.copy(enabled = enabled)) }
+        viewModelScope.launch { repository.updateApp(app.key) { it.copy(enabled = enabled) } }
     }
 
     /** Adds every source an Obtainium export follows that Omnify can follow too (see
@@ -1651,26 +1653,26 @@ class ExternalAppsViewModel @Inject constructor(
             // refresh backfill won't replace their choice. The edit dialog has already scanned the repo,
             // so mark it checked regardless (a vector-only repo won't be re-scanned on refresh).
             val iconChanged = iconUrl != app.repoIconUrl
-            var updated = app.copy(
-                label = label,
-                nameOverridden = overridden,
-                muteUpdates = muteUpdates,
-                apkFilter = trimmedFilter,
-                versionIncludeFilter = trimmedIncludeFilter,
-                versionExcludeFilter = trimmedExcludeFilter,
-                repoIconUrl = iconUrl,
-                iconOverridden = iconChanged || app.iconOverridden,
-                iconChecked = true,
-            )
-            // The release to offer (and its APK) can change when the APK filter or a keyword filter
-            // changes, so re-resolve it in that case.
-            if (trimmedFilter != app.apkFilter ||
-                trimmedIncludeFilter != app.versionIncludeFilter ||
-                trimmedExcludeFilter != app.versionExcludeFilter
-            ) {
-                updated = withOfferedRelease(updated)
-            }
-            repository.replaceApp(updated)
+            val filtersChanged = trimmedFilter != app.apkFilter ||
+                trimmedIncludeFilter != app.versionIncludeFilter || trimmedExcludeFilter != app.versionExcludeFilter
+            val edited = repository.editApp(app.key) { current ->
+                current.copy(
+                    label = label,
+                    nameOverridden = overridden,
+                    muteUpdates = muteUpdates,
+                    apkFilter = if (trimmedFilter != app.apkFilter) trimmedFilter else current.apkFilter,
+                    versionIncludeFilter = if (trimmedIncludeFilter != app.versionIncludeFilter) {
+                        trimmedIncludeFilter
+                    } else current.versionIncludeFilter,
+                    versionExcludeFilter = if (trimmedExcludeFilter != app.versionExcludeFilter) {
+                        trimmedExcludeFilter
+                    } else current.versionExcludeFilter,
+                    repoIconUrl = if (iconChanged) iconUrl else current.repoIconUrl,
+                    iconOverridden = iconChanged || current.iconOverridden,
+                    iconChecked = true,
+                )
+            } ?: return@launch
+            if (filtersChanged) resolveOffer(edited)
         }
     }
 
@@ -1682,14 +1684,8 @@ class ExternalAppsViewModel @Inject constructor(
     fun setPrereleaseMode(app: ExternalApp, mode: PrereleaseMode) {
         if (mode == app.prereleases) return
         viewModelScope.launch {
-            val chosen = app.copy(prereleases = mode)
-            releaseHistoryCache.remove(app.key)
-            repository.replaceApp(chosen)
-            val release = externalApi.latestReleaseFor(chosen)
-            // Onto the source as it now stands, unless another choice was made meanwhile.
-            repository.updateApp(app.key) { current ->
-                if (current.prereleases == mode) current.offering(release) else current
-            }
+            val chosen = repository.editApp(app.key) { it.copy(prereleases = mode) } ?: return@launch
+            resolveOffer(chosen)
         }
     }
 
@@ -1701,9 +1697,12 @@ class ExternalAppsViewModel @Inject constructor(
      * resolve to any release: otherwise the hero card kept showing the old "latest" version and offering
      * Update against a release that isn't offered any more.
      */
-    private suspend fun withOfferedRelease(app: ExternalApp): ExternalApp {
+    private suspend fun resolveOffer(app: ExternalApp): ExternalApp? {
         releaseHistoryCache.remove(app.key)
-        return app.offering(externalApi.latestReleaseFor(app))
+        val release = externalApi.latestReleaseFor(app)
+        return repository.editApp(app.key) { current ->
+            if (current.acceptsLookupFrom(app)) current.offering(release) else current
+        }?.takeIf { it.apkFilter == app.apkFilter }
     }
 
     /** This source with [release] as the one it offers, or none when null. */
@@ -1736,7 +1735,12 @@ class ExternalAppsViewModel @Inject constructor(
                     if (realLabel != app.label) app.copy(label = realLabel) else null
                 }
             }
-            updated.forEach { repository.replaceApp(it) }
+            updated.forEach { source ->
+                repository.updateApp(source.key) { current ->
+                    if (current.nameOverridden || current.packageName != source.packageName) current
+                    else current.copy(label = source.label)
+                }
+            }
         }
     }
 
@@ -1784,9 +1788,9 @@ class ExternalAppsViewModel @Inject constructor(
             if (resolved == stored) return@launch
             // Re-read the current record: the user may have installed this app while we were resolving,
             // which fills packageName itself — don't clobber that with a copy of the stale snapshot.
-            val current = apps.value.firstOrNull { it.key == key } ?: return@launch
-            if (current.packageName != resolved) {
-                repository.replaceApp(current.copy(packageName = resolved))
+            repository.updateApp(key) { current ->
+                if (current.packageName == stored && current.acceptsLookupFrom(app)) current.copy(packageName = resolved)
+                else current
             }
         }
     }
@@ -1927,28 +1931,12 @@ class ExternalAppsViewModel @Inject constructor(
             // written below alongside installedTag/installedApkToken/installedVersionName instead, once
             // the system install is confirmed to have actually reached the device under this exact id.
             val token = release.apkVersionToken(filter = app.apkFilter)
-            repository.replaceApp(
-                app.copy(
-                    label = realLabel ?: app.label,
-                    latestTag = if (releaseOverride == null) release.tag else app.latestTag,
-                    latestApkToken = if (releaseOverride == null) token else app.latestApkToken,
-                    latestApkName = if (releaseOverride == null) {
-                        release.apkFileName(filter = app.apkFilter)
-                    } else {
-                        app.latestApkName
-                    },
-                    latestApkSize = if (releaseOverride == null) {
-                        release.apkFileSize(filter = app.apkFilter)
-                    } else {
-                        app.latestApkSize
-                    },
-                    latestApkUrl = if (releaseOverride == null) {
-                        release.apkDownloadUrl(filter = app.apkFilter)
-                    } else {
-                        app.latestApkUrl
-                    },
-                ),
-            )
+            repository.updateApp(app.key) { current ->
+                val labelled = if (!current.nameOverridden && current.label == app.label && realLabel != null) {
+                    current.copy(label = realLabel)
+                } else current
+                if (releaseOverride == null && current.acceptsLookupFrom(app)) labelled.offering(release) else labelled
+            }
             // packageName and installedTag/installedApkToken/installedVersionName are only recorded once
             // the system install actually reaches Installed, not right after merely enqueueing it above
             // (see ExternalInstaller.awaitAndRecordInstall, which is also what the automatic update

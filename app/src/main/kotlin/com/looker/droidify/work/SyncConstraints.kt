@@ -34,3 +34,5 @@ internal fun AutoSync.workConstraints(requiresBatteryNotLow: Boolean = false): C
         .setRequiresCharging(this == AutoSync.WIFI_PLUGGED_IN)
         .setRequiresBatteryNotLow(requiresBatteryNotLow)
         .build()
+
+internal fun AutoSync.downloadConstraints(): Constraints = workConstraints(requiresBatteryNotLow = true)

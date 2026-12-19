@@ -41,6 +41,20 @@ class ExternalSourceStoreTest {
     }
 
     @Test
+    fun `late lookup and install preserve newer source preferences`() = runTest {
+        repository.addApp(adaway)
+        val edited = adaway.copy(enabled = false, apkFilter = "mobile", nameOverridden = true, label = "Mine")
+        repository.updateApp(adaway.key) { edited }
+        repository.updateApp(adaway.key) { current ->
+            assertFalse(current.acceptsLookupFrom(adaway))
+            current.copy(installedTag = "v1")
+        }
+        assertEquals(edited.copy(installedTag = "v1"), store().getApps().single())
+        assertFalse(adaway.copy(latestTag = "v2").acceptsLookupFrom(adaway))
+        assertTrue(adaway.copy(installedTag = "v1").acceptsLookupFrom(adaway))
+    }
+
+    @Test
     fun `a moved account source remembers the original discovery across edits`() = runTest {
         val original = adaway.copy(accountKey = "GITHUB/AdAway")
         repository.addApp(original)
@@ -75,7 +89,7 @@ class ExternalSourceStoreTest {
         val ref = requireNotNull(parseExternalSource(url))
         val moved = repository.moveApp(old.key, ref)
         assertEquals("GITLAB/group/team/new#mobile", moved?.key)
-        repository.replaceApp(old)
+        repository.updateApp(old.key) { old }
         assertEquals(
             listOf(configured.copy(provider = SourceProvider.GITLAB, owner = "group/team", repo = "new")),
             store().getApps(),

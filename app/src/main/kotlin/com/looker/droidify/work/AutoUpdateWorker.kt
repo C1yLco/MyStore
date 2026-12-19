@@ -8,7 +8,6 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.looker.droidify.data.PendingUpdates
 import com.looker.droidify.datastore.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -38,26 +37,14 @@ import kotlinx.coroutines.withContext
 class AutoUpdateWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
-    private val pendingUpdates: PendingUpdates,
     private val settingsRepository: SettingsRepository,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         // Re-checked here, not only where this is enqueued: the setting can be turned off between the
         // two, and a queued run must not outlive the permission it was queued under.
-        if (!settingsRepository.getInitial().autoUpdate) {
-            Log.i(TAG, "Auto-update is off, nothing to do")
-            return@withContext Result.success()
-        }
-
-        val cataloguePackages = pendingUpdates.catalogueApps().map { it.packageName.name }
-        val externalKeys = pendingUpdates.externalApps().map { it.key }
-        Log.i(
-            TAG,
-            "Auto-updating ${cataloguePackages.size} catalogue app(s) " +
-                "and ${externalKeys.size} external source(s)",
-        )
-        UpdateAllWorker.updateAll(applicationContext, cataloguePackages, externalKeys)
+        val settings = settingsRepository.getInitial()
+        if (settings.autoUpdate) UpdateAllWorker.scheduleAutomatic(applicationContext, settings.autoSync)
         Result.success()
     }
 
@@ -80,7 +67,7 @@ class AutoUpdateWorker @AssistedInject constructor(
             val request = OneTimeWorkRequestBuilder<AutoUpdateWorker>()
                 // Downloading and installing a batch of apps on a nearly-flat battery is the kind of
                 // background work that should wait; nothing here is time-critical.
-                .setConstraints(settings.autoSync.workConstraints(requiresBatteryNotLow = true))
+                .setConstraints(settings.autoSync.downloadConstraints())
                 .addTag(TAG)
                 .build()
             // KEEP, not REPLACE: a pass already queued or running is doing this exact job, and replacing
@@ -95,6 +82,7 @@ class AutoUpdateWorker @AssistedInject constructor(
 
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(TAG)
+            UpdateAllWorker.cancelAutomatic(context)
             Log.i(TAG, "Auto-update cancelled")
         }
     }

@@ -732,7 +732,8 @@ class AppListViewModel @Inject constructor(
 
     /** The packages a running "update all" batch is updating right now (empty when idle), so the
      *  Updates tab shows a live spinner on those apps and moves on in real time. */
-    val updatingPackages: StateFlow<Set<String>> = UpdateAllWorker.currentPackages(context).asHomeState(emptySet())
+    val updatingPackages: StateFlow<Set<String>> =
+        batchProgress.state.map { it?.items?.keys.orEmpty() }.asHomeState(emptySet())
 
     /**
      * The same batch, with its byte counts and its place in the run, so the tile being updated can
@@ -766,7 +767,7 @@ class AppListViewModel @Inject constructor(
         // The last batch's figures stay until a new one starts (see BatchUpdateProgress.state): gone
         // now, or the button showed them for the moment before this one does.
         batchProgress.reset()
-        UpdateAllWorker.updateAll(context, packages, externalKeys)
+        viewModelScope.launch { UpdateAllWorker.updateAll(context, packages, externalKeys) }
     }
 
     /**
