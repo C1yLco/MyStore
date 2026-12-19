@@ -567,8 +567,8 @@ class MainComposeActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (FirstRun.isWelcomePending(this@MainComposeActivity)) return@launch
             val settings = settingsRepository.getInitial()
-            if (updateCheckHistory.isCatchUpDue(settings)) {
-                SyncWorker.enqueueCatchUp(this@MainComposeActivity)
+            if (updateCheckHistory.isAutomaticCheckDue(settings)) {
+                SyncWorker.enqueueCatchUp(this@MainComposeActivity, settings.autoSync)
             }
         }
     }
@@ -977,7 +977,14 @@ class MainComposeActivity : ComponentActivity() {
                         },
                         popExitTransition = { fadeOut(ScreenExit) },
                     ) {
-                        welcome(onDone = { navController.navigateFromWelcomeToAppList() })
+                        welcome(onDone = {
+                            navController.navigateFromWelcomeToAppList()
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                val selected = externalAppRepository.getApps()
+                                    .filter { it.enabled && (ExternalApp.isSelfUpdateSource(it.key) || it.curatedTv) }
+                                externalRefresher.initializeSources(selected.mapTo(mutableSetOf()) { it.key })
+                            }
+                        })
 
                         appList(
                             onAppClick = { packageName ->

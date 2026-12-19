@@ -188,7 +188,7 @@ class ExternalAppsViewModel @Inject constructor(
      *  [com.looker.droidify.external.ExternalApi.githubTokenInvalid]) — every GitHub-backed source or
      *  account then silently stops refreshing otherwise, with no other visible sign anything is wrong.
      *  Drives a persistent banner on the External tab and in Settings, since the background refresh this
-     *  most commonly surfaces during (see [refresh]) has no other error-reporting path of its own. */
+     *  most commonly surfaces during (see [ExternalRefresher.refresh]) has no other error-reporting path of its own. */
     val githubTokenInvalid: StateFlow<Boolean> = externalApi.githubTokenInvalid
 
     /** Whether the README WebView on the external detail screen may run embedded JavaScript. On by
@@ -1438,8 +1438,8 @@ class ExternalAppsViewModel @Inject constructor(
     }
 
     /** Re-scans [account]'s repos to pick up newly published apps (existing ones are left untouched;
-     *  the normal [refresh] keeps their releases current). Updates the account's last-scan time. This is
-     *  the only way to look for new apps sooner than the once-a-day automatic pass (see [refresh]), so
+     *  the normal [ExternalRefresher.refresh] keeps their releases current). Updates the account's last-scan time. This is
+     *  the only way to look for new apps sooner than the once-a-day automatic pass (see [ExternalRefresher.refresh]), so
      *  unlike that silent background pass, this one is guarded against overlapping with another scan of
      *  the same account, shows a spinner on the account row for as long as it runs (see
      *  [scanningAccounts]), and reports what it found once done, the same way other user-triggered
@@ -1559,32 +1559,28 @@ class ExternalAppsViewModel @Inject constructor(
 
     private val _isRefreshing = MutableStateFlow(false)
 
-    /** True while a [refresh] pass is querying the providers. The app list's sync strip reads this
+    /** True while a [ExternalRefresher.refresh] pass is querying the providers. The app list's sync strip reads this
      *  alongside the repository sync, so one press of the toolbar's refresh shows one progress line that
      *  lasts until both halves are done instead of ending when the faster of the two does. */
     val isRefreshing: StateFlow<Boolean> = _isRefreshing
 
-    /** The in-flight [refresh] pass, so a forced one can't start a second concurrent scan of every
+    /** The in-flight [ExternalRefresher.refresh] pass, so a forced one can't start a second concurrent scan of every
      *  source: that would double the API cost and let whichever pass finished first clear
      *  [isRefreshing] while the other was still running. */
     private var refreshJob: Job? = null
 
-    /** Screen-entry (and refresh-button) trigger for [ExternalRefresher.refresh], which is where the
-     *  actual work and its throttle live so the scheduled background check can run the very same pass.
-     *  This only adds what the UI needs on top: [isRefreshing], which stays off while there is no
-     *  switched-on source to check (see [ExternalRefresher.hasSourcesToCheck]), and a guard against a
-     *  forced pass starting while one is already in flight. */
-    fun refresh(force: Boolean = false) {
+    /** Import is explicit. Ordinary navigation must never start a provider scan. */
+    private fun refreshAfterImport() {
         if (refreshJob?.isActive == true) return
         val job = viewModelScope.launch {
             _isRefreshing.value = externalRefresher.hasSourcesToCheck()
-            externalRefresher.refresh(force)
+            externalRefresher.refresh(force = true)
         }
         refreshJob = job
         job.invokeOnCompletion { _isRefreshing.value = false }
     }
 
-    /** Stops the [refresh] pass in flight, if any (the header's sync bar, tapped twice). */
+    /** Stops the [ExternalRefresher.refresh] pass in flight, if any (the header's sync bar, tapped twice). */
     fun cancelRefresh() {
         refreshJob?.cancel()
     }
@@ -1592,7 +1588,10 @@ class ExternalAppsViewModel @Inject constructor(
     /** Enables or disables a source — like toggling an F-Droid repo. Disabled sources are hidden
      *  from the External tab and the Updates tab, and skipped when checking for new releases. */
     fun setSourceEnabled(app: ExternalApp, enabled: Boolean) {
-        viewModelScope.launch { repository.updateApp(app.key) { it.copy(enabled = enabled) } }
+        viewModelScope.launch {
+            repository.updateApp(app.key) { it.copy(enabled = enabled) }
+            if (enabled) externalRefresher.initializeSources(setOf(app.key))
+        }
     }
 
     /** Adds every source an Obtainium export follows that Omnify can follow too (see
@@ -1622,7 +1621,7 @@ class ExternalAppsViewModel @Inject constructor(
                 ),
                 long = true,
             )
-            if (added.isNotEmpty()) refresh(force = true)
+            if (added.isNotEmpty()) refreshAfterImport()
         }
     }
 
@@ -1751,7 +1750,7 @@ class ExternalAppsViewModel @Inject constructor(
     /**
      * Makes sure [key]'s app knows the package id it installs under, so an app already on the device — no
      * matter which channel put it there — is matched as installed. Called from the detail screen on open,
-     * directly (not via the throttled [refresh]), so it always runs the first time a source is viewed.
+     * directly (not via the throttled [ExternalRefresher.refresh]), so it always runs the first time a source is viewed.
      *
      * Runs at most once per app per session. It runs when the stored id is missing OR when the stored id
      * isn't actually installed — the latter matters because an earlier build.gradle guess can persist a

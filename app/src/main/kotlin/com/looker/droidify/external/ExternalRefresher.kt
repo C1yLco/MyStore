@@ -50,14 +50,19 @@ class ExternalRefresher @Inject constructor(
     private val settingsRepository: SettingsRepository,
 ) {
 
-    /** Serialises refreshes: the screen-entry one and the scheduled one can otherwise overlap, and two
-     *  passes writing the same records would each re-read a snapshot the other has already superseded. */
+    /** Serialize explicit source initialization with full checks. */
     private val mutex = Mutex()
 
-    /** When the last refresh ran (elapsedRealtime), throttling the per-screen-entry ones. Process-wide,
-     *  because this object is: the ViewModel is obtained with `hiltViewModel()` inside each navigation
-     *  destination, so the app list and every detail screen get their own instance, and a per-instance
-     *  timer would start back at zero on every single screen open. */
+    /** Only check newly selected sources; this does not count as a full check. */
+    suspend fun initializeSources(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        mutex.withLock {
+            repository.getApps().filter { it.enabled && it.key in keys }.forEach { app ->
+                checkSource { refreshOne(app) }
+            }
+        }
+    }
+
     private var lastRefreshAt: Long? = null
 
     /**
@@ -71,20 +76,9 @@ class ExternalRefresher @Inject constructor(
      * *before* the user ever opts in, so a still-disabled source deserves its real icon too. It's
      * genuinely one-time per repo either way (the `*Checked` flags below), so it adds no ongoing cost.
      *
-     * [force] is the user having asked, through the app list's refresh button. The throttle exists to
-     * stop merely walking into a screen from spending the provider's rate limit, not to refuse someone
-     * who pressed the button: without bypassing it, that button did visibly nothing for external sources
-     * within ten minutes of the last screen entry, which is most of the time.
-     *
-     * The list is read straight from the repository, never from a shared state flow: those start on an
-     * `emptyList()` placeholder, so at the moment this runs from a screen that has just composed it
-     * hasn't emitted yet and the loop below would iterate nothing, silently skipping every source while
-     * arming the throttle all the same.
+     * Explicit checks bypass the short throttle shared by overlapping automatic jobs.
      */
     suspend fun refresh(force: Boolean = false) {
-        // Throttle checked under the lock, not before it: the screen-entry pass and the scheduled one can
-        // arrive together, and testing outside would let both pass while neither had run yet, so the
-        // second would go on to repeat the whole scan the moment the first released the lock.
         mutex.withLock {
             if (!force && refreshTooSoon(lastRefreshAt, SystemClock.elapsedRealtime())) return
             val tracked = repository.getApps()

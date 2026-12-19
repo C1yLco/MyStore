@@ -26,9 +26,8 @@ class UpdateCheckHistory @Inject constructor(@ApplicationContext context: Contex
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isCatchUpDue(settings: Settings): Boolean =
-        settings.autoSync != AutoSync.NEVER &&
-            isCheckDue(prefs.time(KEY_LAST_CHECK), settings.syncInterval, System.currentTimeMillis())
+    fun isAutomaticCheckDue(settings: Settings): Boolean =
+        isAutomaticCheckDue(settings.autoSync, prefs.time(KEY_LAST_CHECK), settings.syncInterval, System.currentTimeMillis())
 
     /** When the last check finished, as it changes; null while none has. */
     val lastCheck: Flow<Long?> = callbackFlow {
@@ -91,6 +90,9 @@ class UpdateCheckHistory @Inject constructor(@ApplicationContext context: Contex
         const val KEY_ACTIVITY_WARNING_DISMISSED = "activity_warning_dismissed"
     }
 }
+
+internal fun isAutomaticCheckDue(mode: AutoSync, lastCheck: Long?, interval: Duration, now: Long): Boolean =
+    mode != AutoSync.NEVER && isCheckDue(lastCheck, interval, now)
 
 /** Whether a check is owed: one has never finished here, or the last is at least [interval] old. */
 internal fun isCheckDue(lastCheck: Long?, interval: Duration, now: Long): Boolean =

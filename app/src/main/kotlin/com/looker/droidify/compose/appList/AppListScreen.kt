@@ -388,14 +388,11 @@ fun AppListScreen(
     // would misread an external refresh as the catalogue still being empty. Only the thin progress
     // line, which stands for "a refresh is running", takes both.
     val isRefreshingExternal by externalViewModel.isRefreshing.collectAsStateWithLifecycle()
-    // External-repo updates surface in the Updates tab too (no difference from F-Droid repos), so we
-    // refresh release tags on screen entry — not only when the External tab is open.
-    // A cancelled predictive back must not launch work in the longer-lived ViewModel.
+    // Screen entry only reconciles local installs. SyncWorker owns update checks.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState = lifecycle.currentStateAsState()
     LaunchedEffect(lifecycle) {
         lifecycle.currentStateFlow.first { it == Lifecycle.State.RESUMED }
-        externalViewModel.refresh()
         externalViewModel.refreshInstalled()
     }
     // The worker owns both halves, including the forced external check.

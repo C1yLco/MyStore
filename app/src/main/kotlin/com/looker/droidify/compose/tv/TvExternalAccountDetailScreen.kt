@@ -51,7 +51,6 @@ fun TvExternalAccountDetailScreen(
 
     BackHandler { onBackClick() }
     LaunchedEffect(Unit) {
-        viewModel.refresh()
         viewModel.refreshInstalled()
     }
 

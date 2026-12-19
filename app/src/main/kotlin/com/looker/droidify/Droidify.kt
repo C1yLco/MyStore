@@ -174,8 +174,10 @@ class Droidify : Application(), SingletonImageLoader.Factory, Configuration.Prov
     }
 
     private fun updateSyncJob(force: Boolean, autoSync: AutoSync, interval: Duration) {
+        // A queued catch-up may still carry the previous network or charging constraints.
+        if (force || autoSync == AutoSync.NEVER) SyncWorker.cancelCatchUp(this)
         if (autoSync == AutoSync.NEVER) {
-            SyncWorker.cancelAll(this)
+            SyncWorker.cancelPeriodic(this)
             return
         }
         // Auto-sync runs through the single data layer (SyncWorker -> RepoRepository -> Room), the

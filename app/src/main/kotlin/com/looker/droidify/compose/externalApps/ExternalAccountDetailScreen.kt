@@ -87,9 +87,7 @@ fun ExternalAccountDetailScreen(
     val descriptionTranslation by viewModel.accountDescriptionTranslation.collectAsStateWithLifecycle()
     val installedKeys by viewModel.installedKeys.collectAsStateWithLifecycle()
 
-    // Keep release tags / install state current on entry, exactly like the app detail screen.
     LaunchedEffect(Unit) {
-        viewModel.refresh()
         viewModel.refreshInstalled()
     }
 

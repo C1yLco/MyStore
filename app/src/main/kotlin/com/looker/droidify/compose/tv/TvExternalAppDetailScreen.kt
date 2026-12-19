@@ -124,7 +124,6 @@ fun TvExternalAppDetailScreen(
     BackHandler { onBackClick() }
 
     LaunchedEffect(Unit) {
-        viewModel.refresh()
         viewModel.reconcileInstalledLabels(appKey)
     }
     // Re-read install state on resume — notably returning from the system uninstall dialog — so the

@@ -69,9 +69,12 @@ class SyncWorker @AssistedInject constructor(
             "worker start: ${trigger ?: "launch"} sync, repo=${repoId ?: "all"}, " +
                 "attempt ${runAttemptCount + 1}",
         )
-        // A catch-up can wait a long while for its connection, and another check may have run by then.
-        if (trigger == TRIGGER_CATCH_UP && !updateCheckHistory.isCatchUpDue(settingsRepository.getInitial())) {
-            return@withContext Result.success()
+        // Periodic work can follow a manual check or a catch-up too closely. Recheck at execution.
+        if (trigger == TRIGGER_CATCH_UP || trigger == TRIGGER_PERIODIC) {
+            if (!updateCheckHistory.isAutomaticCheckDue(settingsRepository.getInitial())) {
+                if (trigger == TRIGGER_PERIODIC) updateCheckHistory.backgroundRan()
+                return@withContext Result.success()
+            }
         }
         try {
             val success = if (repoId != null) {
@@ -328,21 +331,14 @@ class SyncWorker @AssistedInject constructor(
             enqueueUserSync(context, repoId)
         }
 
-        /**
-         * The check made when the app is opened, which also makes up for a scheduled one that never came,
-         * all a phone that stops Omnify in the background leaves to go on. On any connection, like a
-         * sync the user presses for: they are in front of the app and expect it to be up to date, and
-         * waiting for Wi-Fi left the repositories unchecked while the header showed the external
-         * sources being refreshed. Kept out of the user's queue: [isSyncScheduled] would show it as a
-         * sync under way for as long as it waits.
-         */
-        fun enqueueCatchUp(context: Context) {
+        /** Foreground catch-up is automatic, not a user request. */
+        fun enqueueCatchUp(context: Context, autoSync: AutoSync) {
             WorkManager
                 .getInstance(context)
                 .enqueueUniqueWork(
                     uniqueWorkName = CATCH_UP_WORK_NAME,
                     existingWorkPolicy = ExistingWorkPolicy.KEEP,
-                    request = oneTimeRequest(TRIGGER_CATCH_UP, userSyncConstraints),
+                    request = oneTimeRequest(TRIGGER_CATCH_UP, autoSync.workConstraints()),
                 )
         }
 
@@ -361,6 +357,7 @@ class SyncWorker @AssistedInject constructor(
             autoSync: AutoSync,
             existing: ExistingPeriodicWorkPolicy,
         ) {
+            if (autoSync == AutoSync.NEVER) return
             val data = Data.Builder()
                 .putString(KEY_TRIGGER, TRIGGER_PERIODIC)
                 .build()
@@ -408,10 +405,12 @@ class SyncWorker @AssistedInject constructor(
             }
         }
 
-        fun cancelAll(context: Context) {
+        fun cancelPeriodic(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(TAG)
-            WorkManager.getInstance(context).cancelAllWorkByTag(TAG)
-            Log.i(TAG, "All sync work cancelled")
+        }
+
+        fun cancelCatchUp(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(CATCH_UP_WORK_NAME)
         }
 
         /**
