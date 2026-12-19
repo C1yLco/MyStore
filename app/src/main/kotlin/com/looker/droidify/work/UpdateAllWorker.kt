@@ -169,7 +169,16 @@ class UpdateAllWorker @AssistedInject constructor(
     /** This run's batch, as [BatchUpdateProgress.start] named it. */
     private var batch = 0
 
-    private val origin get() = if (AUTO_TAG in tags) BatchOrigin.AUTOMATIC else BatchOrigin.MANUAL
+    private val origin by lazy {
+        when {
+            AUTO_TAG in tags -> BatchOrigin.AUTOMATIC
+            // Before v1.4 both origins used inline arrays. Respect opt-out for ambiguous jobs,
+            // but never expand their explicit selection into a full automatic run.
+            inputData.getStringArray(KEY_PACKAGES) != null ||
+                inputData.getStringArray(KEY_EXTERNAL_KEYS) != null -> BatchOrigin.LEGACY
+            else -> BatchOrigin.MANUAL
+        }
+    }
 
     private suspend fun permitted(): Boolean = !isStopped &&
         (origin == BatchOrigin.MANUAL || origin.allowed(settings.getInitial().autoUpdate))
