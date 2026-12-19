@@ -374,7 +374,7 @@ class PreferenceSettingsRepository(
         }.getOrDefault(defaultBackgroundStyle)
         val autoUpdate = preferences[AUTO_UPDATE] ?: false
         val autoSync = AutoSync.valueOf(preferences[AUTO_SYNC] ?: AutoSync.WIFI_ONLY.name)
-        val syncInterval = preferences[SYNC_INTERVAL]?.hours ?: 12L.hours
+        val syncInterval = preferences[SYNC_INTERVAL]?.hours ?: 3L.hours
         val sortOrder = SortOrder.valueOf(preferences[SORT_ORDER] ?: SortOrder.UPDATED.name)
         val type = ProxyType.valueOf(preferences[PROXY_TYPE] ?: ProxyType.DIRECT.name)
         val host = preferences[PROXY_HOST] ?: "localhost"

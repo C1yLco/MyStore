@@ -2,7 +2,6 @@ package com.looker.droidify.compose.externalApps
 
 import android.content.Context
 import android.os.Build
-import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -35,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,12 +64,8 @@ import com.looker.droidify.external.selectApkAsset
 import com.looker.droidify.network.DataSize
 import com.looker.droidify.utility.apk.ApkBinaryManifest
 import com.looker.droidify.utility.common.sdkLabel
+import com.looker.droidify.compose.appDetail.components.formatDate
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Date
 
 /** What a [ReleaseVersionItem] shows about [release], worked out once per release rather than on every
  *  recomposition of the list: the APK this device would get from it (one [selectApkAsset] pick shared by
@@ -276,7 +270,7 @@ fun ReleaseVersionItem(
                         Column(horizontalAlignment = Alignment.End) {
                             if (apkDate != null) {
                                 val context = LocalContext.current
-                                val date = remember(apkDate) { formatReleaseDate(context, apkDate) }
+                                val date = formatReleaseDate(context, apkDate)
                                 if (date != null) {
                                     Text(
                                         text = date,
@@ -488,13 +482,7 @@ private fun apkVariantNote(variant: ApkVariant, anyAbi: Boolean): String? = when
  *  from a repo or a tracked GitHub/Codeberg source. Null on anything that fails to parse rather than
  *  showing a raw timestamp or crashing. */
 private fun formatReleaseDate(context: Context, iso: String): String? {
-    val instant = runCatching { Instant.parse(iso) }.getOrNull() ?: return null
-    val dateTime = LocalDateTime.ofInstant(instant, ZoneOffset.UTC)
-    return try {
-        dateTime.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
-    } catch (_: Exception) {
-        DateFormat.getDateFormat(context).format(Date.from(instant))
-    }
+    return runCatching { formatDate(context, Instant.parse(iso).toEpochMilli()) }.getOrNull()
 }
 
 /** Marks a pre-release, in the version list and on the app's card when it is the version offered.
