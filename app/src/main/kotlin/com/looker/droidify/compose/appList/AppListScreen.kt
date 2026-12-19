@@ -72,7 +72,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1214,7 +1214,7 @@ fun AppListScreen(
                                 .padding(vertical = 48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularWavyProgressIndicator()
+                            CircularProgressIndicator()
                         }
                     }
                 }
@@ -1326,7 +1326,7 @@ fun AppListScreen(
                                     .padding(vertical = 48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularWavyProgressIndicator()
+                                CircularProgressIndicator()
                             }
                         }
                     }
@@ -1722,7 +1722,7 @@ private fun OmnifyLogoBadge() {
 
 /**
  * Full-screen state shown on first launch while the catalogue is being fetched — mirrors F-Droid: a
- * centred label above the Material 3 expressive wavy loading indicator (themed with the app's accent),
+ * centred label above the Material 3 loading indicator (themed with the app's accent),
  * instead of an empty grid.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -1751,7 +1751,7 @@ private fun RepoFetchingState(modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        CircularWavyProgressIndicator(
+        CircularProgressIndicator(
             modifier = Modifier.size(64.dp),
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1883,7 +1883,7 @@ internal fun UpdateAllButton(
             // run; indeterminate otherwise, which is what it always was.
             val trackColor = onAccent.copy(alpha = PROGRESS_TRACK_ALPHA)
             if (batch != null) {
-                CircularWavyProgressIndicator(
+                CircularProgressIndicator(
                     progress = { batch.overallFraction },
                     color = onAccent,
                     trackColor = trackColor,
@@ -1891,7 +1891,7 @@ internal fun UpdateAllButton(
                     modifier = Modifier.size(20.dp).graphicsLayer(),
                 )
             } else {
-                CircularWavyProgressIndicator(
+                CircularProgressIndicator(
                     color = onAccent,
                     trackColor = trackColor,
                     modifier = Modifier.size(20.dp).graphicsLayer(),

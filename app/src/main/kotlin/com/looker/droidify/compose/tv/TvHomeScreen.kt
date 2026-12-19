@@ -58,7 +58,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -660,7 +660,7 @@ fun TvHomeScreen(
 private fun TvNavRail(
     section: TvSection,
     updatesCount: Int,
-    // Drives the sync button's own label: the wordmark "Synchroniser" swaps for a wavy progress bar
+    // Drives the sync button's own label: the wordmark "Synchroniser" swaps for a progress bar
     // while true (see the TvRailButton call below), the icon is untouched either way.
     syncing: Boolean,
     // How far the whole synchronisation has come, shown beside the bar and with it only.
@@ -1636,7 +1636,7 @@ private fun TvLoading() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularWavyProgressIndicator(
+        CircularProgressIndicator(
             color = MaterialTheme.colorScheme.primary,
             // Track (the not-yet-filled arc) follows the same accent hue, just faded, instead of the
             // default green so it matches the filled part whatever the accent colour is.

@@ -48,12 +48,11 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -956,7 +955,7 @@ private fun RepoItem(
         // banner, so enabling several repos in quick succession shows each one's own status.
         if (isSyncing) {
             // Its own layer, so its every frame doesn't draw again what it sits in (see LoadingBar).
-            LinearWavyProgressIndicator(
+            LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -1204,7 +1203,7 @@ private fun ExternalAccountItem(
                 val isFirstScan = account.enabled && appCount == 0 && account.lastScan == 0L
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isFirstScan || isScanning) {
-                        CircularWavyProgressIndicator(modifier = Modifier.size(12.dp).graphicsLayer())
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(12.dp).graphicsLayer())
                         Spacer(modifier = Modifier.size(6.dp))
                     }
                     val status = when {
@@ -1516,7 +1515,7 @@ internal fun AddExternalSourceDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CircularWavyProgressIndicator()
+                    CircularProgressIndicator()
                     Text(
                         text = stringResource(R.string.external_adding),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1696,7 +1695,7 @@ internal fun AddExternalAccountDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CircularWavyProgressIndicator()
+                    CircularProgressIndicator()
                     Text(
                         text = stringResource(R.string.external_account_adding),
                         style = MaterialTheme.typography.bodyMedium,

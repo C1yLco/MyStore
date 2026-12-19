@@ -33,7 +33,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -579,7 +579,7 @@ private fun RepoAppsContent(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularWavyProgressIndicator()
+                CircularProgressIndicator()
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.syncing),
@@ -676,7 +676,7 @@ internal fun InstallAllButton(
     }
     val content: @Composable RowScope.() -> Unit = {
         if (isInstalling) {
-            CircularWavyProgressIndicator(modifier = Modifier.size(20.dp))
+            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
         } else {
             Icon(imageVector = Icons.Filled.Download, contentDescription = null)
         }

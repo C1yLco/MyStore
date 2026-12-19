@@ -28,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
  * The wordmark is revealed and erased with a hand-drawn horizontal mask ([drawWithContent] +
  * [clipRect]) bound to its own [AnimatedVisibility] transition, not [expandHorizontally]/
  * [shrinkHorizontally] or any other [Alignment]-driven transition: those resize the composable's own
- * layout width over the course of the animation, which is fine for the wavy bar below (nothing to
+ * layout width over the course of the animation, which is fine for the bar below (nothing to
  * misalign) but would make the wordmark's text reflow/re-measure mid-reveal. Its AnimatedVisibility
  * instead uses [EnterTransition.None]/[ExitTransition.None], so the Text is measured and placed at
  * its final size for the transition's whole duration; only the pixels the mask lets through change,
@@ -73,16 +73,16 @@ import kotlinx.coroutines.delay
  * first). Leaving, the clip's LEFT edge runs 0 -> size.width, erasing left to right too, not the
  * mirror image a size-based shrink would give it. Both progresses come from `transition.animateFloat`
  * (this AnimatedVisibility's own transition), not an independent `animateFloatAsState`, so they're
- * torn down the moment the Text itself is, same as the wavy bar's still-built-in transitions below,
+ * torn down the moment the Text itself is, same as the bar's still-built-in transitions below,
  * and are always in absolute local pixels, never `Alignment.Start`/`End`, so the sweep direction is
  * identical whatever the layout direction resolves to.
  *
- * The wavy bar keeps its original matched expandHorizontally(Start)/shrinkHorizontally(End) pair
+ * The bar keeps its original matched expandHorizontally(Start)/shrinkHorizontally(End) pair
  * (mirrors the home's search field reveal), which already reads correctly and isn't part of this.
  *
  * Two separate [AnimatedVisibility]s rather than one [AnimatedContent], since the latter's own
  * container-size reconciliation between a short wordmark and a bar filling the whole row fought the
- * per-content transitions instead of leaving them alone, and it also stops the wavy bar's own
+ * per-content transitions instead of leaving them alone, and it also stops the bar's own
  * animation the moment it finishes leaving instead of running it forever off-screen. Replaces the old
  * strip that used to sit under the tabs and cost the app list real height for every sync; the action
  * buttons beside the title live in a separate TopAppBar slot, so they never move.
@@ -169,7 +169,7 @@ fun HeaderTitleOrSync(
                 if (isCancelled) {
                     SyncCancelled()
                 } else {
-                    // The same wavy bar shown while an app installs, so the two read as the same kind of
+                    // The same bar shown while an app installs, so the two read as the same kind of
                     // work. Fills the width the caller's weight(1f) hands this composable (see the title
                     // block above), so it reaches to (almost) the action buttons on any screen size
                     // instead of a fixed dp guess that undershoots a wide bar and risks overflowing a
@@ -178,9 +178,9 @@ fun HeaderTitleOrSync(
                         val bar = Modifier.weight(1f).graphicsLayer().semantics { contentDescription = syncingLabel }
                         val tint = LocalOnAccentBarColor.current
                         if (syncFraction == null) {
-                            LinearWavyProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
+                            LinearProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
                         } else {
-                            LinearWavyProgressIndicator(
+                            LinearProgressIndicator(
                                 progress = { syncFraction },
                                 modifier = bar,
                                 color = tint,

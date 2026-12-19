@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -281,7 +281,7 @@ internal fun TvRailButton(
 
 /**
  * The sidebar's sync button: the catalogue's and the external sources' sync, as the phone's header runs
- * it. While [syncing], its percentage ([syncFraction]) takes the icon's place and a wavy bar its label,
+ * it. While [syncing], its percentage ([syncFraction]) takes the icon's place and a bar its label,
  * and pressing it twice in a row stops the sync ([onCancel]), as tapping the phone's bar twice does: a
  * single press then does nothing, rather than asking for a sync already running. "Cancelled" stands in
  * the label for a moment after.
@@ -324,9 +324,9 @@ internal fun TvRailSyncButton(
                     val bar = Modifier.width(80.dp).graphicsLayer()
                     val tint = LocalContentColor.current
                     if (syncFraction == null) {
-                        LinearWavyProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
+                        LinearProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
                     } else {
-                        LinearWavyProgressIndicator(
+                        LinearProgressIndicator(
                             progress = { syncFraction },
                             modifier = bar,
                             color = tint,

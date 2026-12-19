@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,8 +73,8 @@ private const val ACTION_FADE_OUT_MS = 90
 private const val ACTION_FADE_IN_MS = 210
 
 /**
- * Live download progress: a wavy linear bar — determinate, filling as the download advances — under
- * "12.3 MB / 45.6 MB · 2.3 MB/s · 56 %", with a Cancel button. Falls back to an indeterminate wavy bar
+ * Live download progress: a linear bar — determinate, filling as the download advances — under
+ * "12.3 MB / 45.6 MB · 2.3 MB/s · 56 %", with a Cancel button. Falls back to an indeterminate bar
  * when the server doesn't report a total. Shared by the app-detail screen and the external-apps cards
  * so both show identical progress.
  */
@@ -132,9 +132,9 @@ fun DownloadProgressRow(
         }
         val fraction = status.fraction
         if (fraction != null) {
-            DownloadWavyProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            DownloadProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         } else {
-            DownloadWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+            DownloadProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -169,7 +169,7 @@ fun InstallingRow(
                 Text(stringResource(R.string.cancel))
             }
         }
-        DownloadWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        DownloadProgressIndicator(modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -222,20 +222,16 @@ fun CompactInstallProgressRow(
             }
         }
         val fraction = status?.fraction
-        // No explicit height here (unlike the rest of this compact row): LinearWavyProgressIndicator
-        // draws its wave motion within its own default-sized bounds, and constraining it to a slim
-        // 4.dp — squeezed down to fit this row — clipped the wave peaks, leaving what looked like a
-        // flat bar instead of the same "zigouigoui" motion DownloadProgressRow/InstallingRow show.
         if (fraction != null) {
-            DownloadWavyProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            DownloadProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         } else {
-            DownloadWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+            DownloadProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
     }
 }
 
 /**
- * [LinearWavyProgressIndicator] with an explicit, neutral track colour instead of the default container
+ * [LinearProgressIndicator] with an explicit, neutral track colour instead of the default container
  * role: that role reads the same raw-vivid colour as the indicator itself when ScopedAccentColor's
  * icon-matching mode is on (see Theme.kt's withVividAccent), making the track and the indicator
  * indistinguishable. A plain surface tone keeps the track visible in every mode and scope. Determinate
@@ -243,11 +239,11 @@ fun CompactInstallProgressRow(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DownloadWavyProgressIndicator(modifier: Modifier = Modifier, progress: (() -> Float)? = null) {
+private fun DownloadProgressIndicator(modifier: Modifier = Modifier, progress: (() -> Float)? = null) {
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     // Its own layer, so its every frame doesn't draw again what it sits in (see LoadingBar).
     if (progress != null) {
-        LinearWavyProgressIndicator(progress = progress, trackColor = trackColor, modifier = modifier.graphicsLayer())
+        LinearProgressIndicator(progress = progress, trackColor = trackColor, modifier = modifier.graphicsLayer())
     } else {
         LoadingBar(modifier = modifier)
     }
