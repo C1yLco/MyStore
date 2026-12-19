@@ -236,16 +236,17 @@ class ExternalRefresher @Inject constructor(
             // silently overwrite that fresh install state with the old pre-install values, flashing the
             // Update button back on right after it correctly switched to Launch.
             repository.updateApp(app.key) { current ->
+                if (!current.acceptsLookupFrom(tracked)) return@updateApp current
                 current.copy(
                     packageName = current.packageName ?: packageId,
-                    label = if (resolvedLabel != app.label) resolvedLabel else current.label,
+                    label = if (!current.nameOverridden && current.label == app.label) resolvedLabel else current.label,
                     latestTag = tag,
                     latestApkToken = token,
                     latestApkName = apkName,
                     latestApkSize = apkSize,
                     latestApkUrl = apkUrl,
                     latestReleaseAt = releaseAt,
-                    repoIconUrl = repoIcon,
+                    repoIconUrl = if (current.iconOverridden) current.repoIconUrl else repoIcon,
                     iconChecked = current.iconChecked || (needsIcon && scanned),
                     adaptiveIconChecked = current.adaptiveIconChecked ||
                         (needsAdaptiveIcon && meta?.adaptiveIconSettled == true),

@@ -212,7 +212,6 @@ class ExternalInstaller @Inject constructor(
         val terminal = installManager.awaitInstall(PackageName(packageName))
         DiagnosticLog.log("External install: Android reports $terminal")
         if (terminal != InstallState.Installed) return
-        val current = repository.getApps().firstOrNull { it.key == key } ?: return
         val versionName = refresher.installedVersionName(packageName)
         // What this install leaves on record. An update wrongly offered straight after one is these
         // three not lining up with the latest* half logged by the refresher, and the absence of this
@@ -220,14 +219,14 @@ class ExternalInstaller @Inject constructor(
         if (BuildConfig.TRACES) {
             Log.d(TAG, "installed $key: tag=$tag token=$token version=$versionName")
         }
-        repository.replaceApp(
+        repository.updateApp(key) { current ->
             current.copy(
                 packageName = packageName,
                 installedTag = tag,
                 installedApkToken = token,
                 installedVersionName = versionName,
-            ),
-        )
+            )
+        }
     }
 }
 

@@ -570,3 +570,9 @@ object StoredExternalAppSerializer : JsonTransformingSerializer<ExternalApp>(Ext
         return JsonObject(this + ("versionIncludeFilter" to JsonPrimitive(keyword)))
     }
 }
+
+/** A lookup started before a filter edit or a newer offer must not publish its old result. */
+internal fun ExternalApp.acceptsLookupFrom(source: ExternalApp): Boolean =
+    key == source.key && apkFilter == source.apkFilter && prereleases == source.prereleases &&
+        versionIncludeFilter == source.versionIncludeFilter && versionExcludeFilter == source.versionExcludeFilter &&
+        latestTag == source.latestTag && latestApkToken == source.latestApkToken && latestApkUrl == source.latestApkUrl

@@ -100,9 +100,6 @@ class ExternalAppRepository @Inject constructor(
         }
     }
 
-    /** Replace only a still-tracked source. A delayed download must never recreate a moved key. */
-    suspend fun replaceApp(app: ExternalApp) = updateApp(app.key) { app }
-
     /** A null result means another entry owns the destination. Check and replace under one lock. */
     internal suspend fun moveApp(key: String, ref: ExternalSourceRef): ExternalApp? = mutex.withLock {
         ensureLoadedInternal()
@@ -136,14 +133,21 @@ class ExternalAppRepository @Inject constructor(
 
     /** Replaces the source [key] with what [transform] makes of it, in one write; nothing once it is gone. */
     suspend fun updateApp(key: String, transform: (ExternalApp) -> ExternalApp) {
+        editApp(key, transform)
+    }
+
+    internal suspend fun editApp(key: String, transform: (ExternalApp) -> ExternalApp): ExternalApp? =
         mutex.withLock {
             ensureLoadedInternal()
-            if (_apps.value.none { it.key == key }) return
-            val updated = _apps.value.map { if (it.key == key) transform(it) else it }
-            saveToFile(updated)
-            _apps.value = updated
+            val current = _apps.value.firstOrNull { it.key == key } ?: return@withLock null
+            val edited = transform(current)
+            if (edited != current) {
+                val updated = _apps.value.map { if (it.key == key) edited else it }
+                saveToFile(updated)
+                _apps.value = updated
+            }
+            edited
         }
-    }
 
     /** Gives every source the pre-release choice [mode], in one write. */
     suspend fun setPrereleasesOfAll(mode: PrereleaseMode) {
