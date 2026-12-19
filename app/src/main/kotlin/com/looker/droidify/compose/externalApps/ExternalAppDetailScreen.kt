@@ -249,7 +249,6 @@ private fun ExternalAppDetailContent(
     )
 
     LaunchedEffect(Unit) {
-        viewModel.refresh()
         viewModel.reconcileInstalledLabels(appKey)
     }
     // Re-query install state on every resume — in particular when returning from the system uninstall

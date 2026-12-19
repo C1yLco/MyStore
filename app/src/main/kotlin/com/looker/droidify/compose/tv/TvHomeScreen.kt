@@ -299,7 +299,6 @@ fun TvHomeScreen(
     val tvSyncing = (isSyncing || isRefreshingExternal) && !catalogLoading
 
     LaunchedEffect(Unit) {
-        externalViewModel.refresh()
         externalViewModel.refreshInstalled()
     }
     val context = LocalContext.current
