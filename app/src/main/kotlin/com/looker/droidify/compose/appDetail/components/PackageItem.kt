@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,10 +32,6 @@ import com.looker.droidify.compose.components.versionRowColor
 import com.looker.droidify.data.model.Package
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.utility.common.sdkName
-import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
 fun PackageItem(
@@ -137,7 +132,7 @@ fun PackageItem(
             }
             Column(horizontalAlignment = Alignment.End) {
                 val context = LocalContext.current
-                val date = remember { formatDate(context, item.added) }
+                val date = formatDate(context, item.added)
                 Text(
                     text = date,
                     style = MaterialTheme.typography.bodyMedium,
@@ -155,10 +150,7 @@ fun PackageItem(
 }
 
 internal fun formatDate(context: Context, instant: Long): String {
-    val dateTime = LocalDateTime.ofEpochSecond(instant / 1000, 0, ZoneOffset.UTC)
-    return try {
-        dateTime.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
-    } catch (_: Exception) {
-        DateFormat.getDateFormat(context).format(instant)
-    }
+    val date = DateFormat.getDateFormat(context).format(instant)
+    val time = DateFormat.getTimeFormat(context).format(instant)
+    return "$date $time"
 }
