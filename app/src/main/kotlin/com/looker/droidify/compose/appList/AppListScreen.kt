@@ -461,6 +461,24 @@ fun AppListScreen(
         installedCatalogueApps, externallyInstalled, searchedInstalledExternal.size,
         if (showDeviceApps) deviceApps.size else 0, sourceFilter,
     )
+    // Concrete source name for each installed package, used by the tile badges so every app shows
+    // where it actually came from: the F-Droid repository for catalogue rows, the tracked project
+    // for external sources. Falls back to the group label when the name is unavailable.
+    val installedSourceNames = remember(installedCatalogueApps, externallyInstalled, externalApps) {
+        buildMap<String, String> {
+            installedCatalogueApps.forEach { app ->
+                val name = app.repoName.trim()
+                if (name.isNotEmpty()) put(app.packageName.name, name)
+            }
+            externalApps.forEach { app ->
+                val pkg = app.packageName ?: return@forEach
+                if (pkg in externallyInstalled) put(pkg, app.sourceDisplayName)
+            }
+        }
+    }
+    val installedSourceOf: (String) -> InstalledSourceInfo = { pkg ->
+        InstalledSourceInfo(externallyInstalled.sourceOf(pkg), installedSourceNames[pkg])
+    }
     val installedTiles = remember(sources.visible) {
         sources.visible.map { Departing(it, leaving = false) }
     }
@@ -1400,7 +1418,7 @@ fun AppListScreen(
                             app = app,
                             isInstalled = app.packageName.name in installedPackages,
                             installedSource = if (tab == AppTab.INSTALLED) {
-                                externallyInstalled.sourceOf(app.packageName.name)
+                                installedSourceOf(app.packageName.name)
                             } else null,
                             // On the Updates tab, ring the tile of the app the "update all" batch is
                             // downloading right now, so progress is visible in real time, and of every app
@@ -1440,7 +1458,7 @@ fun AppListScreen(
                         ExternalAppTile(
                             app = app,
                             isInstalled = true,
-                            installedSource = InstalledSource.EXTERNAL,
+                            installedSource = InstalledSourceInfo(InstalledSource.EXTERNAL, app.sourceDisplayName),
                             onClick = { openExternalApp(app.key) },
                             modifier = Modifier.restoreFocusTarget(
                                 isTelevision && restoreFocusId == "ext:${app.key}",

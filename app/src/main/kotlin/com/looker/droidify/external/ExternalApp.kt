@@ -219,6 +219,11 @@ data class ExternalApp(
      *  "Codeberg" just because it shares the Gitea API. */
     val sourceLabel: String get() = if (host.isEmpty()) provider.label else host
 
+    /** Concrete origin for the installed-source badge: provider plus owner/repo, so two tracked
+     *  GitHub apps don't both just read "GitHub". Uses the instance host in place of the provider
+     *  for self-hosted sources. */
+    val sourceDisplayName: String get() = "$sourceLabel/$owner/$repo"
+
     /** Branchless raw base for fetching the project's files (README, manifest, build files) and for
      *  loading icons. These clients send a non-browser user-agent, which Gitea's API raw endpoint serves
      *  the real file to. No default-branch lookup is needed. */
