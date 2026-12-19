@@ -143,7 +143,7 @@ interface AppDao {
                 WHERE ${chunk.joinToString(" OR ") { "(app.packageName = ? AND app.repoId = ?)" }}
                 GROUP BY app.packageName
                 """.trimIndent(),
-                arrayOf<Any>(*localeArgs(locales, 4), *chunk.flatMap { listOf<Any>(it.key, it.value) }.toTypedArray()),
+                arrayOf<Any>(*localeArgs(locales, 3), *chunk.flatMap { listOf<Any>(it.key, it.value) }.toTypedArray()),
             )
             _rawQueryAppMinimal(query).map { it.toAppMinimal() }
         }
@@ -170,7 +170,7 @@ interface AppDao {
             """.trimIndent(),
             // Explicit Any[] so the mixed String/Int args don't infer a reified intersection type
             // (matches deviceCompatibleVersions' `listOf<Any>(...)`).
-            arrayOf<Any>(*localeArgs(locales, 4), limit),
+            arrayOf<Any>(*localeArgs(locales, 3), limit),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -188,7 +188,7 @@ interface AppDao {
             ${appMinimalSelect("(SELECT * FROM app $filter GROUP BY packageName ORDER BY $column DESC LIMIT $limit) AS app")}
             ORDER BY app.$column DESC
             """.trimIndent(),
-            localeArgs(locales, 4),
+            localeArgs(locales, 3),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -301,7 +301,7 @@ interface AppDao {
             WHERE app.packageName IN ($placeholders)
             GROUP BY app.packageName
             """.trimIndent(),
-            arrayOf(*localeArgs(locales, 4), *packageNames.toTypedArray()),
+            arrayOf(*localeArgs(locales, 3), *packageNames.toTypedArray()),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -383,8 +383,8 @@ interface AppDao {
                 LEFT JOIN localized_app_description AS d_en ON d_en.appId = app.id AND d_en.locale = 'en-US'
                 """.trimIndent(),
             )
-            // For the name, summary, repo name and icon of appMinimalSelect, then the description.
-            args.addAll(localeArgs(locales, 5))
+            // For the name, summary and icon of appMinimalSelect, then the description.
+            args.addAll(localeArgs(locales, 4))
 
             if (sortOrder == SortOrder.SIZE) {
                 append(" LEFT JOIN version ON app.id = version.appId")
@@ -750,7 +750,7 @@ private fun appMinimalSelect(from: String = "app") =
     LEFT JOIN localized_app_name AS n_en ON n_en.appId = app.id AND n_en.locale = 'en-US'
     LEFT JOIN localized_app_summary AS s_loc ON ${bestLocale("localized_app_summary", "s_loc", "app.id")}
     LEFT JOIN localized_app_summary AS s_en ON s_en.appId = app.id AND s_en.locale = 'en-US'
-    LEFT JOIN localized_repo_name AS nr_loc ON ${bestLocale("localized_repo_name", "nr_loc", "repo.id")}
+    LEFT JOIN localized_repo_name AS nr_loc ON ${bestRepoLocale("nr_loc", "repo.id")}
     LEFT JOIN localized_repo_name AS nr_en ON nr_en.repoId = repo.id AND nr_en.locale = 'en-US'
     LEFT JOIN localized_app_icon AS i_loc ON ${bestLocale("localized_app_icon", "i_loc", "app.id")}
     LEFT JOIN localized_app_icon AS i_en ON i_en.appId = app.id AND i_en.locale = 'en-US'
@@ -765,6 +765,13 @@ private fun appMinimalSelect(from: String = "app") =
 private fun bestLocale(table: String, alias: String, appRef: String) =
     "$alias.appId = $appRef AND $alias.locale = (SELECT l.locale FROM $table AS l WHERE l.appId = $appRef " +
         "AND instr(?, ',' || l.locale || ',') > 0 ORDER BY instr(?, ',' || l.locale || ',') LIMIT 1)"
+
+/** Same as [bestLocale] for a row of localized_repo_name, whose key is repoId rather than appId. Its
+ *  locale is the repo's own language, independent of the app locales, so it takes no query arguments. */
+private fun bestRepoLocale(alias: String, repoRef: String) =
+    "$alias.repoId = $repoRef AND $alias.locale = (SELECT l.locale FROM localized_repo_name AS l " +
+        "WHERE l.repoId = $repoRef AND trim(l.name) != '' " +
+        "ORDER BY l.locale = 'en-US' DESC, l.locale LIMIT 1)"
 
 /** The arguments of [joins] [bestLocale] clauses, in order. */
 private fun localeArgs(locales: String, joins: Int): Array<String> = Array(joins * 2) { locales }
