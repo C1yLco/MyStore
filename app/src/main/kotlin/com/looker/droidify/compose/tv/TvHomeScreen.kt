@@ -3,6 +3,7 @@ package com.looker.droidify.compose.tv
 import com.looker.droidify.compose.appList.InstalledBadge
 import com.looker.droidify.compose.appList.InstalledFilters
 import com.looker.droidify.compose.appList.InstalledSource
+import com.looker.droidify.compose.appList.InstalledSourceInfo
 import com.looker.droidify.compose.appList.rememberInstalledSources
 import com.looker.droidify.compose.appList.sourceOf
 import android.app.Activity
@@ -234,6 +235,20 @@ fun TvHomeScreen(
         installedApps, externallyInstalled, installedExternalOnly.size,
         if (showDeviceApps) deviceApps.size else 0, sourceFilter,
     )
+    // Concrete source names for the installed badges: the F-Droid repository of a catalogue row, or
+    // the tracked project of an external source. The group label is the fallback when unnamed.
+    val installedSourceNames = remember(installedApps, installedExternalApps, externallyInstalled) {
+        buildMap<String, String> {
+            installedApps.forEach { app ->
+                val name = app.repoName.trim()
+                if (name.isNotEmpty()) put(app.packageName.name, name)
+            }
+            installedExternalApps.forEach { app ->
+                val pkg = app.packageName ?: return@forEach
+                if (pkg in externallyInstalled) put(pkg, app.sourceDisplayName)
+            }
+        }
+    }
     // Kept here rather than in TvExternalSection: it reads false until its first emission, so collecting
     // it only on entering the section would flash the no-token banner each time.
     val hasGithubToken by externalViewModel.hasGithubToken.collectAsStateWithLifecycle()
@@ -560,6 +575,7 @@ fun TvHomeScreen(
                     apps = sources.visible,
                     header = { InstalledFilters(sources, sourceFilter) { sourceFilter = it } },
                     installedSources = externallyInstalled,
+                    installedSourceNames = installedSourceNames,
                     installedPackages = installedPackages,
                     onAppClick = openInstalled,
                     externalApps = if (sources.showExternal) installedExternalOnly else emptyList(),
@@ -1069,6 +1085,7 @@ private fun TvAppGrid(
     installedPackages: Set<String>,
     onAppClick: (String) -> Unit,
     installedSources: Map<String, String>? = null,
+    installedSourceNames: Map<String, String> = emptyMap(),
     header: (@Composable () -> Unit)? = null,
     // Optional external (GitHub/GitLab) apps laid out after the catalogue ones in the same grid, the
     // way [TvCarousel] already appends them to a row. Used by the Installed and Updates grids, whose two
@@ -1134,7 +1151,9 @@ private fun TvAppGrid(
                         val app = tile.item
                         TvAppCard(
                             name = app.name,
-                            installedSource = installedSources?.sourceOf(app.packageName.name),
+                            installedSource = installedSources?.let {
+                                InstalledSourceInfo(it.sourceOf(app.packageName.name), installedSourceNames[app.packageName.name])
+                            },
                             onClick = { onAppClick(app.packageName.name) },
                             modifier = (
                                 if (animateDepartures) {
@@ -1159,7 +1178,9 @@ private fun TvAppGrid(
                         val app = tile.item
                         TvAppCard(
                             name = app.label,
-                            installedSource = installedSources?.let { InstalledSource.EXTERNAL },
+                            installedSource = installedSources?.let {
+                                InstalledSourceInfo(InstalledSource.EXTERNAL, app.sourceDisplayName)
+                            },
                             onClick = { onExternalAppClick(app.key) },
                             modifier = (
                                 if (animateDepartures) {
@@ -1540,7 +1561,7 @@ internal fun TvAppCard(
     isInstalled: Boolean = false,
     isUpdating: Boolean = false,
     updateFraction: Float? = null,
-    installedSource: InstalledSource? = null,
+    installedSource: InstalledSourceInfo? = null,
     icon: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }

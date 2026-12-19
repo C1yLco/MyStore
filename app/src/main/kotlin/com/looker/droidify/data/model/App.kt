@@ -85,6 +85,9 @@ data class AppMinimal(
     val summary: String?,
     val icon: FilePath?,
     val suggestedVersion: String,
+    /** Name of the repository this row was presented from, for the installed-source badge. Empty for
+     *  rows built outside a repository query (e.g. a persisted TV snapshot). */
+    val repoName: String = "",
 ) {
     val fallbackIcon: FilePath? = icon?.path?.let { current ->
         FilePath(current.substringBeforeLast("/") + "/icon.png")

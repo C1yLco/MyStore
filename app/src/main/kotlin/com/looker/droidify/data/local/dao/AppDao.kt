@@ -96,6 +96,7 @@ interface AppDao {
         val name: String,
         val summary: String?,
         val baseAddress: String,
+        val repoName: String?,
         val iconName: String?,
         val suggestedVersion: String?,
     ) {
@@ -106,6 +107,7 @@ interface AppDao {
             summary = summary?.simplifiedChinese(),
             icon = FilePath(baseAddress, iconName),
             suggestedVersion = suggestedVersion ?: "",
+            repoName = repoName?.simplifiedChinese().orEmpty(),
         )
     }
 
@@ -141,7 +143,7 @@ interface AppDao {
                 WHERE ${chunk.joinToString(" OR ") { "(app.packageName = ? AND app.repoId = ?)" }}
                 GROUP BY app.packageName
                 """.trimIndent(),
-                arrayOf<Any>(*localeArgs(locales, 3), *chunk.flatMap { listOf<Any>(it.key, it.value) }.toTypedArray()),
+                arrayOf<Any>(*localeArgs(locales, 4), *chunk.flatMap { listOf<Any>(it.key, it.value) }.toTypedArray()),
             )
             _rawQueryAppMinimal(query).map { it.toAppMinimal() }
         }
@@ -168,7 +170,7 @@ interface AppDao {
             """.trimIndent(),
             // Explicit Any[] so the mixed String/Int args don't infer a reified intersection type
             // (matches deviceCompatibleVersions' `listOf<Any>(...)`).
-            arrayOf<Any>(*localeArgs(locales, 3), limit),
+            arrayOf<Any>(*localeArgs(locales, 4), limit),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -186,7 +188,7 @@ interface AppDao {
             ${appMinimalSelect("(SELECT * FROM app $filter GROUP BY packageName ORDER BY $column DESC LIMIT $limit) AS app")}
             ORDER BY app.$column DESC
             """.trimIndent(),
-            localeArgs(locales, 3),
+            localeArgs(locales, 4),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -299,7 +301,7 @@ interface AppDao {
             WHERE app.packageName IN ($placeholders)
             GROUP BY app.packageName
             """.trimIndent(),
-            arrayOf(*localeArgs(locales, 3), *packageNames.toTypedArray()),
+            arrayOf(*localeArgs(locales, 4), *packageNames.toTypedArray()),
         )
         return _rawQueryAppMinimal(query).map { it.toAppMinimal() }
     }
@@ -381,8 +383,8 @@ interface AppDao {
                 LEFT JOIN localized_app_description AS d_en ON d_en.appId = app.id AND d_en.locale = 'en-US'
                 """.trimIndent(),
             )
-            // For the name, summary and icon of appMinimalSelect, then the description.
-            args.addAll(localeArgs(locales, 4))
+            // For the name, summary, repo name and icon of appMinimalSelect, then the description.
+            args.addAll(localeArgs(locales, 5))
 
             if (sortOrder == SortOrder.SIZE) {
                 append(" LEFT JOIN version ON app.id = version.appId")
@@ -734,6 +736,7 @@ private fun appMinimalSelect(from: String = "app") =
         COALESCE(n_loc.name, n_en.name, app.packageName) AS name,
         COALESCE(s_loc.summary, s_en.summary) AS summary,
         repo.address AS baseAddress,
+        COALESCE(nr_loc.name, nr_en.name, repo.name) AS repoName,
         COALESCE(i_loc.icon_name, i_en.icon_name) AS iconName,
         (
             SELECT v.versionName FROM version v
@@ -747,6 +750,8 @@ private fun appMinimalSelect(from: String = "app") =
     LEFT JOIN localized_app_name AS n_en ON n_en.appId = app.id AND n_en.locale = 'en-US'
     LEFT JOIN localized_app_summary AS s_loc ON ${bestLocale("localized_app_summary", "s_loc", "app.id")}
     LEFT JOIN localized_app_summary AS s_en ON s_en.appId = app.id AND s_en.locale = 'en-US'
+    LEFT JOIN localized_repo_name AS nr_loc ON ${bestLocale("localized_repo_name", "nr_loc", "repo.id")}
+    LEFT JOIN localized_repo_name AS nr_en ON nr_en.repoId = repo.id AND nr_en.locale = 'en-US'
     LEFT JOIN localized_app_icon AS i_loc ON ${bestLocale("localized_app_icon", "i_loc", "app.id")}
     LEFT JOIN localized_app_icon AS i_en ON i_en.appId = app.id AND i_en.locale = 'en-US'
     """.trimIndent()

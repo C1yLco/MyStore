@@ -1,7 +1,7 @@
 package com.looker.droidify.compose.components
 
 import com.looker.droidify.compose.appList.InstalledBadge
-import com.looker.droidify.compose.appList.InstalledSource
+import com.looker.droidify.compose.appList.InstalledSourceInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,7 +65,7 @@ fun AppTile(
     // "something is happening" and "it is 60 % through". Null keeps the previous indeterminate ring:
     // the size isn't always known, and the install phase has no bytes to count.
     updateFraction: Float? = null,
-    installedSource: InstalledSource? = null,
+    installedSource: InstalledSourceInfo? = null,
     icon: @Composable () -> Unit,
 ) {
     // Android TV: the focused tile scales up inside a green focus box (see below). The scale is applied

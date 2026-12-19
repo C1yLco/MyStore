@@ -20,7 +20,14 @@ import com.looker.droidify.R
 import com.looker.droidify.data.model.AppMinimal
 import com.looker.droidify.compose.components.shrinkToFit
 
+/** The two kinds of installed source, kept as the filter's grouping. The concrete source name is
+ *  carried beside the kind in [InstalledBadge] so each app shows where it actually came from. */
 enum class InstalledSource { FDROID, EXTERNAL }
+
+/** What is drawn on a tile: the category plus the concrete source name (an F-Droid repository, or a
+ *  tracked GitHub/GitLab/Codeberg source). [name] is already a display string; pass null when the
+ *  caller has no concrete source and only the category should be shown. */
+data class InstalledSourceInfo(val kind: InstalledSource, val name: String? = null)
 
 // Use the same package-to-key map as openInstalledApp, even for a catalogue tile.
 internal fun Map<String, String>.sourceOf(pkg: String) =
@@ -87,12 +94,18 @@ internal fun InstalledFilters(
 }
 
 @Composable
-internal fun InstalledBadge(source: InstalledSource) {
+internal fun InstalledBadge(source: InstalledSourceInfo) {
     val colors = MaterialTheme.colorScheme
-    val external = source == InstalledSource.EXTERNAL
+    val external = source.kind == InstalledSource.EXTERNAL
     val style = MaterialTheme.typography.labelSmall
+    // Concrete source name when available; the group label is only a fallback for callers that have
+    // no name to show. It never prefixes the name, so a long repository/source name fits the tile.
+    val concrete = source.name?.trim().orEmpty()
+    val text = concrete.ifEmpty {
+        if (external) stringResource(R.string.installed_source_external_short) else sourceLabel(source.kind)
+    }
     Text(
-        text = if (external) stringResource(R.string.installed_source_external_short) else sourceLabel(source),
+        text = text,
         style = style,
         maxLines = 1,
         autoSize = shrinkToFit(style.fontSize),
