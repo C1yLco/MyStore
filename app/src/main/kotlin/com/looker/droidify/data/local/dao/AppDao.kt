@@ -736,7 +736,7 @@ private fun appMinimalSelect(from: String = "app") =
         COALESCE(n_loc.name, n_en.name, app.packageName) AS name,
         COALESCE(s_loc.summary, s_en.summary) AS summary,
         repo.address AS baseAddress,
-        COALESCE(nr_loc.name, nr_en.name, repo.name) AS repoName,
+        COALESCE(nr_loc.name, nr_en.name) AS repoName,
         COALESCE(i_loc.icon_name, i_en.icon_name) AS iconName,
         (
             SELECT v.versionName FROM version v
@@ -766,12 +766,11 @@ private fun bestLocale(table: String, alias: String, appRef: String) =
     "$alias.appId = $appRef AND $alias.locale = (SELECT l.locale FROM $table AS l WHERE l.appId = $appRef " +
         "AND instr(?, ',' || l.locale || ',') > 0 ORDER BY instr(?, ',' || l.locale || ',') LIMIT 1)"
 
-/** Same as [bestLocale] for a row of localized_repo_name, whose key is repoId rather than appId. Its
- *  locale is the repo's own language, independent of the app locales, so it takes no query arguments. */
+/** The ON clause joining [alias], a row of localized_repo_name, to a repository. The table is keyed by
+ *  repoId rather than appId and its name is a single localized value, so this takes no query arguments. */
 private fun bestRepoLocale(alias: String, repoRef: String) =
     "$alias.repoId = $repoRef AND $alias.locale = (SELECT l.locale FROM localized_repo_name AS l " +
-        "WHERE l.repoId = $repoRef AND trim(l.name) != '' " +
-        "ORDER BY l.locale = 'en-US' DESC, l.locale LIMIT 1)"
+        "WHERE l.repoId = $repoRef AND trim(l.name) != '' ORDER BY l.locale LIMIT 1)"
 
 /** The arguments of [joins] [bestLocale] clauses, in order. */
 private fun localeArgs(locales: String, joins: Int): Array<String> = Array(joins * 2) { locales }
