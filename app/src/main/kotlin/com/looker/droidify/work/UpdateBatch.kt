@@ -6,8 +6,21 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal enum class AutoUpdateAction {
+    CANCEL, KEEP, ENQUEUE;
+
+    companion object {
+        fun from(initial: Boolean, enabled: Boolean): AutoUpdateAction = when {
+            !enabled -> CANCEL
+            initial -> KEEP // Process startup is not an explicit opt-in.
+            else -> ENQUEUE
+        }
+    }
+}
+
 internal enum class BatchOrigin(val policy: ExistingWorkPolicy) {
     MANUAL(ExistingWorkPolicy.REPLACE),
+    LEGACY(ExistingWorkPolicy.KEEP),
     AUTOMATIC(ExistingWorkPolicy.KEEP);
 
     fun allowed(autoUpdate: Boolean): Boolean = this == MANUAL || autoUpdate

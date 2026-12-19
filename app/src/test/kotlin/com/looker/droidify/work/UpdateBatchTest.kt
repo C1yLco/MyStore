@@ -12,6 +12,21 @@ import org.junit.jupiter.api.io.TempDir
 
 class UpdateBatchTest {
     @Test
+    fun `startup cancels only when disabled and never enqueues a new pass`() {
+        assertEquals(AutoUpdateAction.CANCEL, AutoUpdateAction.from(initial = true, enabled = false))
+        assertEquals(AutoUpdateAction.KEEP, AutoUpdateAction.from(initial = true, enabled = true))
+        assertEquals(AutoUpdateAction.ENQUEUE, AutoUpdateAction.from(initial = false, enabled = true))
+        assertEquals(AutoUpdateAction.CANCEL, AutoUpdateAction.from(initial = false, enabled = false))
+    }
+
+    @Test
+    fun `ambiguous pre migration batches respect opt out unlike manual snapshots`() {
+        assertFalse(BatchOrigin.LEGACY.allowed(false))
+        assertTrue(BatchOrigin.LEGACY.allowed(true))
+        assertTrue(BatchOrigin.MANUAL.allowed(false))
+    }
+
+    @Test
     fun `automatic download retains network charging and battery requirements`() {
         val constraints = AutoSync.WIFI_PLUGGED_IN.downloadConstraints()
         assertEquals(NetworkType.UNMETERED, constraints.requiredNetworkType)

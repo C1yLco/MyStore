@@ -39,6 +39,7 @@ import com.looker.droidify.utility.common.extension.getDrawableCompat
 import com.looker.droidify.utility.diagnostics.DiagnosticLog
 import com.looker.droidify.utility.diagnostics.StorageReport
 import com.looker.droidify.utility.extension.syncAllInstalled
+import com.looker.droidify.work.AutoUpdateAction
 import com.looker.droidify.work.AutoUpdateWorker
 import com.looker.droidify.work.CleanUpWorker
 import com.looker.droidify.work.DownloadStatsWorker
@@ -161,11 +162,11 @@ class Droidify : Application(), SingletonImageLoader.Factory, Configuration.Prov
                 // off: someone turning it on with updates already waiting plainly means those ones.
                 // Switching it off has to stop a pass already queued or running, not merely prevent
                 // the next one, or a batch caught mid-download would go on to install anyway.
-                settingsRepository.get { autoUpdate }.drop(1).collect { enabled ->
-                    if (enabled) {
-                        AutoUpdateWorker.enqueue(applicationContext, settingsRepository)
-                    } else {
-                        AutoUpdateWorker.cancel(applicationContext)
+                settingsRepository.get { autoUpdate }.collectIndexed { index, enabled ->
+                    when (AutoUpdateAction.from(index == 0, enabled)) {
+                        AutoUpdateAction.CANCEL -> AutoUpdateWorker.cancel(applicationContext)
+                        AutoUpdateAction.ENQUEUE -> AutoUpdateWorker.enqueue(applicationContext, settingsRepository)
+                        AutoUpdateAction.KEEP -> Unit
                     }
                 }
             }
