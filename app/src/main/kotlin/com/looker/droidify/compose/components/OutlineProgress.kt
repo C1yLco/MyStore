@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -27,50 +26,23 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.sin
 
 private val RingStroke = 4.dp
-private val WaveAmplitude = 1.5.dp
-private val WaveLength = 15.dp
-
-/** Distance between two sampled points of the wave: small enough to read as a smooth curve. */
-private val WaveStep = 2.dp
-private const val WaveCycleMillis = 1000
 private const val SpinMillis = 1600
 private const val SweepMillis = 800
 private const val MinSweep = 0.15f
 private const val MaxSweep = 0.65f
 
-/** Share of the progress at each end over which the wave flattens, so a full ring closes cleanly. */
-private const val FlatEdge = 0.1f
-
-/**
- * The wavy progress ring of [androidx.compose.material3.CircularWavyProgressIndicator], but drawn along
- * a rounded rectangle instead of a circle, so it can run all the way around a square-ish app icon.
- * A [cornerSize] of 50 % gives back a plain circle.
- *
- * The outline runs just outside the space it is given, far enough out (half the stroke plus the wave's
- * amplitude) that neither the stroke nor the inner crests of the wave cover the box: it hugs an icon's
- * border from the outside, with its corners kept concentric to the icon's. [progress] null means an indeterminate ring (an arc that spins and breathes),
- * otherwise the ring fills clockwise from the top. The track is a plain neutral outline, like the
- * other wavy indicators of the app.
- */
+/** Follow the icon contour clockwise, starting at the top centre. */
 @Composable
-fun OutlineWavyProgressIndicator(
+fun OutlineProgressIndicator(
     cornerSize: CornerSize,
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    val transition = rememberInfiniteTransition(label = "outlineWavy")
-    val wavePhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2 * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(WaveCycleMillis, easing = LinearEasing)),
-        label = "wavePhase",
-    )
+    val transition = rememberInfiniteTransition(label = "outlineProgress")
     val spin by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -94,44 +66,29 @@ fun OutlineWavyProgressIndicator(
             .graphicsLayer()
             .drawWithCache {
                 val strokePx = RingStroke.toPx()
-                val amplitudePx = WaveAmplitude.toPx()
                 val outline = outlineOf(size, cornerSize)
                 val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 val measure = PathMeasure().apply { setPath(outline, true) }
-                val wavelengthPx = WaveLength.toPx()
-                val stepPx = WaveStep.toPx()
-                val wave = Path()
+                val segment = Path()
                 onDrawBehind {
                     drawPath(outline, trackColor, style = stroke)
-
+                    val length = measure.length
                     val fraction = progress?.invoke()?.coerceIn(0f, 1f)
-                    val from: Float
-                    val to: Float
-                    val amplitude: Float
-                    if (fraction == null) {
-                        from = spin * measure.length
-                        to = from + sweep * measure.length
-                        amplitude = amplitudePx
-                    } else {
-                        from = 0f
-                        to = fraction * measure.length
-                        amplitude = amplitudePx * minOf(1f, fraction / FlatEdge, (1f - fraction) / FlatEdge)
+                    val start = if (fraction == null) spin * length else 0f
+                    val end = start + (fraction ?: sweep) * length
+                    segment.rewind()
+                    measure.getSegment(start, minOf(end, length), segment, true)
+                    if (end > length) {
+                        measure.getSegment(0f, end - length, segment, false)
                     }
-                    wave.rewind()
-                    wave.traceWave(measure, from, to, amplitude, wavelengthPx, wavePhase, stepPx)
-                    drawPath(path = wave, color = color, style = stroke)
+                    drawPath(segment, color, style = stroke)
                 }
             },
     )
 }
 
-/**
- * The path the ring runs along around a box of [size] whose corners are [cornerSize]: just outside the
- * box, far enough out (half the stroke plus the wave's amplitude) that neither covers it. Traced
- * clockwise from the middle of the top edge, so a share of its length is the share of the progress.
- */
 internal fun Density.outlineOf(size: Size, cornerSize: CornerSize): Path {
-    val outset = RingStroke.toPx() / 2 + WaveAmplitude.toPx()
+    val outset = RingStroke.toPx() / 2 + 1.5.dp.toPx()
     val bounds = Rect(-outset, -outset, size.width + outset, size.height + outset)
     val radius = (cornerSize.toPx(size, this) + outset).coerceIn(0f, bounds.minDimension / 2)
     return roundedRectPath(bounds, radius)
@@ -150,32 +107,4 @@ private fun roundedRectPath(bounds: Rect, radius: Float): Path = Path().apply {
     lineTo(bounds.left, bounds.top + radius)
     arcTo(Rect(bounds.left, bounds.top, bounds.left + diameter, bounds.top + diameter), 180f, 90f, false)
     close()
-}
-
-/**
- * Adds to this path the stretch of [measure]'s outline between the distances [from] and [to], bent into
- * a sine wave across the outline. [to] may run past the outline's length: the stretch then wraps around
- * the start, and the wave stays continuous across it.
- */
-private fun Path.traceWave(
-    measure: PathMeasure,
-    from: Float,
-    to: Float,
-    amplitude: Float,
-    wavelength: Float,
-    phase: Float,
-    step: Float,
-) {
-    var distance = from
-    while (true) {
-        val d = minOf(distance, to)
-        val at = d % measure.length
-        val position = measure.getPosition(at)
-        val tangent = measure.getTangent(at)
-        val offset = amplitude * sin(2 * PI.toFloat() * d / wavelength + phase)
-        val point = Offset(position.x - tangent.y * offset, position.y + tangent.x * offset)
-        if (d == from) moveTo(point.x, point.y) else lineTo(point.x, point.y)
-        if (d >= to) break
-        distance += step
-    }
 }

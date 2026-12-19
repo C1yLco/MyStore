@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -277,7 +277,7 @@ fun DeviceTransferSendDialog(
 @Composable
 internal fun WorkingRow(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularWavyProgressIndicator(modifier = Modifier.size(18.dp))
+        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
         Spacer(Modifier.size(12.dp))
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }

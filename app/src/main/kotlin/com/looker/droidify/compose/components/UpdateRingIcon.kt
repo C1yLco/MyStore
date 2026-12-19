@@ -77,7 +77,7 @@ private fun ImageBitmap.isRoundLogo(): Boolean {
 
 /**
  * An app's [icon] as an update shows it: while [isUpdating] (downloaded or installed by "update all",
- * or installed from the app's page), a wavy ring runs all the way around it, filling with
+ * or installed from the app's page), a ring runs all the way around it, filling with
  * [updateFraction] and spinning while a download's size is unknown. While it is known, a pill with the
  * percentage rides the ring's leading end, so the icon itself stays fully visible. [idleBadge] (the
  * installed check) is drawn over it the rest of the time. Shared by the phone's tiles and the TV's
@@ -117,7 +117,7 @@ fun UpdateRingIcon(
             // Read only where it is drawn or placed, so a new reading never recomposes the tile.
             val shown = animateFloatAsState(updateFraction ?: 0f, ProgressSpring, label = "updateFraction")
             Box(modifier = Modifier.matchParentSize()) {
-                OutlineWavyProgressIndicator(
+                OutlineProgressIndicator(
                     cornerSize = cornerSize,
                     progress = updateFraction?.let { { shown.value } },
                 )
