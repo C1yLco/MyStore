@@ -404,7 +404,7 @@ class UpdateAllWorker @AssistedInject constructor(
 
         /** Packages downloaded at once: enough that one slow server no longer holds up the rest, few
          *  enough not to split a slow connection so many ways that nothing finishes. */
-        private const val MAX_PARALLEL = 3
+        private const val MAX_PARALLEL = 6
 
         /**
          * Enqueues a one-shot update of [packageNames] (catalogue) and [externalKeys] (tracked
