@@ -93,7 +93,7 @@ class BergamotTranslator @Inject constructor(
         targetLanguage: String,
         sourceLanguage: String?,
         isHtml: Boolean,
-        onUnreadable: (suspend (String) -> String)? = null,
+        onUnreadable: (suspend (String, String) -> String)? = null,
     ): String =
         withContext(Dispatchers.IO) {
             start()
@@ -115,7 +115,7 @@ class BergamotTranslator @Inject constructor(
             // Outside the lock, which the fallback may need: it translates by the engine too.
             buildString {
                 translated.forEachIndexed { index, part ->
-                    append(part ?: checkNotNull(onUnreadable)(parts[index].body))
+                    append(part ?: checkNotNull(onUnreadable)(parts[index].body, source))
                 }
             }
         }
@@ -212,7 +212,7 @@ class BergamotTranslator @Inject constructor(
 private const val MAX_PART_CHARS = 40_000
 
 /** The engine died on the part it was given. */
-private class EngineFailure(message: String) : IllegalStateException(message)
+internal class EngineFailure(message: String) : IllegalStateException(message)
 
 /** What CLD2 answers when it can't tell. */
 private const val UNKNOWN_LANGUAGE = "un"

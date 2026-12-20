@@ -3,6 +3,8 @@ package com.looker.droidify.translation
 import android.os.SystemClock
 import com.looker.droidify.BuildConfig
 import com.looker.droidify.utility.diagnostics.DiagnosticLog
+import com.looker.droidify.translation.bergamot.EngineFailure
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -134,26 +136,45 @@ private suspend fun TranslationManager.translateSegments(
         }
         val count = i - start
         val batchStartedAt = if (BuildConfig.DIAGNOSTICS) SystemClock.elapsedRealtime() else 0L
-        val translated = translate(batch.toString(), target, source)
-        // A single segment is taken whole: its own line breaks, if it has any, are not a batch's.
-        val parts = if (count == 1) listOf(translated) else translated.split('\n')
+        val parts = translateBatch(segments.subList(start, i), batch.toString()) {
+            translate(it, target, source)
+        }
         if (BuildConfig.DIAGNOSTICS && count > 1) {
             DiagnosticLog.log(
                 "Translation: batch of $count pieces (${batch.length} characters) in " +
                     "${SystemClock.elapsedRealtime() - batchStartedAt} ms, came back as ${parts.size} lines",
             )
         }
-        if (parts.size == count) {
-            for (j in 0 until count) out[start + j] = parts[j].ifBlank { segments[start + j] }
-        } else {
-            for (j in 0 until count) {
-                out[start + j] = runCatching {
-                    translate(segments[start + j], target, source).ifBlank { segments[start + j] }
-                }.getOrDefault(segments[start + j])
-            }
-        }
+        for (j in 0 until count) out[start + j] = parts[j]
     }
     return out.map { it ?: "" }
+}
+
+/** A failed offline batch must not discard the other workers' completed HTML. */
+internal suspend fun translateBatch(
+    segments: List<String>,
+    batch: String,
+    translate: suspend (String) -> String,
+): List<String> {
+    val result = try {
+        translate(batch)
+    } catch (_: EngineFailure) {
+        null
+    }
+    if (segments.size == 1) return listOf(result?.ifBlank { segments.single() } ?: segments.single())
+    val lines = result?.split('\n')
+    if (lines != null && lines.size == segments.size) {
+        return lines.mapIndexed { index, line -> line.ifBlank { segments[index] } }
+    }
+    return segments.map { segment ->
+        try {
+            translate(segment).ifBlank { segment }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            segment
+        }
+    }
 }
 
 /** How much of a text is enough to tell what language it is in. Language identification is a

@@ -73,7 +73,10 @@ internal class BergamotWorkers(private val context: Context, private val scope: 
     /** Has worker [worker] carry out [request], true once its output is written. */
     suspend fun translate(worker: Int, request: WorkerRequest): Boolean {
         repeat(ATTEMPTS) {
-            val messenger = connections[worker].messenger()
+            val messenger = connections[worker].messenger() ?: run {
+                connections[worker].release()
+                return false
+            }
             val id = nextId.incrementAndGet()
             val answer = CompletableDeferred<Boolean>()
             pending[id] = Pending(worker, answer)
@@ -85,7 +88,12 @@ internal class BergamotWorkers(private val context: Context, private val scope: 
                 messenger.send(message)
                 return answer.await()
             } catch (_: WorkerGone) {
-                // Its process died: once more, on the worker Android starts again.
+                // Replaying the same HTML can crash the replacement and trigger Android's
+                // restart backoff. Let the caller retry as text instead.
+                if (request.isHtml) {
+                    connections[worker].release()
+                    return false
+                }
             } catch (_: RemoteException) {
                 pending.remove(id)
             }
@@ -108,7 +116,7 @@ internal class BergamotWorkers(private val context: Context, private val scope: 
         private var bound = false
         private var ready = CompletableDeferred<Messenger>()
 
-        suspend fun messenger(): Messenger {
+        suspend fun messenger(): Messenger? {
             val connected = synchronized(this) {
                 if (!bound) {
                     bound = context.bindService(
@@ -122,7 +130,6 @@ internal class BergamotWorkers(private val context: Context, private val scope: 
             }
             // Not withTimeout: its cancellation would read as the translation being cancelled.
             return withTimeoutOrNull(CONNECT_TIMEOUT_MS) { connected.await() }
-                ?: error("The offline translation worker did not start")
         }
 
         fun release() {
