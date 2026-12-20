@@ -34,6 +34,26 @@ class ExternalAppUpdateTest {
     )
 
     @Test
+    fun `embedded updates compare tracked releases rather than the host version`() {
+        val host = "17.06.0.2020"
+        val embedded = source(
+            latestApkName = "Amap-2.4.1.1-nonroot-embedded.apk",
+            latestTag = "v2.4.1.1",
+            installedTag = "v2.4.0.3",
+            installedApkToken = "old",
+            latestApkToken = "new",
+            installedVersionName = host,
+        )
+
+        assertTrue(embedded.isUpdatePending(host))
+        assertFalse(embedded.copy(installedTag = "v2.4.2").isUpdatePending(host))
+        assertFalse(embedded.copy(latestApkToken = "old").isUpdatePending(host))
+        assertFalse(embedded.isUpdatePending("17.07.0.2020"))
+        assertFalse(embedded.copy(installedTag = null).isUpdatePending(host))
+        assertFalse(embedded.copy(latestApkName = "Amap-17.05.0.apk").isUpdatePending(host))
+    }
+
+    @Test
     fun `a release older than the installed version is not an update`() {
         val brave = source(latestApkName = "BraveMonoarm64.apk", latestTag = "v1.93.129")
 
