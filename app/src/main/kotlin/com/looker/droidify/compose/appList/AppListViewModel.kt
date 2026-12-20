@@ -764,10 +764,11 @@ class AppListViewModel @Inject constructor(
     fun updateAll(externalKeys: List<String>) {
         if (isUpdatingAll.value) return
         val packages = updatableApps.value.map { it.packageName.name }
+        val followUpdates = activeSearch.value.isBlank() && searchQuery.text.isBlank()
         // The last batch's figures stay until a new one starts (see BatchUpdateProgress.state): gone
         // now, or the button showed them for the moment before this one does.
         batchProgress.reset()
-        viewModelScope.launch { UpdateAllWorker.updateAll(context, packages, externalKeys) }
+        viewModelScope.launch { UpdateAllWorker.updateAll(context, packages, externalKeys, followUpdates) }
     }
 
     /**

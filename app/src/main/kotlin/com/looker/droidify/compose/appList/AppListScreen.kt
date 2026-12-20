@@ -435,7 +435,7 @@ fun AppListScreen(
     // Whether the Updates tab has listed something since its up-to-date state last showed, so that state
     // makes an entrance when the last update has just left (see UpToDateState's animateIn), and simply
     // stands there when the tab is merely opened with nothing to update.
-    val hasUpdateTiles = appTiles.isNotEmpty() || externalUpdateTiles.isNotEmpty()
+    val hasUpdateTiles = isUpdatingAll || appTiles.isNotEmpty() || externalUpdateTiles.isNotEmpty()
     val upToDateEntrance = rememberUpToDateEntrance(hasUpdateTiles)
     // When "Everything is up to date" (or the spinner) began fading out for the first tiles, which wait
     // for it to be gone.
@@ -1269,7 +1269,7 @@ fun AppListScreen(
                 // sources, so the count on the button is the count on the tab and the button does what it
                 // says. It counted and updated only the catalogue half before, which showed up as a
                 // "(3)" sitting above four apps.
-                if (tab == AppTab.UPDATES && (tabApps.isNotEmpty() || searchedExternalUpdates.isNotEmpty())) {
+                if (tab == AppTab.UPDATES && (isUpdatingAll || tabApps.isNotEmpty() || searchedExternalUpdates.isNotEmpty())) {
                     // Read here, not in the item, so the button fading out with the last update keeps the
                     // state it had then: read inside, it took up the batch's end while still showing the
                     // count from before it, a "Update all (1)" for a moment on a list already up to date.
@@ -1879,7 +1879,7 @@ internal fun UpdateAllButton(
             // Determinate as soon as the batch reports where it is, so the ring fills across the whole
             // run; indeterminate otherwise, which is what it always was.
             val trackColor = onAccent.copy(alpha = PROGRESS_TRACK_ALPHA)
-            if (batch != null) {
+            if (batch != null && batch.finished < batch.count) {
                 CircularProgressIndicator(
                     progress = { batch.overallFraction },
                     color = onAccent,
@@ -1905,7 +1905,7 @@ internal fun UpdateAllButton(
                 // download at once, and "1/3 · 89 %" read as going nowhere. Built from labels already
                 // translated for these states plus plain numbers, so no new string has to be written for
                 // every locale.
-                isUpdating && batch != null ->
+                isUpdating && batch != null && batch.finished < batch.count ->
                     "${stringResource(R.string.updating_all)}  " +
                         "${batch.finished}/${batch.count}  ·  ${batch.overallPercent} %  ·  " +
                         stringResource(R.string.cancel)

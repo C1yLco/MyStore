@@ -50,15 +50,11 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import com.looker.droidify.utility.common.extension.exceptCancellation
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -77,8 +73,7 @@ import java.util.concurrent.TimeUnit
  * whichever download finishes first is installed first. Omnify itself waits for every other install to be
  * done, as its own ends the batch.
  *
- * What to update is decided by the caller (the Updates tab already computes exactly what it lists);
- * this worker just carries it out. For a catalogue package it resolves the best release this device
+ * Unfiltered manual runs also admit newly discovered pending updates until the scan and queue drain. For a catalogue package it resolves the best release this device
  * can run ([selectForDevice]), downloads + hash-verifies it with the shared [Downloader], and hands it
  * to [InstallManager], which queues the installs one after another and shows a per-app notification.
  * An external source goes through [ExternalInstaller], which does the same for a release APK the
@@ -110,7 +105,7 @@ class UpdateAllWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         if (!permitted()) return@withContext Result.success()
         val file = snapshot(applicationContext, id.toString())
-        val (packages, externalKeys) = when {
+        val request = when {
             origin == BatchOrigin.AUTOMATIC -> UpdateBatch(
                 pendingUpdates.catalogueApps().map { it.packageName.name },
                 pendingUpdates.externalApps().map { it.key },
@@ -130,6 +125,7 @@ class UpdateAllWorker @AssistedInject constructor(
                 inputData.getStringArray(KEY_EXTERNAL_KEYS)?.toList().orEmpty(),
             )
         }
+        val (packages, externalKeys) = request
         if (packages.isEmpty() && externalKeys.isEmpty()) return@withContext Result.success()
 
         // Resolved here rather than carried in the input: a source's latest release is what the
@@ -137,25 +133,24 @@ class UpdateAllWorker @AssistedInject constructor(
         // survive the trip. Kept in the order asked for, so the batch counts up the way the list reads.
         val tracked = externalAppRepository.getApps().associateBy { it.key }
         val external = externalKeys.mapNotNull(tracked::get)
-        val total = packages.size + external.size
-
-        Log.i(TAG, "Updating ${packages.size} catalogue app(s) and ${external.size} external source(s)")
-        // The source's own key for an external source, never the package id it installs under: the
-        // tiles this marks are keyed that way, and a catalogue tile must not light up for a source that
-        // happens to install the same package.
         val ownPackage = applicationContext.packageName
-        val steps = packages.map { name -> Step(name, name == ownPackage) { updateCatalogueApp(name) } } +
-            external.map { app -> Step(app.key, app.packageName == ownPackage) { updateExternalApp(app) } }
-        // Omnify itself last, once every other app is installed: updating it ends this process, and the
-        // batch with it, so the apps after it in the list were left as they were.
-        val (own, others) = steps.partition { it.isOmnify }
-        batch = batchProgress.start(total)
+        fun steps(names: Collection<String>, sources: List<ExternalApp>) =
+            names.map { name -> UpdateStep(name, name == ownPackage) { updateCatalogueApp(name) } } +
+                sources.map { app -> UpdateStep(app.key, app.packageName == ownPackage) { updateExternalApp(app) } }
+
+        val live = origin == BatchOrigin.MANUAL && request.followUpdates && runAttemptCount == 0
+        batch = batchProgress.start(0)
         try {
-            carryOut(others)
-            if (own.isNotEmpty()) {
-                installManager.state.first { states -> states.values.none { it.isInProgress } }
-                carryOut(own)
-            }
+            runUpdateQueue(
+                initial = steps(packages, external),
+                parallelism = MAX_PARALLEL,
+                syncing = if (live) SyncWorker.isSyncing(applicationContext) else null,
+                pending = pendingUpdates.stream.map { steps(it.cataloguePackages, it.external) },
+                snapshot = { pendingUpdates.current().let { steps(it.cataloguePackages, it.external) } },
+                allowed = ::stillGoing,
+                grow = batchProgress::grow,
+                execute = ::executeStep,
+            )
         } finally {
             // In a finally so a cancelled batch (the user leaving, the system stopping the work)
             // doesn't leave a download frozen on screen at whatever percentage it had reached.
@@ -185,33 +180,23 @@ class UpdateAllWorker @AssistedInject constructor(
 
     private suspend fun stillGoing(): Boolean = !batchProgress.isStopped(batch) && permitted()
 
-    /** One package of the batch: [key] names it on screen, [isOmnify] when it is this app itself. */
-    private class Step(val key: String, val isOmnify: Boolean, val update: suspend () -> Unit)
-
-    /** Carries out [steps], up to [MAX_PARALLEL] at once in the order given, a failure stopping only its own. */
-    private suspend fun carryOut(steps: List<Step>) {
-        val slots = Semaphore(MAX_PARALLEL)
-        coroutineScope {
-            steps.forEach { step ->
-                launch {
-                    slots.withPermit {
-                        if (!stillGoing()) return@withPermit
-                        batchProgress.startPackage(step.key)
-                        logStep("started", step.key)
-                        publishStep()
-                        try {
-                            step.update()
-                        } catch (e: Exception) {
-                            e.exceptCancellation()
-                            Log.w(TAG, "Update failed for ${step.key}", e)
-                        }
-                        batchProgress.finishPackage(step.key)
-                        logStep("done with", step.key)
-                        publishStep()
-                    }
-                }
-            }
+    private suspend fun executeStep(step: UpdateStep) {
+        if (step.self) {
+            installManager.state.first { states -> states.values.none { it.isInProgress } }
+            if (!stillGoing()) return
         }
+        batchProgress.startPackage(step.key)
+        logStep("started", step.key)
+        publishStep()
+        try {
+            step.update()
+        } catch (e: Exception) {
+            e.exceptCancellation()
+            Log.w(TAG, "Update failed for ${step.key}", e)
+        }
+        batchProgress.finishPackage(step.key)
+        logStep("done with", step.key)
+        publishStep()
     }
 
     /**
@@ -425,7 +410,7 @@ class UpdateAllWorker @AssistedInject constructor(
          * Enqueues a one-shot update of [packageNames] (catalogue) and [externalKeys] (tracked
          * sources); a second tap replaces a queued run.
          */
-        suspend fun updateAll(context: Context, packageNames: List<String>, externalKeys: List<String>) {
+        suspend fun updateAll(context: Context, packageNames: List<String>, externalKeys: List<String>, followUpdates: Boolean) {
             if (packageNames.isEmpty() && externalKeys.isEmpty()) return
             withContext(Dispatchers.IO) {
                 val request = OneTimeWorkRequestBuilder<UpdateAllWorker>()
@@ -437,7 +422,7 @@ class UpdateAllWorker @AssistedInject constructor(
                     // Only one manual request survives REPLACE. Reclaim abandoned snapshots lazily.
                     file.parentFile?.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7) }
                         ?.forEach { it.delete() }
-                    UpdateBatch(packageNames, externalKeys).save(file)
+                    UpdateBatch(packageNames, externalKeys, followUpdates).save(file)
                 } catch (e: IOException) {
                     file.delete()
                     Log.e(TAG, "Cannot persist update batch", e)

@@ -1096,6 +1096,7 @@ private fun TvAppGrid(
     updating: UpdatingApps = UpdatingApps.None,
     // The Updates grid only: each updated app's tile shrinks away and the others close the gap.
     animateDepartures: Boolean = false,
+    keepLeading: Boolean = false,
     // What shows once there is nothing to list, after the last tile has left; a plain message without.
     empty: (@Composable () -> Unit)? = null,
     // More of the grid after its tiles, keeping it on screen even with no tile to show: the Installed
@@ -1119,7 +1120,7 @@ private fun TvAppGrid(
             Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             header?.invoke()
         }
-        val hasTiles = appTiles.isNotEmpty() || externalTiles.isNotEmpty() || trailing != null
+        val hasTiles = keepLeading || appTiles.isNotEmpty() || externalTiles.isNotEmpty() || trailing != null
         val emptyStateExit = rememberEmptyStateExit(hasTiles)
         // The state standing in for an empty list fades out before the first tiles come in; once the last
         // one has shrunk away, that state makes its own entrance.
@@ -1294,6 +1295,7 @@ private fun TvUpdates(
         onExternalAppClick = onExternalAppClick,
         updating = updating,
         animateDepartures = true,
+        keepLeading = isUpdatingAll,
         empty = {
             BoxWithConstraints(
                 modifier = Modifier

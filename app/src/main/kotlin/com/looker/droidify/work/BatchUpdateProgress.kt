@@ -139,6 +139,10 @@ class BatchUpdateProgress @Inject constructor() {
         _installed.update { it.copy(tags = it.tags + (key to tag)) }
     }
 
+    fun grow(by: Int) {
+        _state.update { it?.copy(count = it.count + by) }
+    }
+
     fun startPackage(key: String) {
         synchronized(meters) { meters[key] = DownloadMeter() }
         _state.update { current -> current?.copy(items = current.items + (key to Item())) }

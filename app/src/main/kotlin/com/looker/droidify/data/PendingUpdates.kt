@@ -143,6 +143,11 @@ class PendingUpdates @Inject constructor(
         )
     }
 
+    suspend fun current(): PendingUpdateSet {
+        val sides = sides()
+        return pendingSet(sides, externalApps(sides))
+    }
+
     private fun pendingSet(sides: Sides, external: List<ExternalApp>): PendingUpdateSet {
         val updates = catalogueUpdates(sides)
         return PendingUpdateSet(updates, external, updates.keys.associateWith { sides.suggested.getValue(it) })
