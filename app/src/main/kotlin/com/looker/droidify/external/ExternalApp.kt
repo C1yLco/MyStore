@@ -197,11 +197,14 @@ data class ExternalApp(
     }
 
     /** "owner/repo", shown in the UI. */
-    val path: String get() = if (key == OMNIFY_REPO_KEY) "C1yLco/MyStore" else "$owner/$repo"
+    val path: String get() = "$owner/$remoteRepo"
+
+    // Keep the persisted subscription key stable across the repository rename.
+    internal val remoteRepo: String get() = if (key == OMNIFY_REPO_KEY) "MyStore" else repo
 
     /** [path] for use inside a URL, where a name has to stay a name (see [urlPathSegment]). Every
      *  address built below goes through this rather than [path]. */
-    internal val repoPath: String get() = repoPath(owner, repo)
+    internal val repoPath: String get() = repoPath(owner, remoteRepo)
 
     /** [repoPath] as the forge's own web pages spell it: a GitLab project nested in groups takes one
      *  segment per group there, while its API wants the whole path in one ([gitlabProjectPath]). */

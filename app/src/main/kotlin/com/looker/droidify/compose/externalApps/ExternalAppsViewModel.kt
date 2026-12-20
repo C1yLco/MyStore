@@ -604,6 +604,11 @@ class ExternalAppsViewModel @Inject constructor(
             releaseHistoryCache[app.key] = ReleaseHistoryCacheEntry(SystemClock.elapsedRealtime(), limit, history)
             publishHistory(app.key, history)
             onFetched(history)
+            if (app.enabled && history.offer != null) {
+                repository.editApp(app.key) { current ->
+                    history.newOfferFor(current, app)?.let { current.offering(it) } ?: current
+                }
+            }
         }
         return true
     }

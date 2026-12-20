@@ -52,7 +52,26 @@ sealed class ReleaseLookup {
 
 /** A source's version list ([ExternalApi.releaseHistory]), and whether its repository gives it a pre-release
  *  choice to make: only one publishing both kinds within the window fetched does ([mixesPrereleases]). */
-data class ReleaseHistory(val releases: List<Release>, val hasPrereleaseChoice: Boolean)
+data class ReleaseHistory(
+    val releases: List<Release>,
+    val hasPrereleaseChoice: Boolean,
+    val offer: Release? = null,
+) {
+    // A partial or stale history must not roll back an already refreshed source.
+    internal fun newOfferFor(current: ExternalApp, requested: ExternalApp): Release? {
+        val candidate = offer ?: return null
+        if (!current.enabled || !current.acceptsLookupFrom(requested)) return null
+        val previous = current.latestTag ?: return candidate
+        if (previous == candidate.tag) return null
+        val old = dottedVersionOrNull(previous)
+        val new = dottedVersionOrNull(candidate.tag)
+        if (old != null && new != null && old != new) {
+            return candidate.takeIf { compareVersionStrings(new, old) > 0 }
+        }
+        val index = releases.indexOfFirst { it.tag == candidate.tag }
+        return candidate.takeIf { index >= 0 && releases.indexOfFirst { it.tag == previous } > index }
+    }
+}
 
 /** A downloadable file attached to a [Release]. */
 data class ReleaseAsset(
