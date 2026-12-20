@@ -57,7 +57,9 @@ class BugeReleaseHistoryTest {
             val app = reload(legacy)
             assertEquals(legacy.copy(versionIncludeFilter = "AppManager"), app)
             assertEquals(app, reload(app))
-            val releases = api.releaseHistory(app, limit = versions.size).releases
+            val history = api.releaseHistory(app, limit = versions.size)
+            val releases = history.releases
+            assertEquals("AppManager14.102.170", history.offer?.tag)
             assertEquals(versions.map { "AppManager$it" }, releases.map { it.tag })
             assertEquals("BugeAppManager-v14.102.170-release.apk", releases.first().assets.single().name)
             assertTrue(appFamilies(releases, app.repo).isEmpty())

@@ -4,6 +4,9 @@ import android.os.Build
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+// Android's JVM stub has no ABI list. With no known ABIs, only unqualified APKs match.
+private fun deviceAbiList(): List<String> = Build.SUPPORTED_ABIS.orEmpty().toList()
+
 /**
  * Provider-neutral view of a release, the shape the rest of the app works with. [ExternalApi] maps
  * each provider's REST payload into this.
@@ -52,7 +55,26 @@ sealed class ReleaseLookup {
 
 /** A source's version list ([ExternalApi.releaseHistory]), and whether its repository gives it a pre-release
  *  choice to make: only one publishing both kinds within the window fetched does ([mixesPrereleases]). */
-data class ReleaseHistory(val releases: List<Release>, val hasPrereleaseChoice: Boolean)
+data class ReleaseHistory(
+    val releases: List<Release>,
+    val hasPrereleaseChoice: Boolean,
+    val offer: Release? = null,
+) {
+    // A partial or stale history must not roll back an already refreshed source.
+    internal fun newOfferFor(current: ExternalApp, requested: ExternalApp): Release? {
+        val candidate = offer ?: return null
+        if (!current.enabled || !current.acceptsLookupFrom(requested)) return null
+        val previous = current.latestTag ?: return candidate
+        if (previous == candidate.tag) return null
+        val old = dottedVersionOrNull(previous)
+        val new = dottedVersionOrNull(candidate.tag)
+        if (old != null && new != null && old != new) {
+            return candidate.takeIf { compareVersionStrings(new, old) > 0 }
+        }
+        val index = releases.indexOfFirst { it.tag == candidate.tag }
+        return candidate.takeIf { index >= 0 && releases.indexOfFirst { it.tag == previous } > index }
+    }
+}
 
 /** A downloadable file attached to a [Release]. */
 data class ReleaseAsset(
@@ -154,7 +176,7 @@ data class GitlabLinkDto(
  */
 fun selectApkAsset(
     assets: List<ReleaseAsset>,
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
     releaseTag: String? = null,
 ): ReleaseAsset? {
@@ -300,7 +322,7 @@ private fun ReleaseAsset.isForeignAbi(deviceAbis: List<String>): Boolean {
  * [ExternalApi.latestReleaseLookup] rather than worked around with another app's APK.
  */
 fun Release.hasCompatibleApk(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): Boolean {
     val apks = applyApkFilter(
@@ -336,7 +358,7 @@ fun Release.hasApkMatchingFilter(filter: String?): Boolean {
  * Returns null when the release ships no APK.
  */
 fun Release.apkVersionToken(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): String? {
     val apk = selectApkAsset(assets, deviceAbis, filter, releaseTag = tag) ?: return null
@@ -347,7 +369,7 @@ fun Release.apkVersionToken(
  *  "latest APK" line. Universal across repos — whatever the file is actually called — and often
  *  carries the real APK version when the tag doesn't. Null when the release ships no APK. */
 fun Release.apkFileName(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): String? =
     selectApkAsset(assets, deviceAbis, filter, releaseTag = tag)?.name
@@ -356,7 +378,7 @@ fun Release.apkFileName(
  *  installing — mirrors the F-Droid catalogue's APK size stat. Null when the release ships no APK, or
  *  the provider's release API doesn't expose a file size (GitLab). */
 fun Release.apkFileSize(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): Long? =
     selectApkAsset(assets, deviceAbis, filter, releaseTag = tag)?.size
@@ -367,7 +389,7 @@ fun Release.apkFileSize(
  *  or the provider's release API doesn't expose an upload time (GitLab's link assets carry none, same
  *  limitation [Release.apkFileSize] already documents). */
 fun Release.apkUpdatedAt(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): String? =
     selectApkAsset(assets, deviceAbis, filter, releaseTag = tag)?.updatedAt
@@ -375,7 +397,7 @@ fun Release.apkUpdatedAt(
 /** [apkUpdatedAt] parsed to epoch millis, for sorting (e.g. the "recently updated" discovery row). Null
  *  when there's no date or it can't be parsed. */
 fun Release.apkUpdatedAtMillis(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): Long? =
     apkUpdatedAt(deviceAbis, filter)?.let { iso ->
@@ -386,7 +408,7 @@ fun Release.apkUpdatedAtMillis(
  *  certificate via a cheap HTTP range request ([com.looker.droidify.utility.apk.ApkSigningBlockReader])
  *  instead of downloading the whole file. Null when the release ships no APK. */
 fun Release.apkDownloadUrl(
-    deviceAbis: List<String> = Build.SUPPORTED_ABIS.toList(),
+    deviceAbis: List<String> = deviceAbiList(),
     filter: String? = null,
 ): String? =
     selectApkAsset(assets, deviceAbis, filter, releaseTag = tag)?.downloadUrl

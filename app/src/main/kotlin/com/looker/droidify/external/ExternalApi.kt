@@ -158,7 +158,7 @@ class ExternalApi @Inject constructor(
     suspend fun latestReleaseLookup(app: ExternalApp): ReleaseLookup = withContext(Dispatchers.IO) {
         val releases = runCatching {
             fetchReleases(
-                app.provider, app.effectiveHost, app.owner, app.repo,
+                app.provider, app.effectiveHost, app.owner, app.remoteRepo,
                 minQualifying = 1,
                 isQualifying = { it.isOfferableFor(app, oneKindOnly = false) },
             )
@@ -204,7 +204,7 @@ class ExternalApi @Inject constructor(
     suspend fun appFamiliesFor(app: ExternalApp): List<ReleaseFamily> = withContext(Dispatchers.IO) {
         val releases = runCatching {
             fetchReleases(
-                app.provider, app.effectiveHost, app.owner, app.repo,
+                app.provider, app.effectiveHost, app.owner, app.remoteRepo,
                 minQualifying = RELEASE_FAMILY_SAMPLE,
                 isQualifying = { it.isOfferableFor(app, oneKindOnly = false) },
             )
@@ -236,7 +236,7 @@ class ExternalApi @Inject constructor(
     ): ReleaseHistory = withContext(Dispatchers.IO) {
         val releases = runCatching {
             fetchReleases(
-                app.provider, app.effectiveHost, app.owner, app.repo,
+                app.provider, app.effectiveHost, app.owner, app.remoteRepo,
                 minQualifying = limit,
                 isQualifying = { it.isListableFor(app, oneKindOnly = false) },
             )
@@ -247,6 +247,7 @@ class ExternalApi @Inject constructor(
             // Judged on what the source could list, whatever its pre-release choice: hidden pre-releases
             // still count, ones its other settings would never show do not.
             hasPrereleaseChoice = !oneKindOnly,
+            offer = releases.pickInstallable(app, oneKindOnly),
         )
     }
 
@@ -907,7 +908,7 @@ class ExternalApi @Inject constructor(
      */
     private suspend fun genuineReleaseNotes(app: ExternalApp): List<Release> =
         // One app among several in the repository: the other apps' notes aren't its changelog.
-        genuineReleaseNotes(app.provider, app.effectiveHost, app.owner, app.repo) {
+        genuineReleaseNotes(app.provider, app.effectiveHost, app.owner, app.remoteRepo) {
             app.variant.isEmpty() || it.isListableBySettings(app)
         }
 
