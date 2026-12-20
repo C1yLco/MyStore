@@ -9,6 +9,7 @@
     <string name="fdroid_name" translatable="false">F-Droid</string>
     <string name="action_failed">操作失败</string>
     <string name="add_repository">添加仓库</string>
+    <string name="added_on_FORMAT">收录于 %s</string>
     <string name="address">地址</string>
     <string name="all_applications">所有应用</string>
     <string name="all_applications_up_to_date">所有应用已是最新</string>
