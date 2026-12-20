@@ -53,6 +53,8 @@ interface SettingsRepository {
 
     suspend fun setLegacyInstallerComponent(component: LegacyInstallerComponent?)
 
+    suspend fun setUpdateParallelism(count: Int)
+
     suspend fun setAutoUpdate(allow: Boolean)
 
     suspend fun setAutoSync(autoSync: AutoSync)

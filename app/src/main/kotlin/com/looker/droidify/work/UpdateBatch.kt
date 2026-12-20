@@ -28,7 +28,7 @@ internal enum class BatchOrigin(val policy: ExistingWorkPolicy) {
 
 /** The WorkRequest UUID is the reference; a stopped worker can reopen its own snapshot. */
 @Serializable
-internal data class UpdateBatch(val packages: List<String>, val externalKeys: List<String>) {
+internal data class UpdateBatch(val packages: List<String>, val externalKeys: List<String>, val followUpdates: Boolean = false) {
     fun save(file: File) {
         file.writeText(Json.encodeToString(this))
     }

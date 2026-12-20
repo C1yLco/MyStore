@@ -43,6 +43,9 @@ const val ACCENT_RED: Int = 0xFFBC111F.toInt()
 /** The red accent until it became [ACCENT_RED], still stored for whoever picked it then. */
 const val FORMER_ACCENT_RED: Int = 0xFFD32F2F.toInt()
 
+val UPDATE_PARALLELISM_RANGE = 1..8
+const val DEFAULT_UPDATE_PARALLELISM = 4
+
 @Serializable
 data class Settings(
     val language: String = "zh-rCN",
@@ -56,6 +59,7 @@ data class Settings(
     val backgroundStyle: BackgroundStyle = BackgroundStyle.DUNES,
     val installerType: InstallerType = InstallerType.Default,
     val legacyInstallerComponent: LegacyInstallerComponent? = null,
+    val updateParallelism: Int = DEFAULT_UPDATE_PARALLELISM,
     val autoUpdate: Boolean = false,
     val autoSync: AutoSync = AutoSync.WIFI_ONLY,
     /** How often updates are checked for in the background, as long as [autoSync] allows it at all. */
