@@ -157,6 +157,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setUpdateParallelism(count: Int) {
+        viewModelScope.launch { settingsRepository.setUpdateParallelism(count) }
+    }
+
     fun setAutoUpdate(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoUpdate(enabled)

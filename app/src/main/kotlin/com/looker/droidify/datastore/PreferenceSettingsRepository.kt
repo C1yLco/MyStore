@@ -136,6 +136,9 @@ class PreferenceSettingsRepository(
         }
     }
 
+    override suspend fun setUpdateParallelism(count: Int) =
+        UPDATE_PARALLELISM.update(count.coerceIn(UPDATE_PARALLELISM_RANGE))
+
     override suspend fun setAutoUpdate(allow: Boolean) =
         AUTO_UPDATE.update(allow)
 
@@ -433,6 +436,7 @@ class PreferenceSettingsRepository(
             backgroundStyle = backgroundStyle,
             installerType = installerType,
             legacyInstallerComponent = legacyInstallerComponent,
+            updateParallelism = preferences[UPDATE_PARALLELISM] ?: DEFAULT_UPDATE_PARALLELISM,
             autoUpdate = autoUpdate,
             autoSync = autoSync,
             syncInterval = syncInterval,
@@ -485,6 +489,7 @@ class PreferenceSettingsRepository(
         val DYNAMIC_THEME = booleanPreferencesKey("key_dynamic_theme")
         val THEME_COLOR = intPreferencesKey("key_theme_color")
         val EDGE_TO_EDGE = booleanPreferencesKey("key_edge_to_edge")
+        val UPDATE_PARALLELISM = intPreferencesKey("key_update_parallelism")
         val AUTO_UPDATE = booleanPreferencesKey("key_auto_updates")
         val PROXY_HOST = stringPreferencesKey("key_proxy_host")
         val PROXY_PORT = intPreferencesKey("key_proxy_port")
@@ -571,6 +576,7 @@ class PreferenceSettingsRepository(
                 null -> {}
             }
             set(INSTALLER_TYPE, settings.installerType.name)
+            set(UPDATE_PARALLELISM, settings.updateParallelism.coerceIn(UPDATE_PARALLELISM_RANGE))
             set(AUTO_UPDATE, settings.autoUpdate)
             set(AUTO_SYNC, settings.autoSync.name)
             set(SYNC_INTERVAL, settings.syncInterval.inWholeHours)

@@ -215,6 +215,9 @@
         <item quantity="other">小时</item>
     </plurals>
     <string name="io_error_DESC">无法执行某些操作</string>
+    <string name="update_parallelism">批量更新同时下载数</string>
+    <string name="update_parallelism_count">%1$d 个</string>
+    <string name="update_parallelism_default">%1$d 个（默认）</string>
     <string name="auto_update">自动更新应用</string>
     <string name="auto_update_apps">自动安装更新</string>
     <string name="installing">正在安装</string>

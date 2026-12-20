@@ -68,7 +68,7 @@ import java.util.concurrent.TimeUnit
  * of it. They take different routes only because they resolve their APKs differently, not because
  * they mean different things to the user.
  *
- * Up to [MAX_PARALLEL] packages are worked on at once, taken in the order asked for: a slow server
+ * Up to the configured number of packages are worked on at once, taken in the order asked for: a slow server
  * holds up only its own download, the next package starting as soon as any one is through, and
  * whichever download finishes first is installed first. Omnify itself waits for every other install to be
  * done, as its own ends the batch.
@@ -143,7 +143,7 @@ class UpdateAllWorker @AssistedInject constructor(
         try {
             runUpdateQueue(
                 initial = steps(packages, external),
-                parallelism = MAX_PARALLEL,
+                parallelism = settings.getInitial().updateParallelism,
                 syncing = if (live) SyncWorker.isSyncing(applicationContext) else null,
                 pending = pendingUpdates.stream.map { steps(it.cataloguePackages, it.external) },
                 snapshot = { pendingUpdates.current().let { steps(it.cataloguePackages, it.external) } },
@@ -401,10 +401,6 @@ class UpdateAllWorker @AssistedInject constructor(
         private const val KEY_PACKAGES = "packages"
         private const val KEY_EXTERNAL_KEYS = "external_keys"
         private const val AUTO_TAG = "UpdateAllWorker.automatic"
-
-        /** Packages downloaded at once: enough that one slow server no longer holds up the rest, few
-         *  enough not to split a slow connection so many ways that nothing finishes. */
-        private const val MAX_PARALLEL = 6
 
         /**
          * Enqueues a one-shot update of [packageNames] (catalogue) and [externalKeys] (tracked

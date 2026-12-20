@@ -112,6 +112,8 @@ import com.looker.droidify.compose.tv.TvRailTitle
 import com.looker.droidify.compose.tv.tvEntersAtTop
 import com.looker.droidify.compose.tv.rememberTvRailWidth
 import com.looker.droidify.data.backup.BackupCategory
+import com.looker.droidify.datastore.DEFAULT_UPDATE_PARALLELISM
+import com.looker.droidify.datastore.UPDATE_PARALLELISM_RANGE
 import com.looker.droidify.datastore.model.AutoSync
 import com.looker.droidify.datastore.model.BackgroundStyle
 import com.looker.droidify.datastore.model.HomeTabsStyle
@@ -586,6 +588,23 @@ fun SettingsScreen(
             }
 
             settingsCard(SettingsSection.UPDATES, shownSection) {
+                row {
+                    SelectionSettingItem(
+                        title = stringResource(R.string.update_parallelism),
+                        icon = painterResource(R.drawable.ic_download),
+                        selectedValue = settings.updateParallelism,
+                        values = UPDATE_PARALLELISM_RANGE.toList(),
+                        onValueSelected = viewModel::setUpdateParallelism,
+                        valueToString = { count ->
+                            if (count == DEFAULT_UPDATE_PARALLELISM) {
+                                stringResource(R.string.update_parallelism_default, count)
+                            } else {
+                                stringResource(R.string.update_parallelism_count, count)
+                            }
+                        },
+                    )
+                }
+
                 row {
                     SwitchSettingItem(
                         title = stringResource(R.string.auto_update),
