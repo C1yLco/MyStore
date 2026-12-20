@@ -132,9 +132,8 @@ fun PackageItem(
             }
             Column(horizontalAlignment = Alignment.End) {
                 val context = LocalContext.current
-                val date = formatDate(context, item.added)
                 Text(
-                    text = date,
+                    text = stringResource(R.string.added_on_FORMAT, formatDate(context, item.added)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.outline,
                 )

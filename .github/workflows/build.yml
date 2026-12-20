@@ -1,21 +1,10 @@
 name: Build
 
-# Builds the app and runs its unit tests on every push and every pull request, so a change is known
-# to compile and to pass before it is merged rather than after.
-#
-# Every branch, not just main: work happens on a branch for days before it reaches main, and a break
-# found there is found while the change that caused it is still one commit rather than thirty.
-#
-# This is what gives Dependabot's security pull requests a verdict. Dependabot only knows how to
-# raise the version number; it cannot tell whether the new release still fits this project, and most
-# of the ways a dependency bump breaks an Android build are caught precisely here: a library raising
-# its own minSdk above this app's, one demanding a newer compileSdk than the project uses, an API
-# that disappeared, a Kotlin or KSP version that no longer lines up. Every one of those fails
-# assembleDebug below rather than reaching a phone.
-
+# Test pull requests and the resulting main branch without duplicate feature-branch runs.
 on:
   pull_request:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +28,9 @@ jobs:
       # The code still compiles against 17 (the JetBrains 17 toolchain in app/build.gradle.kts),
       # which Gradle keeps fetching on its own.
       - uses: actions/setup-java@v5
+        # JetBrains release discovery reads the environment, not the token input.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           distribution: jetbrains
           java-version: '21'
