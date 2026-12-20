@@ -379,12 +379,18 @@ data class ExternalApp(
      */
     fun hasUpdateGiven(currentInstalledVersionName: String?): Boolean {
         val latestVersion = latestDottedVersion
-        val installedVersion = currentInstalledVersionName?.let(::installedVersionOrNull)
-        // Going backwards is never an update, whatever the records say. This happens for real: a
-        // project whose newest build reaches other channels first (Brave ships to Play while the
-        // matching GitHub release is still a pre-release, which a source that excludes pre-releases
-        // rightly ignores) leaves the newest *visible* release older than what is installed. Offering
-        // it would push the user down a version, and Android would refuse the install anyway.
+        val deviceVersion = currentInstalledVersionName?.let(::installedVersionOrNull)
+        val trackedVersion = ownInstalledTag(currentInstalledVersionName)?.let(::dottedVersionOrNull)
+        // Embedded builds can carry the host's versionName (17.x) across many patch releases (2.x).
+        // Compare tags only for a verified install and when the latest APK label follows the tag.
+        // Otherwise keep the device baseline, including for installs replaced outside this source.
+        val installedVersion = if (trackedVersion != null &&
+            latestVersion != null && latestVersion == latestTag?.let(::dottedVersionOrNull)
+        ) {
+            trackedVersion
+        } else {
+            deviceVersion
+        }
         if (latestVersion != null && installedVersion != null &&
             compareVersionStrings(latestVersion, installedVersion) < 0
         ) {
