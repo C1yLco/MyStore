@@ -35,6 +35,26 @@ class ExternalSourceStoreTest {
 
     private val adaway = ExternalApp(owner = "AdAway", repo = "AdAway")
 
+    @Test
+    fun `retiring Omnify keeps the current subscription on disk`() = runTest {
+        val current = ExternalApp(owner = "C1yLco", repo = "MyStore", label = "Custom", enabled = false)
+        val old = current.copy(repo = "Omnify", enabled = true)
+        File(dir, "external_apps.json").writeText(kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(ExternalApp.serializer()), listOf(old, adaway, current),
+        ))
+        repository.retireOmnifySource()
+        repository.retireOmnifySource()
+        assertEquals(listOf(adaway, current), store().getApps())
+    }
+
+    @Test
+    fun `legacy only is renamed without resetting preferences`() = runTest {
+        val old = ExternalApp(owner = "C1yLco", repo = "Omnify", enabled = false, label = "Personal")
+        repository.addApp(old)
+        repository.retireOmnifySource()
+        assertEquals(listOf(old.copy(repo = "MyStore")), store().getApps())
+    }
+
     @BeforeEach
     fun setUp() {
         repository = store()

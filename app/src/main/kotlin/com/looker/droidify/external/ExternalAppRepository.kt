@@ -112,6 +112,24 @@ class ExternalAppRepository @Inject constructor(
         }
         if (duplicate) return@withLock null
         val updated = apps.map { if (it.key == key) moved else it }
+        replaceApps(updated)
+        moved
+    }
+
+    internal suspend fun retireOmnifySource() = mutex.withLock {
+        ensureLoadedInternal()
+        val apps = _apps.value
+        val legacy = apps.firstOrNull { it.key == ExternalApp.OMNIFY_REPO_KEY } ?: return@withLock
+        val keepCurrent = apps.any { it.key == ExternalApp.CURRENT_KEY }
+        val updated = apps.filterNot { it.key == ExternalApp.OMNIFY_REPO_KEY }.toMutableList()
+        if (!keepCurrent) {
+            updated.add(apps.indexOf(legacy), legacy.copy(repo = "MyStore",
+                label = if (legacy.label == "Omnify") "MyStore" else legacy.label))
+        }
+        replaceApps(updated)
+    }
+
+    private suspend fun replaceApps(updated: List<ExternalApp>) {
         withContext(Dispatchers.IO) {
             val file = File(context.filesDir, FILE_NAME)
             val temp = File(context.filesDir, "$FILE_NAME.tmp")
@@ -119,7 +137,6 @@ class ExternalAppRepository @Inject constructor(
             if (!temp.renameTo(file)) throw IOException("Cannot replace $FILE_NAME")
             _apps.value = updated
         }
-        moved
     }
 
     suspend fun removeApp(key: String) {
