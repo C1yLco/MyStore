@@ -125,8 +125,8 @@ android {
         // MyStore release numbering: two-part X.Y, +0.1 and versionCode +1 on every release. Both lines
         // are rewritten by the unified release script (release.sh) in its version-bump PR, so keep each
         // one a plain literal on its own line. Debug still numbers itself from its commit (see below).
-        versionCode = 11
-        versionName = "1.9"
+        versionCode = 12
+        versionName = "2.0"
 
         testInstrumentationRunner = "com.looker.droidify.TestRunner"
     }
