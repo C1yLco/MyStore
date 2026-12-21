@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -137,11 +136,8 @@ import com.looker.droidify.compose.externalApps.TrackingAddressDialog
 import com.looker.droidify.compose.externalApps.copyTrackingAddress
 import com.looker.droidify.compose.externalApps.rememberObtainiumImportPicker
 import com.looker.droidify.compose.quickshare.QuickShareSendDialog
-import com.looker.droidify.compose.theme.LocalUiStyle
-import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.data.model.Repo
 import com.looker.droidify.data.trailRepoIcon
-import com.looker.droidify.datastore.model.UiStyle
 import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.SourceDraft
@@ -1146,13 +1142,11 @@ private fun OverflowMenu(title: String, content: @Composable ColumnScope.(run: (
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val sheetColor = accentSheetColor()
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
-    val shape = BottomSheetDefaults.ExpandedShape
     ModalBottomSheet(
-        modifier = if (glass) stylePanel(shape, overlay = true) else Modifier,
         onDismissRequest = { open = false },
         sheetState = sheetState,
-        containerColor = if (glass) Color.Transparent else sheetColor,
+        // Draw on the moving sheet, not outside Material's internal offset.
+        containerColor = sheetColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         // The sheet runs on under the navigation bar.
