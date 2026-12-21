@@ -1494,6 +1494,16 @@ class ExternalAppsViewModel @Inject constructor(
         }
     }
 
+    val updatingRepositories by lazy { UpdateAllWorker.isUpdating(context) }
+
+    fun updateGroup(keys: List<String>) {
+        viewModelScope.launch {
+            if (!updatingRepositories.first()) {
+                UpdateAllWorker.updateAll(context, emptyList(), keys, followUpdates = false)
+            }
+        }
+    }
+
     /** Downloads the latest release's APK (with live progress) and installs it. */
     fun installOrUpdate(app: ExternalApp) {
         startDownload(app, releaseOverride = null)

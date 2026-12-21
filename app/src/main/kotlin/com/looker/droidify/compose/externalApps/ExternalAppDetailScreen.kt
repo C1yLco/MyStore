@@ -42,6 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.looker.droidify.compose.repoList.SourceAddDialog
+import com.looker.droidify.external.SourceDraft
+import com.looker.droidify.external.apkChannel
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -259,6 +263,12 @@ private fun ExternalAppDetailContent(
     }
 
     val app = remember(apps, appKey) { apps.firstOrNull { it.key == appKey } }
+    var addingSibling by remember(appKey) { mutableStateOf(false) }
+    if (addingSibling && app != null) {
+        SourceAddDialog(viewModel, SourceDraft(url = app.webUrl, prereleases = app.prereleases)) {
+            addingSibling = false
+        }
+    }
     var editingAddress by remember { mutableStateOf(false) }
     if (editingAddress && app != null) {
         TrackingAddressDialog(app, viewModel, onDismiss = { editingAddress = false }) {
@@ -669,7 +679,10 @@ private fun ExternalAppDetailContent(
             rememberInstalledCodeCapabilities(app.packageName.takeIf { isInstalled }, installedVersion)
 
         val footerText = externalInstalledStatus(app, viewModel)
-        val followedNote = followedVariantNote(app, releaseHistory)
+        val distribution = distributionLabel(app.latestApkName)
+        val followedNote = if (distribution != null) {
+            listOfNotNull(distribution, app.latestApkName).joinToString(" · ")
+        } else followedVariantNote(app, releaseHistory)
 
         // Split view only: the left pane (hero card + links + versions) scrolls on its own, separately
         // from the right pane, so a long version list there doesn't overflow the pane uncontrolled. Its
@@ -764,6 +777,12 @@ private fun ExternalAppDetailContent(
                             primaryActionFocusRequester = primaryActionFocusRequester,
                         )
                         TrackingAddressRow(app) { editingAddress = true }
+                        if (app.variant.isNotEmpty() || readme?.ofRepository == true) {
+                            TextButton(onClick = {
+                                addingSibling = true
+                                viewModel.addSource(app.webUrl, app.prereleases)
+                            }) { Text(stringResource(R.string.track_siblings)) }
+                        }
                     }
                 },
                 footer = heroStatus(
@@ -1881,4 +1900,11 @@ internal fun RepositoryReadmeNote(repoPath: String, modifier: Modifier = Modifie
             )
         }
     }
+}
+
+@Composable
+internal fun distributionLabel(file: String?): String? = when (apkChannel(file)) {
+    "nonroot-embedded" -> stringResource(R.string.apk_embedded)
+    "official" -> stringResource(R.string.apk_official)
+    else -> if (file?.contains("-lsp-", ignoreCase = true) == true) stringResource(R.string.apk_lsp) else null
 }

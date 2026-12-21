@@ -175,7 +175,7 @@ data class ExternalApp(
 
     /** The name shown when there is nothing better: the app's own within its repository for one app
      *  among several ([variant]), the repository's otherwise, both made readable. */
-    val defaultLabel: String get() = prettifyRepoName(variant.ifEmpty { repo })
+    val defaultLabel: String get() = familyAlias(variant) ?: prettifyRepoName(variant.ifEmpty { repo })
 
     /** Whether [label] is still one Omnify picked rather than the user or the installed app: then
      *  [uninstalledLabel] may replace it. */
@@ -308,7 +308,7 @@ data class ExternalApp(
         get() {
             val tokenOrTagChanged = when {
                 installedApkToken != null && latestApkToken != null ->
-                    installedApkToken != latestApkToken
+                    !sameApkToken(installedApkToken, latestApkToken)
                 installedTag != null && latestTag != null -> latestTag != installedTag
                 else -> false
             }
@@ -576,6 +576,12 @@ object StoredExternalAppSerializer : JsonTransformingSerializer<ExternalApp>(Ext
     }
 
     private fun JsonObject.repairFamilyFilter(): JsonObject {
+        val pinned = pinnedChannelFilter(
+            file = get("latestApkName")?.jsonPrimitive?.content.orEmpty(),
+            variant = get("variant")?.jsonPrimitive?.content.orEmpty(),
+            filter = get("apkFilter")?.jsonPrimitive?.content.orEmpty(),
+        )
+        if (pinned != null) return JsonObject(this + ("apkFilter" to JsonPrimitive(pinned)))
         val keyword = correctedFamilyKeyword(
             tag = get("latestTag")?.jsonPrimitive?.content ?: return this,
             variant = get("variant")?.jsonPrimitive?.content ?: return this,

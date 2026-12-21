@@ -213,7 +213,9 @@ class ExternalApi @Inject constructor(
         appFamilies(
             releases.filter { it.isOfferableFor(app, oneKindOnly) },
             unmarkedName = prettifyRepoName(app.repo),
-        )
+        ).map { family ->
+            app.familyAlias(family.variant)?.let { family.copy(name = it) } ?: family
+        }
     }
 
     /**

@@ -57,6 +57,7 @@ import com.looker.droidify.compose.components.versionRowColor
 import com.looker.droidify.external.ApkVariant
 import com.looker.droidify.external.Release
 import com.looker.droidify.external.ReleaseAsset
+import com.looker.droidify.external.isChannelFilter
 import com.looker.droidify.external.apkVariants
 import com.looker.droidify.external.compareVersionStrings
 import com.looker.droidify.external.releaseVersionLabel
@@ -97,7 +98,10 @@ fun releaseVersionRows(
     installedTag: String?,
 ): List<ReleaseVersionRow> = releases.map { release ->
     val apk = selectApkAsset(release.assets, filter = apkFilter, releaseTag = release.tag)
-    val variants = apkVariants(release.assets).takeIf { it.size > 1 }.orEmpty()
+    // A sibling app is not an alternative architecture of the selected distribution.
+    val variants = if (apkFilter?.isChannelFilter() == true) emptyList() else {
+        apkVariants(release.assets).takeIf { it.size > 1 }.orEmpty()
+    }
     ReleaseVersionRow(
         release = release,
         apkName = apk?.name,
