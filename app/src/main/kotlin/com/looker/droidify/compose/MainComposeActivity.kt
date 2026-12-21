@@ -667,6 +667,15 @@ class MainComposeActivity : ComponentActivity() {
                 }
             }
 
+            if (externalAppRepository.getApps().any { it.key == ExternalApp.OMNIFY_REPO_KEY }) {
+                try {
+                    settingsRepository.moveExternalKey(ExternalApp.OMNIFY_REPO_KEY, ExternalApp.CURRENT_KEY)
+                    externalAppRepository.retireOmnifySource()
+                } catch (e: java.io.IOException) {
+                    android.util.Log.w("MyStore", "Will retry source migration on next launch", e)
+                }
+            }
+
             // One-time: seed Omnify's own repo as the active update channel, plus the developer's whole
             // GitHub account as a separate, opt-in (disabled) source. Guarded by a flag (not by "is the
             // list empty"), so if the user removes either it stays removed. Clean up the previous

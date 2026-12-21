@@ -34,6 +34,7 @@ sealed interface FollowedSource {
         fun parse(stored: String): FollowedSource? = when {
             stored.startsWith(REPOSITORY_PREFIX) ->
                 stored.removePrefix(REPOSITORY_PREFIX).toIntOrNull()?.let(::Repository)
+            stored == "$EXTERNAL_PREFIX${ExternalApp.OMNIFY_REPO_KEY}" -> External(ExternalApp.CURRENT_KEY)
             stored.startsWith(EXTERNAL_PREFIX) -> External(stored.removePrefix(EXTERNAL_PREFIX))
             else -> null
         }
