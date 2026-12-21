@@ -126,6 +126,8 @@ import com.looker.droidify.compose.components.tvTypeOnOk
 import com.looker.droidify.compose.components.accentSheetColor
 import com.looker.droidify.compose.components.DialogBackdropBlur
 import com.looker.droidify.compose.components.DialogNavigationBarShowsContent
+import com.looker.droidify.compose.externalApps.distributionLabel
+import com.looker.droidify.external.releaseVersionLabel
 import com.looker.droidify.compose.externalApps.AddSourceState
 import com.looker.droidify.compose.externalApps.AppFamilyChoice
 import com.looker.droidify.compose.externalApps.ExternalAppIcon
@@ -183,6 +185,9 @@ fun RepoListScreen(
     val externalAccounts by externalViewModel.accounts.collectAsStateWithLifecycle()
     val scanningAccounts by externalViewModel.scanningAccounts.collectAsStateWithLifecycle()
     val externalInstalledKeys by externalViewModel.installedKeys.collectAsStateWithLifecycle()
+    val installedVersions by externalViewModel.installedVersions.collectAsStateWithLifecycle()
+    val updating by externalViewModel.updatingRepositories.collectAsStateWithLifecycle(initialValue = false)
+    var expandedRepo by rememberSaveable { mutableStateOf<String?>(null) }
     val isRefreshingExternal by externalViewModel.isRefreshing.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         externalViewModel.refreshInstalled()
@@ -271,8 +276,8 @@ fun RepoListScreen(
     val curatedAccounts = remember(sortedAccounts) {
         sortedAccounts.filter { it.curated }
     }
-    val regularExternalApps = remember(sortedExternalApps) {
-        sortedExternalApps.filter { !it.curated }
+    val regularGroups = remember(sortedExternalApps) {
+        sortedExternalApps.filter { !it.curated }.groupBy { it.repoKey }
     }
     // Omnify's own repo is pinned first (its brand icon anchors the section), everything else
     // alphabetical — now that the curated pack has grown past a single entry (see MainComposeActivity's
@@ -396,10 +401,10 @@ fun RepoListScreen(
                 when (tab) {
                     RepoTab.EXTERNAL -> repoTab(
                         tab = RepoTab.EXTERNAL,
-                        total = regularAccounts.size + regularExternalApps.size,
-                        enabled = regularAccounts.count { it.enabled } + regularExternalApps.count { it.enabled },
+                        total = regularAccounts.size + regularGroups.size,
+                        enabled = regularAccounts.count { it.enabled } + regularGroups.values.count { group -> group.any { it.enabled } },
                     ) {
-                        if (regularAccounts.isEmpty() && regularExternalApps.isEmpty()) {
+                        if (regularAccounts.isEmpty() && regularGroups.isEmpty()) {
                             row("external-empty") {
                                 Text(
                                     text = stringResource(R.string.external_empty_hint),
@@ -422,18 +427,51 @@ fun RepoListScreen(
                                 )
                             }
                         }
-                        regularExternalApps.forEach { app ->
-                            row("ext-${app.key}") {
-                                ExternalSourceItem(
-                                    app = app,
-                                    isInstalled = app.key in externalInstalledKeys,
-                                    onOpen = { onSourceClick(app.key) },
-                                    onToggle = { externalViewModel.setSourceEnabled(app, !app.enabled) },
-                                    onEdit = { editingExternal = app },
-                                    onEditAddress = { editingAddress = app },
-                                    onSend = { sendingExternal = app },
-                                    onRemove = { externalViewModel.remove(app.key) },
-                                )
+                        regularGroups.forEach { (repoKey, group) ->
+                            val first = group.first()
+                            val grouped = group.size > 1 || first.variant.isNotEmpty()
+                            val expanded = expandedRepo == repoKey
+                            val pending = group.filter { it.isUpdatePending(installedVersions[it.key]) }
+                            if (grouped) {
+                                row("group-$repoKey") {
+                                    RepositoryGroupHeader(first.path, group.size, pending.size, expanded) {
+                                        expandedRepo = if (expanded) null else repoKey
+                                    }
+                                }
+                                if (!expanded) return@forEach
+                            }
+                            group.forEach { app ->
+                                row("ext-${app.key}") {
+                                    ExternalSourceItem(
+                                        app = app,
+                                        grouped = grouped,
+                                        pending = app in pending,
+                                        isInstalled = app.key in externalInstalledKeys,
+                                        onOpen = { onSourceClick(app.key) },
+                                        onToggle = { externalViewModel.setSourceEnabled(app, !app.enabled) },
+                                        onEdit = { editingExternal = app },
+                                        onEditAddress = { editingAddress = app },
+                                        onSend = { sendingExternal = app },
+                                        onRemove = { externalViewModel.remove(app.key) },
+                                    )
+                                }
+                            }
+                            if (grouped) {
+                                row("actions-$repoKey") {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                                        TextButton(onClick = {
+                                            prefill = SourceDraft(url = first.webUrl, prereleases = first.prereleases)
+                                            showAddExternal = true
+                                            externalViewModel.addSource(first.webUrl, first.prereleases)
+                                        }) { Text(stringResource(R.string.track_siblings)) }
+                                        if (pending.isNotEmpty()) {
+                                            TextButton(
+                                                enabled = !updating,
+                                                onClick = { externalViewModel.updateGroup(pending.map { it.key }) },
+                                            ) { Text(stringResource(R.string.update_all_FORMAT, pending.size)) }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -568,39 +606,11 @@ fun RepoListScreen(
         )
     }
     if (showAddExternal) {
-        val addState by externalViewModel.addState.collectAsStateWithLifecycle()
-        val addError by externalViewModel.addError.collectAsStateWithLifecycle()
-        val appFamilies by externalViewModel.appFamilies.collectAsStateWithLifecycle()
-        val hasGithubToken by externalViewModel.hasGithubToken.collectAsStateWithLifecycle()
-        val githubRemaining by externalViewModel.githubRateLimitRemaining.collectAsStateWithLifecycle()
-        // Keep the dialog up (with a spinner) until the add actually finishes, then close on success —
-        // so a slow GitHub response can't make it look like nothing happened.
-        LaunchedEffect(addState) {
-            if (addState == AddSourceState.SUCCESS) {
-                showAddExternal = false
-                selectedTab = RepoTab.EXTERNAL
-                prefill = SourceDraft()
-                externalViewModel.consumeAddState()
-            }
+        SourceAddDialog(externalViewModel, prefill) { added ->
+            showAddExternal = false
+            if (added) selectedTab = RepoTab.EXTERNAL
+            prefill = SourceDraft()
         }
-        AddExternalSourceDialog(
-            // Treat SUCCESS as still loading: the close runs a frame later (in the effect above), and
-            // without this the dialog would flip back from the spinner to the full form for that one
-            // frame before closing — a visible flash, most obvious with a pre-filled shared URL.
-            isLoading = addState != AddSourceState.IDLE,
-            errorMessage = addError,
-            appFamilies = appFamilies,
-            hasGithubToken = hasGithubToken,
-            githubRemaining = githubRemaining,
-            initial = prefill,
-            onDismiss = {
-                showAddExternal = false
-                prefill = SourceDraft()
-                externalViewModel.consumeAddState()
-            },
-            onAdd = externalViewModel::addSource,
-            onAddFamilies = externalViewModel::addFamilies,
-        )
     }
     sendingExternal?.let { app ->
         QuickShareSendDialog(app = app, onDismiss = { sendingExternal = null })
@@ -966,6 +976,24 @@ private fun RepoItem(
     }
 }
 
+@Composable
+private fun RepositoryGroupHeader(path: String, count: Int, pending: Int, expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(path, style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.repository_app_count, count, pending),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+    }
+}
+
 /** A tracked external source as a management row: logo, name, owner/repo, an enable/disable toggle
  *  (like a repo) and edit/remove buttons. App actions (install, launch…) intentionally live elsewhere,
  *  on the External tab; this row only manages the source, and sends it to a paired device ([onSend]).
@@ -974,6 +1002,8 @@ private fun RepoItem(
 @Composable
 private fun ExternalSourceItem(
     app: ExternalApp,
+    grouped: Boolean = false,
+    pending: Boolean = false,
     isInstalled: Boolean,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
@@ -1018,12 +1048,23 @@ private fun ExternalSourceItem(
                     .alpha(contentAlpha),
             ) {
                 Text(
-                    text = app.label,
-                    maxLines = 1,
+                    text = if (grouped) {
+                        listOfNotNull(app.label, distributionLabel(app.latestApkName)).joinToString(" · ")
+                    } else app.label,
+                    maxLines = if (grouped) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${app.sourceLabel} · ${app.path}",
+                    text = if (grouped) {
+                        listOfNotNull(
+                            releaseVersionLabel(app.latestApkName, app.latestTag).ifEmpty { null },
+                            when {
+                                pending -> stringResource(R.string.update)
+                                isInstalled -> stringResource(R.string.installed)
+                                else -> null
+                            },
+                        ).joinToString(" · ")
+                    } else "${app.sourceLabel} · ${app.path}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -1433,6 +1474,40 @@ private fun GithubLimitHint(remaining: Int?) {
     )
 }
 
+@Composable
+internal fun SourceAddDialog(externalViewModel: ExternalAppsViewModel, prefill: SourceDraft, onClose: (Boolean) -> Unit) {
+    val addState by externalViewModel.addState.collectAsStateWithLifecycle()
+    val addError by externalViewModel.addError.collectAsStateWithLifecycle()
+    val appFamilies by externalViewModel.appFamilies.collectAsStateWithLifecycle()
+    val hasGithubToken by externalViewModel.hasGithubToken.collectAsStateWithLifecycle()
+    val githubRemaining by externalViewModel.githubRateLimitRemaining.collectAsStateWithLifecycle()
+    // Keep the dialog up (with a spinner) until the add actually finishes, then close on success —
+    // so a slow GitHub response can't make it look like nothing happened.
+    LaunchedEffect(addState) {
+        if (addState == AddSourceState.SUCCESS) {
+            onClose(true)
+            externalViewModel.consumeAddState()
+        }
+    }
+    AddExternalSourceDialog(
+        // Treat SUCCESS as still loading: the close runs a frame later (in the effect above), and
+        // without this the dialog would flip back from the spinner to the full form for that one
+        // frame before closing — a visible flash, most obvious with a pre-filled shared URL.
+        isLoading = addState != AddSourceState.IDLE,
+        errorMessage = addError,
+        appFamilies = appFamilies,
+        hasGithubToken = hasGithubToken,
+        githubRemaining = githubRemaining,
+        initial = prefill,
+        onDismiss = {
+            onClose(false)
+            externalViewModel.consumeAddState()
+        },
+        onAdd = externalViewModel::addSource,
+        onAddFamilies = externalViewModel::addFamilies,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AddExternalSourceDialog(
@@ -1633,13 +1708,16 @@ private fun AppFamilyPicker(
             ) {
                 Checkbox(checked = followed || variant in picked, onCheckedChange = null, enabled = !followed)
                 Column(modifier = Modifier.padding(start = 8.dp)) {
-                    Text(text = family.name, style = MaterialTheme.typography.bodyLarge)
+                    val apkName = family.latest.apkFileName(filter = family.apkFilter)
+                    Text(
+                        text = listOfNotNull(family.name, distributionLabel(apkName)).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                     Text(
                         text = if (followed) {
                             stringResource(R.string.external_family_followed)
                         } else {
-                            val apkName = family.latest.apkFileName(filter = family.apkFilter)
-                            listOfNotNull(family.latest.tag, apkName).joinToString(" · ")
+                            apkName ?: family.latest.tag
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

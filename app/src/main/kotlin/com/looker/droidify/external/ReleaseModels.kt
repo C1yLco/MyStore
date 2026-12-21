@@ -89,6 +89,7 @@ data class ReleaseAsset(
      *  catalogue's APK size. Null for providers whose release API doesn't expose it (GitLab's link
      *  assets carry no size). */
     val size: Long? = null,
+    val digest: String? = null,
 )
 
 /**
@@ -115,6 +116,7 @@ data class RestReleaseDto(
                 downloadUrl = it.browserDownloadUrl,
                 updatedAt = it.updatedAt ?: it.createdAt,
                 id = it.id.takeIf { id -> id != 0L },
+                digest = it.digest,
                 size = it.size.takeIf { size -> size > 0L },
             )
         },
@@ -130,6 +132,7 @@ data class RestAssetDto(
     val id: Long = 0,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    val digest: String? = null,
 )
 
 /**
@@ -241,7 +244,7 @@ private fun applyApkFilter(
     val pattern = filter?.trim()?.takeIf { it.isNotEmpty() } ?: return apks
     val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull() ?: return apks
     val matched = apks.filter { regex.containsMatchIn(it.name) }
-    return if (strict) matched else matched.ifEmpty { apks }
+    return if (strict || pattern.isChannelFilter()) matched else matched.ifEmpty { apks }
 }
 
 /**
@@ -354,7 +357,7 @@ fun Release.hasApkMatchingFilter(filter: String?): Boolean {
  * A stable identity for the APK this release would install: the file's upload time (GitHub/Gitea),
  * falling back to its provider id, then its name. This tracks the actual APK rather than the release
  * tag — the tag is the project's own (server) version and can change with no new APK, so comparing
- * tags falsely flags updates. The token changes only when the APK file itself is re-uploaded.
+ * tags falsely flags updates. A provider digest lets us recognize identical re-uploads.
  * Returns null when the release ships no APK.
  */
 fun Release.apkVersionToken(
@@ -362,7 +365,22 @@ fun Release.apkVersionToken(
     filter: String? = null,
 ): String? {
     val apk = selectApkAsset(assets, deviceAbis, filter, releaseTag = tag) ?: return null
-    return apk.updatedAt ?: apk.id?.toString() ?: apk.name
+    val legacy = apk.updatedAt ?: apk.id?.toString() ?: apk.name
+    val digest = apk.digest?.takeIf { SHA256_DIGEST.matches(it) } ?: return legacy
+    return "$legacy|$digest"
+}
+
+private val SHA256_DIGEST = Regex("sha256:[a-f0-9]{64}")
+
+// Compare content across re-uploads, but keep pre-digest installation records comparable.
+internal fun sameApkToken(a: String, b: String): Boolean {
+    val left = a.substringAfterLast('|')
+    val right = b.substringAfterLast('|')
+    return if (SHA256_DIGEST.matches(left) && SHA256_DIGEST.matches(right)) {
+        left == right
+    } else {
+        a.substringBeforeLast("|sha256:") == b.substringBeforeLast("|sha256:")
+    }
 }
 
 /** The file name of the APK this release would install (e.g. "GlassKeep-1.5.0.apk"), shown as the

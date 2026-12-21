@@ -20,10 +20,9 @@ data class ReleaseFamily(
     /** The [ExternalApp.apkFilter] pinning a source to this family, for one told apart by its APK name
      *  ("^meesho-debakarr[-_]v?\d"). Null for a family told apart by its tags. */
     val apkFilter: String? = null,
-) {
-    /** The [ExternalApp.variant] a source following this family gets. */
-    val variant: String get() = variantOf(name)
-}
+    /** Stable even when the picker has a localized display name. */
+    val variant: String = variantOf(name),
+)
 
 /**
  * The apps [releases] (newest first) belong to: told apart by their tags when those name more than one
@@ -31,7 +30,24 @@ data class ReleaseFamily(
  * regular, single-app repository.
  */
 fun appFamilies(releases: List<Release>, unmarkedName: String): List<ReleaseFamily> =
-    releaseFamilies(releases, unmarkedName).takeIf { it.size > 1 } ?: apkFamilies(releases)
+    if (releases.any { release -> release.assets.any { apkChannel(it.name) == "nonroot-embedded" } }) {
+        // A qualifier like v2.3.5.step2 is not an app when the release ships multiple embedded APKs.
+        apkFamilies(releases).ifEmpty { releaseFamilies(releases, unmarkedName) }
+    } else {
+        releaseFamilies(releases, unmarkedName).takeIf { it.size > 1 } ?: apkFamilies(releases)
+    }
+
+// Before the APK has supplied a label, use aliases only in the project defining those names.
+internal fun ExternalApp.familyAlias(key: String): String? {
+    if (!effectiveHost.equals("github.com", true) || !path.equals("ldxm666/MapAdKiller", true)) return null
+    return when (key.removeSuffix("-nonroot-embedded").removeSuffix("-official")) {
+        "amap" -> "高德地图"
+        "baidu" -> "百度地图"
+        "tencent" -> "腾讯地图"
+        "mapadkiller-lsp" -> "MapAdKiller"
+        else -> null
+    }
+}
 
 /**
  * Groups [releases] (newest first) by the app they belong to, in order of each app's newest release.
@@ -65,7 +81,7 @@ fun releaseFamilies(releases: List<Release>, unmarkedName: String): List<Release
  * at some point has two names across its history, never side by side, and is still a single app.
  */
 fun apkFamilies(releases: List<Release>): List<ReleaseFamily> {
-    class Found(val stem: String, val latest: Release, val extraWords: MutableSet<String>) {
+    class Found(val stem: String, val channel: String?, val latest: Release, val extraWords: MutableSet<String>) {
         var buildNumber = false
     }
     val found = LinkedHashMap<String, Found>()
@@ -73,10 +89,11 @@ fun apkFamilies(releases: List<Release>): List<ReleaseFamily> {
     for (release in releases) {
         val names = release.assets
             .filter { it.name.endsWith(".apk", ignoreCase = true) }
-            .mapNotNull { apkName(it.name) }
-        if (names.distinctBy { it.stem.lowercase() }.size > 1) sideBySide = true
-        for (name in names) {
-            val family = found.getOrPut(name.stem.lowercase()) { Found(name.stem, release, mutableSetOf()) }
+            .mapNotNull { asset -> apkName(asset.name)?.let { it to apkChannel(asset.name) } }
+        if (names.distinctBy { (name, channel) -> name.stem.lowercase() to channel }.size > 1) sideBySide = true
+        for ((name, channel) in names) {
+            val key = name.stem.lowercase() + ":" + channel.orEmpty()
+            val family = found.getOrPut(key) { Found(name.stem, channel, release, mutableSetOf()) }
             family.extraWords += name.extraWords
             family.buildNumber = family.buildNumber || name.hasBuildNumber
         }
@@ -93,11 +110,31 @@ fun apkFamilies(releases: List<Release>): List<ReleaseFamily> {
             .orEmpty()
         ReleaseFamily(
             name = prettifyRepoName(it.stem),
+            variant = variantOf(listOfNotNull(it.stem, it.channel).joinToString("-")),
             keyword = null,
             latest = it.latest,
-            apkFilter = "^${it.stem.escapedForRegex()}$extra[-_]v?\\d",
+            apkFilter = "^${it.stem.escapedForRegex()}$extra[-_]v?\\d" + channelSuffix(it.channel),
         )
     }
+}
+
+// These distributions can share both the APK prefix and the Android package name.
+private val CHANNEL = Regex("""-(nonroot-embedded|official)\.apk$""", RegexOption.IGNORE_CASE)
+
+internal fun apkChannel(name: String?): String? =
+    name?.let { CHANNEL.find(it)?.groupValues?.get(1)?.lowercase() }
+
+private fun channelSuffix(channel: String?): String = channel?.let { """.*-$it\.apk$""" }.orEmpty()
+
+internal fun String.isChannelFilter(): Boolean =
+    endsWith(channelSuffix("nonroot-embedded")) || endsWith(channelSuffix("official"))
+
+// Upgrade only the exact generated filter, keeping existing source keys and user regexes intact.
+internal fun pinnedChannelFilter(file: String, variant: String, filter: String): String? {
+    val channel = apkChannel(file) ?: return null
+    val stem = apkName(file)?.stem ?: return null
+    if (variant != variantOf(stem) || !filter.equals("^${stem.escapedForRegex()}[-_]v?\\d", true)) return null
+    return filter + channelSuffix(channel)
 }
 
 /** An APK's file name split into what names the app ([stem], as written) and the architecture,
@@ -177,6 +214,7 @@ fun List<ReleaseFamily>.filtersFor(
  * or, for a source added before variants existed, by the filter that pins it there.
  */
 fun ReleaseFamily.isFollowedBy(app: ExternalApp): Boolean = when {
+    apkFilter != null && apkFilter.isChannelFilter() -> apkFilter.equals(app.apkFilter, ignoreCase = true) || app.variant == variant
     app.variant.isNotEmpty() -> app.variant == variant
     apkFilter != null -> app.apkFilter == apkFilter
     keyword != null -> app.versionIncludeFilter.equals(keyword, ignoreCase = true)

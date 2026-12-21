@@ -742,6 +742,11 @@
     <string name="external_save">保存</string>
     <string name="external_empty_hint">添加一个项目（例如 github.com/owner/repo），即可直接安装并更新其发布版本的 APK。</string>
     <string name="external_empty_tab">暂无外部应用。\n请从仓库页面添加来源。</string>
+    <string name="track_siblings">追踪同仓库应用</string>
+    <string name="repository_app_count">已追踪 %1$d 个应用 · %2$d 个可更新</string>
+    <string name="apk_embedded">内嵌模块成品 APK（免 Root）</string>
+    <string name="apk_official">官方原包</string>
+    <string name="apk_lsp">独立 LSPosed 模块</string>
     <string name="tracking_address">追踪地址</string>
     <string name="tracking_copy">复制</string>
     <string name="tracking_edit">修改</string>
@@ -789,8 +794,8 @@
     <string name="add_source_title">添加来源</string>
     <string name="add_source_fdroid">F-Droid 仓库</string>
     <string name="add_source_fdroid_desc">一个可同步的目录，让您从单一地址浏览并安装多个应用（即常见的 F-Droid 仓库）。</string>
-    <string name="add_source_external">单个应用</string>
-    <string name="add_source_external_desc">直接跟踪单个应用的发布版本（GitHub、GitLab、Codeberg 或自托管的 Gitea/Forgejo）。</string>
+    <string name="add_source_external">应用仓库</string>
+    <string name="add_source_external_desc">从一个地址选择并独立追踪一个或多个应用（GitHub、GitLab、Codeberg 或自托管的 Gitea/Forgejo）。</string>
     <string name="add_source_account">整个账户</string>
     <string name="add_source_account_desc">一次性添加某账户的所有应用（例如 github.com/owner）：一行即可展开显示其全部应用。</string>
     <string name="add_source_obtainium">从 Obtainium 导入</string>
