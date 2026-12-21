@@ -26,6 +26,26 @@ import javax.inject.Singleton
 
 private const val TAG = "PendingUpdates"
 
+// Legacy, renamed and manually added subscriptions can all offer the running APK. Choose only
+// among eligible offers so a hidden, disabled or unfollowed source cannot displace the user's choice.
+internal fun List<ExternalApp>.singleSelfUpdate(ownPackage: String): List<ExternalApp> {
+    val offers = filter { it.packageName == ownPackage }
+    if (offers.size < 2) return this
+    val best = offers.maxWith(
+        compareBy<ExternalApp> { ExternalApp.isSelfUpdateSource(it.key) }
+            .thenBy { it.latestReleaseAt }
+            .thenBy { it.key == ExternalApp.CURRENT_KEY },
+    )
+    val first = indexOfFirst { it.packageName == ownPackage }
+    return mapIndexedNotNull { index, app ->
+        when {
+            index == first -> best
+            app.packageName == ownPackage -> null
+            else -> app
+        }
+    }
+}
+
 /** Everything with an update waiting at one moment: the catalogue half as package names (the rows to
  *  show are read for them where they are shown) with the version each has installed, the external half
  *  as the sources themselves. */
@@ -222,7 +242,7 @@ class PendingUpdates @Inject constructor(
             }
             // Another build holding the package name isn't this app installed (see installedVersionOf).
             takes && app.isUpdatePending(externalRefresher.installedVersionOf(app))
-        }
+        }.singleSelfUpdate(BuildConfig.APPLICATION_ID)
 
     /**
      * Everything waiting, both halves together, as the name and version pairs a notification lists.
