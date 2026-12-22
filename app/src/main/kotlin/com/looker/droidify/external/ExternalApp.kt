@@ -257,7 +257,7 @@ data class ExternalApp(
 
     /** The provider's own "all releases" page — the changelog destination for a repo that documents
      *  its changes only through release notes rather than a checked-in CHANGELOG-style file (see
-     *  [com.looker.droidify.external.ExternalApi.fetchChangelogUrl]). */
+     *  [com.looker.droidify.external.ExternalApi.resolveChangelog]). */
     val releasesUrl: String
         get() = when (provider) {
             SourceProvider.GITLAB -> "https://$effectiveHost/$webPath/-/releases"
