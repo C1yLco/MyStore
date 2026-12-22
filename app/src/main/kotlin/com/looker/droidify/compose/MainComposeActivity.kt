@@ -1080,6 +1080,7 @@ class MainComposeActivity : ComponentActivity() {
                             onOpenEasterEgg = { navController.navigateToEasterEgg() },
                             onNavigateToHiddenApps = { navController.navigateToHiddenApps() },
                             onNavigateToExploreCarousels = { navController.navigateToExploreCarousels() },
+                            onScanQr = { navController.navigateToQrScan() },
                         )
 
                         hiddenApps(onBackClick = { navController.popBackStack() })
