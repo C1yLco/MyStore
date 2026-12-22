@@ -2291,8 +2291,8 @@ internal fun localizedValueDirs(locale: Locale, dirs: Collection<String>): List<
             when {
                 region.isNotEmpty() && (dir == "values-$language-r$region" || dir == "values-b+$language+$region") ->
                     return 0
-                locale == Locale.SIMPLIFIED_CHINESE && dir == "values-b+zh+Hans+CN" -> 0
-                locale == Locale.SIMPLIFIED_CHINESE && dir == "values-b+zh+Hans" -> 1
+                locale == Locale.SIMPLIFIED_CHINESE && dir == "values-b+zh+Hans+CN" -> return 0
+                locale == Locale.SIMPLIFIED_CHINESE && dir == "values-b+zh+Hans" -> return 1
                 dir == "values-$language" || dir == "values-b+$language" -> return 1
                 Regex("values-$language-r[A-Z]{2}").matches(dir) ||
                     Regex("values-b\\+$language(\\+[A-Za-z0-9]+)+").matches(dir) -> return 2

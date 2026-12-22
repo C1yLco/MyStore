@@ -18,6 +18,14 @@ class LocalizedValueDirsTest {
         )
     }
 
+    @Test
+    fun `simplified Chinese with mainland region precedes script only`() {
+        assertEquals(
+            listOf("values-b+zh+Hans+CN", "values-b+zh+Hans"),
+            localizedValueDirs(Locale.SIMPLIFIED_CHINESE, listOf("values-b+zh+Hans", "values-b+zh+Hans+CN")),
+        )
+    }
+
     private val dirs = listOf(
         "values", "values-fr-rFR", "values-de-rDE", "values-fr-night", "values-fr", "values-fr-rCA",
         "drawable", "values-iw", "values-b+sr+Latn",
