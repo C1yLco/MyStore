@@ -157,6 +157,7 @@ import com.looker.droidify.compose.externalApps.ExternalAppTile
 import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
 import com.looker.droidify.compose.externalApps.WebViewWarmUp
 import com.looker.droidify.compose.settings.components.ActionSettingItem
+import com.looker.droidify.compose.settings.components.SwitchSettingItem
 import com.looker.droidify.compose.settings.components.InfoBanner
 import com.looker.droidify.compose.settings.components.WarningBanner
 import com.looker.droidify.data.model.CatalogCategory
@@ -569,7 +570,12 @@ fun AppListScreen(
     // Nothing to list and no connection to fetch it with. Shown ahead of the loader: a sync that
     // cannot run yet is not a wait to watch a spinner over, it is one to explain.
     val catalogOffline = isOffline && catalogTabEmpty
-    val headerSyncing = (isSyncing || isRefreshingExternal) && !catalogLoading
+    val syncRunning = isSyncing || isRefreshingExternal
+    val headerSyncing = syncRunning && !catalogLoading
+    val stopSync: () -> Unit = {
+        viewModel.cancelSync()
+        externalViewModel.cancelRefresh()
+    }
     // TEMP DEBUG, remove once the header title flicker is diagnosed: logs every change to the three
     // signals headerSyncing is built from, to catch it dropping true mid-sync and see which one did it.
     // Debug builds only, never beta or release.
@@ -740,7 +746,8 @@ fun AppListScreen(
                         )
                     } else {
                         AppListTopBar(
-                            onSync = syncEverything,
+                            syncing = syncRunning,
+                            onSync = if (syncRunning) stopSync else syncEverything,
                             contentFocusRequester = contentFocusRequester,
                             overflowExpanded = { overflowExpanded },
                             onOverflowExpandedChange = { overflowExpanded = it },
@@ -768,10 +775,7 @@ fun AppListScreen(
                                     HeaderTitleOrSync(
                                         syncing = headerSyncing,
                                         syncFraction = syncFraction,
-                                        onCancel = {
-                                            viewModel.cancelSync()
-                                            externalViewModel.cancelRefresh()
-                                        },
+                                        onCancel = stopSync,
                                         modifier = Modifier.weight(1f),
                                     ) { clip ->
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1526,6 +1530,8 @@ fun AppListScreen(
             onClose = { overflowExpanded = false },
         ) {
             HomeMenuSheet(
+                autoSyncEnabled = updateCheckInterval != null,
+                onAutoSyncChanged = viewModel::setAutoSyncEnabled,
                 onCustomiseExplore = onNavigateToExploreCarousels,
                 onNavigateToRepos = onNavigateToRepos,
                 onNavigateToSettings = onNavigateToSettings,
@@ -2086,6 +2092,7 @@ private fun SearchTopBar(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppListTopBar(
+    syncing: Boolean,
     onSync: () -> Unit,
     contentFocusRequester: FocusRequester,
     // Read only by the menu itself, so opening it recomposes the menu and not the whole header.
@@ -2105,6 +2112,7 @@ private fun AppListTopBar(
     // a cross-fade did.
     Box {
         AppListMainTopBar(
+            syncing = syncing,
             onSync = onSync,
             onToggleSearch = onToggleSearch,
             tvOnly = tvOnly,
@@ -2132,6 +2140,7 @@ private fun AppListTopBar(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppListMainTopBar(
+    syncing: Boolean,
     onSync: () -> Unit,
     onToggleSearch: () -> Unit,
     tvOnly: Boolean,
@@ -2197,10 +2206,8 @@ private fun AppListMainTopBar(
             IconButton(
                 onClick = onSync,
                 modifier = Modifier
-                    // TV: a square button so the focus halo is a clean circle (the narrow expressive
-                    // size makes it an oval); the focused icon also scales up. Unchanged on touch.
                     .then(
-                        if (LocalIsTelevision.current) {
+                        if (LocalIsTelevision.current || syncing) {
                             Modifier.size(48.dp)
                         } else {
                             Modifier.size(smallContainerSize(Narrow))
@@ -2208,10 +2215,18 @@ private fun AppListMainTopBar(
                     )
                     .tvFocusScale(),
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_tabler_refresh),
-                    contentDescription = stringResource(R.string.sync),
-                )
+                if (syncing) {
+                    Text(
+                        text = stringResource(R.string.sync_stop_short),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_tabler_refresh),
+                        contentDescription = stringResource(R.string.sync),
+                    )
+                }
             }
             // TV only: narrow every list (Available/Installed/Updates/External) down to apps actually
             // made for TV (see AppListViewModel's tvOnly/tvPackageNames) — a real toggle, not a one-way
@@ -2276,12 +2291,25 @@ private fun HomeMenuButton(
 /** What the overflow button opens: the less-used destinations, each closing the sheet on its way. */
 @Composable
 private fun ColumnScope.HomeMenuSheet(
+    autoSyncEnabled: Boolean,
+    onAutoSyncChanged: (Boolean) -> Unit,
     onCustomiseExplore: () -> Unit,
     onNavigateToRepos: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onScanQr: () -> Unit,
     onClose: () -> Unit,
 ) {
+    if (!LocalIsTelevision.current) {
+        SwitchSettingItem(
+            title = stringResource(R.string.sync_repositories_automatically),
+            description = stringResource(
+                if (autoSyncEnabled) R.string.auto_sync_pause_hint else R.string.auto_sync_resume_hint,
+            ),
+            checked = autoSyncEnabled,
+            onCheckedChange = onAutoSyncChanged,
+            icon = painterResource(R.drawable.ic_tabler_refresh),
+        )
+    }
     if (LocalContext.current.canScanQrCodes()) {
         ActionSettingItem(
             title = stringResource(R.string.scan_qr),

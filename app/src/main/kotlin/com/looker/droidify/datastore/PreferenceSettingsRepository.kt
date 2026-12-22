@@ -142,8 +142,29 @@ class PreferenceSettingsRepository(
     override suspend fun setAutoUpdate(allow: Boolean) =
         AUTO_UPDATE.update(allow)
 
-    override suspend fun setAutoSync(autoSync: AutoSync) =
-        AUTO_SYNC.update(autoSync.name)
+    override suspend fun setAutoSync(autoSync: AutoSync) {
+        dataStore.edit { it.setSyncMode(autoSync) }
+    }
+
+    override suspend fun setAutoSyncEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            val current = preferences[AUTO_SYNC] ?: AutoSync.WIFI_ONLY.name
+            if (enabled == (current != AutoSync.NEVER.name)) return@edit
+            val mode = if (enabled) {
+                AutoSync.valueOf(preferences[LAST_AUTO_SYNC] ?: AutoSync.WIFI_ONLY.name)
+            } else {
+                AutoSync.NEVER
+            }
+            preferences.setSyncMode(mode)
+        }
+    }
+
+    private fun MutablePreferences.setSyncMode(mode: AutoSync) {
+        if (mode == AutoSync.NEVER) {
+            this[AUTO_SYNC]?.takeUnless { it == AutoSync.NEVER.name }?.let { this[LAST_AUTO_SYNC] = it }
+        }
+        this[AUTO_SYNC] = mode.name
+    }
 
     override suspend fun setSyncInterval(interval: Duration) =
         SYNC_INTERVAL.update(interval.inWholeHours)
@@ -534,6 +555,7 @@ class PreferenceSettingsRepository(
         // Enums
         val THEME = stringPreferencesKey("key_theme")
         val INSTALLER_TYPE = stringPreferencesKey("key_installer_type")
+        val LAST_AUTO_SYNC = stringPreferencesKey("key_last_auto_sync")
         val AUTO_SYNC = stringPreferencesKey("key_auto_sync")
         val SYNC_INTERVAL = longPreferencesKey("key_sync_interval")
         val SORT_ORDER = stringPreferencesKey("key_sort_order")
@@ -578,6 +600,7 @@ class PreferenceSettingsRepository(
             set(INSTALLER_TYPE, settings.installerType.name)
             set(UPDATE_PARALLELISM, settings.updateParallelism.coerceIn(UPDATE_PARALLELISM_RANGE))
             set(AUTO_UPDATE, settings.autoUpdate)
+            remove(LAST_AUTO_SYNC)
             set(AUTO_SYNC, settings.autoSync.name)
             set(SYNC_INTERVAL, settings.syncInterval.inWholeHours)
             set(SORT_ORDER, settings.sortOrder.name)

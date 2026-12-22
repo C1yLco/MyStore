@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -150,6 +151,30 @@ class PreferenceSettingsRepositoryTest {
             assertTrue(ids.contains(10))
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `pausing repeatedly keeps each network mode and the check interval`() = runTest {
+        repository.setSyncInterval(6.hours)
+        for (mode in listOf(AutoSync.WIFI_PLUGGED_IN, AutoSync.ALWAYS, AutoSync.WIFI_ONLY)) {
+            repository.setAutoSync(mode)
+            repeat(2) { repository.setAutoSyncEnabled(false) }
+            assertEquals(AutoSync.NEVER, repository.getInitial().autoSync)
+            repeat(2) { repository.setAutoSyncEnabled(true) }
+            assertEquals(mode, repository.getInitial().autoSync)
+            assertEquals(6.hours, repository.getInitial().syncInterval)
+        }
+    }
+
+    @Test
+    fun `enabling without a previous mode uses wifi and respects later settings changes`() = runTest {
+        repository.setAutoSyncEnabled(false)
+        repository.setAutoSyncEnabled(true)
+        assertEquals(AutoSync.WIFI_ONLY, repository.getInitial().autoSync)
+        repository.setAutoSync(AutoSync.WIFI_PLUGGED_IN)
+        repository.setAutoSync(AutoSync.NEVER)
+        repository.setAutoSyncEnabled(true)
+        assertEquals(AutoSync.WIFI_PLUGGED_IN, repository.getInitial().autoSync)
     }
 
     @Test

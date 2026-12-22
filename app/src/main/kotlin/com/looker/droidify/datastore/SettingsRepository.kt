@@ -59,6 +59,8 @@ interface SettingsRepository {
 
     suspend fun setAutoSync(autoSync: AutoSync)
 
+    suspend fun setAutoSyncEnabled(enabled: Boolean)
+
     suspend fun setSyncInterval(interval: Duration)
 
     suspend fun setSortOrder(sortOrder: SortOrder)
