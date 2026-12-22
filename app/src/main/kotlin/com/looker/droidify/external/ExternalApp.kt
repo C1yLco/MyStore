@@ -154,6 +154,10 @@ data class ExternalApp(
     val apkSignersFrom: String? = null,
     /** Original account discovery to skip on future scans after a manual address change. */
     val movedFromAccountRepo: String? = null,
+    /** The language the name read from the repository was read in (see ExternalApi.nameLanguage), so
+     *  a source whose name was read in another, or before names were read translated, reads it again.
+     *  Null until read. */
+    val nameLanguage: String? = null,
 ) {
     /** The host actually called: [host] when set, otherwise the provider's public default. */
     val effectiveHost: String

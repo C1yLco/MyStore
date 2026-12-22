@@ -173,7 +173,15 @@ class ExternalRefresher @Inject constructor(
         // settled on a flat raster and marked itself checked, so gating on that flag would leave it on
         // the wrong picture forever. Skipped once the user has picked their own icon.
         val needsAdaptiveIcon = !app.adaptiveIconChecked && !app.iconOverridden
-        val needsMeta = needsIcon || needsTv || needsAdaptiveIcon
+        // The name read from the repository, in the language MyStore now runs in: read again for a source
+        // whose name was read in another one, or before translated names were read at all. Not for a
+        // name the user picked, nor while the app is installed (its own name is shown then), nor for one
+        // app among several, whose repository's name is not its own.
+        val installedNow = hasOwnCopyInstalled(app)
+        val language = externalApi.nameLanguage()
+        val needsName = app.variant.isEmpty() && !app.nameOverridden && !installedNow &&
+            app.nameLanguage != language
+        val needsMeta = needsIcon || needsTv || needsAdaptiveIcon || needsName
         val meta = if (needsMeta) {
             externalApi.fetchRepoMetadata(app, includeAdaptiveIcon = needsAdaptiveIcon)
         } else {
@@ -190,7 +198,6 @@ class ExternalRefresher @Inject constructor(
         // raster above (see ExternalIconCache). Not written while the app is installed: the cache then
         // already holds the icon read straight out of its APK, which is the same picture from a more
         // direct source and must not be replaced by a re-drawing of it.
-        val installedNow = hasOwnCopyInstalled(app)
         if (needsAdaptiveIcon && meta?.adaptiveIcon != null && !installedNow) {
             if (BuildConfig.TRACES) Log.d(TAG, "caching composed adaptive icon for ${app.key}")
             ExternalIconCache.save(context, app.key, meta.adaptiveIcon)
@@ -199,7 +206,7 @@ class ExternalRefresher @Inject constructor(
         // Only replace the label while it's still an automatic default (never a user/on-device one):
         // either the bare repo name from before prettifying it existed, or the prettified version of it.
         val stillDefaultLabel = !app.nameOverridden &&
-            !hasOwnCopyInstalled(app) &&
+            !installedNow &&
             (app.label == app.repo || app.label == prettifyRepoName(app.repo))
         val resolvedLabel = when {
             !stillDefaultLabel -> app.label
@@ -210,7 +217,7 @@ class ExternalRefresher @Inject constructor(
             // instead of the raw slug.
             meta?.appName != null -> meta.appName
             else -> prettifyRepoName(app.repo)
-        }
+        }.let { label -> if (needsName) meta?.appName ?: label else label }
         if (tag != app.latestTag ||
             token != app.latestApkToken ||
             apkName != app.latestApkName ||
@@ -246,6 +253,7 @@ class ExternalRefresher @Inject constructor(
                         (needsAdaptiveIcon && meta?.adaptiveIconSettled == true),
                     supportsTelevision = supportsTv,
                     tvChecked = current.tvChecked || (needsTv && scanned),
+                    nameLanguage = if (needsName && scanned) language else current.nameLanguage,
                     latestApkSigners = app.latestApkSigners,
                     apkSignersFrom = app.apkSignersFrom,
                 )
@@ -494,6 +502,7 @@ class ExternalRefresher @Inject constructor(
             val found = withApkSigners(candidate.copy(packageName = packageId, latestApkUrl = apkUrl))
             result += found.copy(
                 label = installedLabelOf(found) ?: meta?.appName ?: candidate.label,
+                nameLanguage = externalApi.nameLanguage().takeIf { meta != null },
                 repoIconUrl = meta?.iconCandidates?.firstOrNull(),
                 iconChecked = meta != null,
                 adaptiveIconChecked = meta?.adaptiveIconSettled == true,
