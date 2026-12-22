@@ -584,13 +584,22 @@ private fun ExternalAppDetailContent(
         releasePick?.let { pick ->
             PickedReleaseDialog(pick = pick, app = app, viewModel = viewModel, onDismiss = { releasePick = null })
         }
+        val openChangelog: () -> Unit = {
+            if (changelogLink?.failed == true) {
+                viewModel.loadChangelogLink(app)
+            } else {
+                showChangelog = true
+                viewModel.loadChangelogHtml(app)
+            }
+        }
         if (showChangelog) {
             ChangelogDialog(
                 page = viewModel.changelog,
                 translationEnabled = translationEnabled,
                 baseUrl = app.readmeWebBaseUrl,
                 javaScriptEnabled = readmeJavaScriptEnabled,
-                webUrl = app.webUrl,
+                webUrl = changelogLink?.url ?: app.webUrl,
+                fallbackUrl = changelogLink?.url,
                 onDismiss = {
                     showChangelog = false
                     viewModel.dismissChangelog()
@@ -836,10 +845,7 @@ private fun ExternalAppDetailContent(
                         websiteLink = websiteLink,
                         issueTrackerLink = issueTrackerLink,
                         changelogLink = changelogLink,
-                        onChangelogClick = {
-                            showChangelog = true
-                            viewModel.loadChangelogHtml(app)
-                        },
+                        onChangelogClick = openChangelog,
                     )
                     if (googleServicesDependencies.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -888,10 +894,7 @@ private fun ExternalAppDetailContent(
                         websiteLink = websiteLink,
                         issueTrackerLink = issueTrackerLink,
                         changelogLink = changelogLink,
-                        onChangelogClick = {
-                            showChangelog = true
-                            viewModel.loadChangelogHtml(app)
-                        },
+                        onChangelogClick = openChangelog,
                         supportedLanguages = supportedLanguages,
                         versions = { versions { versionsAnchor = it } },
                         showSidebarSections = false,
@@ -1010,10 +1013,7 @@ private fun ExternalAppDetailContent(
                             websiteLink = websiteLink,
                             issueTrackerLink = issueTrackerLink,
                             changelogLink = changelogLink,
-                            onChangelogClick = {
-                                showChangelog = true
-                                viewModel.loadChangelogHtml(app)
-                            },
+                            onChangelogClick = openChangelog,
                             supportedLanguages = supportedLanguages,
                             versions = { versions { versionsAnchor = it } },
                             showSidebarSections = true,
@@ -1384,11 +1384,15 @@ private fun ExternalLinksSection(
             title = stringResource(R.string.changelog),
             url = changelogLink?.url,
             unavailableText = stringResource(
-                if (changelogLink == null) R.string.loading else R.string.external_no_changelog,
+                when {
+                    changelogLink == null -> R.string.loading
+                    changelogLink.failed -> R.string.external_changelog_retry
+                    else -> R.string.external_no_changelog
+                },
             ),
             // Opened in-app (see ChangelogDialog), same as the README, instead of sending
             // the user to the browser to read what's new.
-            onClick = changelogLink?.url?.let { { onChangelogClick() } },
+            onClick = onChangelogClick.takeIf { changelogLink?.url != null || changelogLink?.failed == true },
         )
     }
 }

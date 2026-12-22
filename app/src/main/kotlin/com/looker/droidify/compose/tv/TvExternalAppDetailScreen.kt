@@ -380,7 +380,9 @@ fun TvExternalAppDetailScreen(
                             onShowOriginal = viewModel::showOriginalReadme,
                             onOtherSourcesClick = app.packageName?.takeIf { catalogueRepoNames.isNotEmpty() }
                                 ?.let { packageName -> { onOpenCatalogueApp(packageName) } },
-                            onChangelogClick = changelogLink?.url?.let {
+                            onChangelogClick = if (changelogLink?.failed == true) {
+                                { viewModel.loadChangelogLink(app) }
+                            } else changelogLink?.url?.let {
                                 {
                                     showChangelog = true
                                     viewModel.loadChangelogHtml(app)

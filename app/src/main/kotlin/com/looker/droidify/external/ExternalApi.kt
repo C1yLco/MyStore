@@ -868,35 +868,46 @@ class ExternalApi @Inject constructor(
         return info
     }
 
-    /**
-     * URL to the project's changelog, when it ships one at the repo root under a common name — mirrors
-     * the F-Droid catalogue's "Changelog" link, which comes from the index's own metadata; an external
-     * source has none, so this looks for the file itself. Some projects (RustDesk among them) keep no
-     * such file at all and document every change exclusively through the provider's own Releases
-     * feature instead, so that's tried next, linking to the releases page itself. Null when neither a
-     * file nor any release with actual notes exists.
-     */
-    suspend fun fetchChangelogUrl(app: ExternalApp): String? = withContext(Dispatchers.IO) {
-        changelogUrlCache[app.key]?.let { (fetchedAt, url) ->
-            if (SystemClock.elapsedRealtime() - fetchedAt < TREE_CACHE_TTL_MS) return@withContext url
-        }
-        val url = findChangelogUrl(app)
-        changelogUrlCache.putFresh(app.key, url)
-        url
+    // Keep the selected content with its URL: opening the dialog must not repeat discovery.
+    sealed interface ChangelogResult {
+        data class File(val url: String, val markdown: String) : ChangelogResult
+        data class Notes(val releases: List<Release>) : ChangelogResult
+        data object Missing : ChangelogResult
+        data object Failed : ChangelogResult
     }
 
-    /** Shared cache for [fetchChangelogUrl], bounded like [treeCache]. Most repositories have none of
-     *  [CHANGELOG_NAMES], and a 404 is cached nowhere else, so every page opened asked for all of them. */
-    private val changelogUrlCache = ConcurrentHashMap<String, Pair<Long, String?>>()
+    suspend fun resolveChangelog(
+        app: ExternalApp,
+        history: List<Release> = emptyList(),
+    ): ChangelogResult = withContext(Dispatchers.IO) {
+        val visibleNotes = nonBoilerplateNotes(history.filterNot { it.body.isNullOrBlank() })
+        if (visibleNotes.isNotEmpty()) return@withContext ChangelogResult.Notes(visibleNotes)
 
-    private suspend fun findChangelogUrl(app: ExternalApp): String? {
+        var fileFailed = false
         for (name in CHANGELOG_NAMES) {
-            if (runCatching { getText(app.readmeBaseUrl + name) }.getOrNull() != null) {
-                return app.fileViewUrl(name)
+            val markdown = try {
+                requestText(app.readmeBaseUrl + name, github = false, revalidate = false, probeFile = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Don't repeat a transport failure for every spelling of CHANGELOG.
+                fileFailed = true
+                break
             }
+            if (!markdown.isNullOrBlank()) return@withContext ChangelogResult.File(app.fileViewUrl(name), markdown)
         }
-        val hasReleaseNotes = runCatching { genuineReleaseNotes(app).isNotEmpty() }.getOrDefault(false)
-        return if (hasReleaseNotes) app.releasesUrl else null
+        try {
+            val notes = genuineReleaseNotes(app)
+            when {
+                notes.isNotEmpty() -> ChangelogResult.Notes(notes)
+                fileFailed -> ChangelogResult.Failed
+                else -> ChangelogResult.Missing
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ChangelogResult.Failed
+        }
     }
 
     /**
@@ -906,7 +917,7 @@ class ExternalApi @Inject constructor(
      * real per-version notes (confirmed on AnkiDroid, whose releases all carry the identical generic
      * "which APK to install" blurb) — that isn't a changelog, and confidently rendering duplicate
      * boilerplate as one would be worse than reporting none. A single release's notes are always trusted
-     * as-is (nothing to compare against). Empty when there's nothing genuine, or on any failure.
+     * as-is (nothing to compare against). Empty when there is nothing genuine.
      */
     private suspend fun genuineReleaseNotes(app: ExternalApp): List<Release> =
         // One app among several in the repository: the other apps' notes aren't its changelog.
@@ -921,28 +932,31 @@ class ExternalApi @Inject constructor(
         repo: String,
         belongs: (Release) -> Boolean = { true },
     ): List<Release> {
-        val notes = fetchReleases(provider, host, owner, repo) { !it.body.isNullOrBlank() && belongs(it) }
+        val notes = fetchReleases(provider, host, owner, repo, requirePage = true) { !it.body.isNullOrBlank() && belongs(it) }
             .filterNot { it.body.isNullOrBlank() }
             .filter(belongs)
+        return nonBoilerplateNotes(notes)
+    }
+
+    private fun nonBoilerplateNotes(notes: List<Release>): List<Release> {
         val looksGenuine = notes.size <= 1 || notes.map { it.body }.distinct().size > 1
         return if (looksGenuine) notes else emptyList()
     }
 
-    /**
-     * The project's changelog, rendered as HTML exactly like [readmeHtml] — shown in its own in-app
-     * page instead of opening the browser, so checking what's new doesn't leave the app. Falls back to
-     * the provider's own release notes (see [genuineReleaseNotes]) when no changelog file exists — see
-     * [fetchChangelogUrl]. Null when there's genuinely neither (or on any failure).
-     */
-    suspend fun fetchChangelogHtml(app: ExternalApp): List<String>? = withContext(Dispatchers.IO) {
-        runCatching {
-            for (name in CHANGELOG_NAMES) {
-                val markdown = getText(app.readmeBaseUrl + name) ?: continue
-                return@runCatching splitChangelog(inlineRelativeImages(renderMarkdownToHtml(markdown), app))
+    suspend fun fetchChangelogHtml(app: ExternalApp, source: ChangelogResult): List<String>? =
+        withContext(Dispatchers.IO) {
+            try {
+                when (source) {
+                    is ChangelogResult.File -> splitChangelog(inlineRelativeImages(renderMarkdownToHtml(source.markdown), app))
+                    is ChangelogResult.Notes -> releaseNotesHtml(source.releases)?.map { inlineRelativeImages(it, app) }
+                    else -> null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
-            releaseNotesHtml(genuineReleaseNotes(app))?.map { inlineRelativeImages(it, app) }
-        }.getOrNull()
-    }
+        }
 
     /**
      * A catalogue app's changelog, read from the link its metadata gives ([linkedChangelog]) and rendered
@@ -1050,11 +1064,12 @@ class ExternalApi @Inject constructor(
         owner: String,
         repo: String,
         minQualifying: Int = 1,
+        requirePage: Boolean = false,
         isQualifying: (Release) -> Boolean = { true },
     ): List<Release> {
         val all = mutableListOf<Release>()
         for (page in 1..RELEASE_FETCH_MAX_PAGES) {
-            val batch = fetchReleasesPage(provider, host, owner, repo, page)
+            val batch = fetchReleasesPage(provider, host, owner, repo, page, requirePage)
             if (batch.isEmpty()) break
             all += batch
             if (all.count(isQualifying) >= minQualifying) return all
@@ -1071,13 +1086,14 @@ class ExternalApi @Inject constructor(
     }
 
     /** One page of a repo's most recent releases, provider-appropriate URL and payload shape. Empty
-     *  (not null/throwing) when the request itself fails. */
+     *  on HTTP failure unless [requirePage] distinguishes failure from an empty response. */
     private suspend fun fetchReleasesPage(
         provider: SourceProvider,
         host: String,
         owner: String,
         repo: String,
         page: Int,
+        requirePage: Boolean = false,
     ): List<Release> {
         val text = when (provider) {
             SourceProvider.GITHUB -> getText(
@@ -1097,7 +1113,7 @@ class ExternalApi @Inject constructor(
                         "?per_page=$RELEASES_PER_PAGE&page=$page",
                 )
             }
-        } ?: return emptyList()
+        } ?: if (requirePage) error("Release page unavailable") else return emptyList()
         return when (provider) {
             SourceProvider.GITHUB, SourceProvider.CODEBERG ->
                 decodeRest(text).filterNot { it.draft }.map { it.toRelease() }
@@ -1284,7 +1300,12 @@ class ExternalApi @Inject constructor(
         getText(url)?.let { json.decodeFromString(serializer, it) }
     }.getOrNull()
 
-    private suspend fun requestText(url: String, github: Boolean, revalidate: Boolean): String? {
+    private suspend fun requestText(
+        url: String,
+        github: Boolean,
+        revalidate: Boolean,
+        probeFile: Boolean = false,
+    ): String? {
         val cached = responseCache.load(url)
         if (!revalidate && cached != null && responseCache.isFresh(cached)) return cached.body
         val credential = if (github) githubAuthToken() else null
@@ -1352,6 +1373,7 @@ class ExternalApi @Inject constructor(
             return cached.body
         }
         if (!response.status.isSuccess()) {
+            if (probeFile && response.status != HttpStatusCode.NotFound) error("HTTP ${response.status.value}")
             Log.w(TAG, "GET $url -> HTTP ${response.status.value}")
             return null
         }
@@ -1361,6 +1383,7 @@ class ExternalApi @Inject constructor(
         // Null reads as "this call failed", which every caller already handles.
         val body = response.bodyTextAtMost(MAX_RESPONSE_BYTES)
         if (body == null) {
+            if (probeFile) error("Changelog exceeds response limit")
             Log.w(TAG, "GET $url -> response larger than $MAX_RESPONSE_BYTES bytes, dropped")
         } else {
             responseCache.save(url, response.headers[HttpHeaders.ETag], body)

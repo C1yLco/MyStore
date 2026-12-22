@@ -25,6 +25,7 @@ import com.looker.droidify.data.RepoRepository
 import com.looker.droidify.data.model.PackageName
 import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApi
+import com.looker.droidify.external.ExternalApi.ChangelogResult
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.acceptsLookupFrom
 import com.looker.droidify.external.ExternalAppRepository
@@ -563,6 +564,7 @@ class ExternalAppsViewModel @Inject constructor(
         val fetching = fetchReleaseHistory(app, limit) { history ->
             if (releaseHistoryKey == app.key) {
                 showReleaseHistory(history)
+                if (changelogKey == app.key) loadChangelogLink(app)
                 _releaseHistoryReloading.value = false
             }
         }
@@ -741,7 +743,9 @@ class ExternalAppsViewModel @Inject constructor(
     val websiteLink: StateFlow<LinkCheckState?> = _websiteLink
 
     private val issueTrackerCache = mutableMapOf<String, Pair<Long, String?>>()
-    private val changelogCache = mutableMapOf<String, Pair<Long, String?>>()
+    private var changelogKey: String? = null
+    private var changelogJob: Job? = null
+    private var changelogSource: ChangelogResult? = null
     private val websiteCache = mutableMapOf<String, Pair<Long, String?>>()
 
     fun loadIssueTrackerAndChangelog(app: ExternalApp) {
@@ -769,34 +773,29 @@ class ExternalAppsViewModel @Inject constructor(
 
     /** Only the "Changelog" link of [loadIssueTrackerAndChangelog], for the TV page, which has no other link. */
     fun loadChangelogLink(app: ExternalApp) {
-        val cached = changelogCache[app.key]
-        _changelogLink.value = cached?.let { LinkCheckState(it.second) }
-        if (cached == null || SystemClock.elapsedRealtime() - cached.first >= README_FRESHNESS_MS) {
-            viewModelScope.launch {
-                val url = externalApi.fetchChangelogUrl(app)
-                changelogCache[app.key] = SystemClock.elapsedRealtime() to url
-                _changelogLink.value = LinkCheckState(url)
+        changelogJob?.cancel()
+        changelogKey = app.key
+        changelogSource = null
+        _changelogLink.value = null
+        changelogJob = viewModelScope.launch {
+            // History is already filtered for this app/variant. It may arrive after discovery starts.
+            val history = releaseHistoryCache[app.key]?.history?.releases.orEmpty()
+            val source = externalApi.resolveChangelog(app, history)
+            changelogSource = source
+            _changelogLink.value = when (source) {
+                is ChangelogResult.File -> LinkCheckState(source.url)
+                is ChangelogResult.Notes -> LinkCheckState(app.releasesUrl)
+                ChangelogResult.Failed -> LinkCheckState(null, failed = true)
+                ChangelogResult.Missing -> LinkCheckState(null)
             }
         }
     }
 
-    /** The changelog dialog's content and its translation. Reset by [dismissChangelog]. */
     val changelog = ChangelogPage(viewModelScope) { pageTranslation("Changelog") }
 
-    private val changelogHtmlCache = mutableMapOf<String, Pair<Long, List<String>?>>()
-
-    /** Opens the changelog dialog and loads its content — rendered in-app exactly like the README,
-     *  instead of sending the user to the browser and out of the app to read what's new. */
-    fun loadChangelogHtml(app: ExternalApp) = changelog.load {
-        val cached = changelogHtmlCache[app.key]
-            ?.takeIf { SystemClock.elapsedRealtime() - it.first < README_FRESHNESS_MS }
-        if (cached != null) {
-            cached.second
-        } else {
-            externalApi.fetchChangelogHtml(app).also {
-                changelogHtmlCache[app.key] = SystemClock.elapsedRealtime() to it
-            }
-        }
+    fun loadChangelogHtml(app: ExternalApp) {
+        val source = changelogSource?.takeIf { changelogKey == app.key } ?: return
+        changelog.load { externalApi.fetchChangelogHtml(app, source) }
     }
 
     /** Closes the changelog dialog. */
@@ -2023,4 +2022,4 @@ private const val README_FRESHNESS_MS = 15 * 60 * 1000L
 /** A resolved link check: the instance itself being null means "still checking"; once present,
  *  [url] is null when the thing genuinely doesn't exist (e.g. no issue tracker), distinguishing that
  *  from not having looked yet — a plain nullable String can't tell those two states apart. */
-data class LinkCheckState(val url: String?)
+data class LinkCheckState(val url: String?, val failed: Boolean = false)

@@ -725,6 +725,7 @@
     <string name="prereleases_apply_new_only">仅新的</string>
     <string name="external_no_website">未找到网站</string>
     <string name="external_no_issue_tracker">未找到问题追踪器</string>
+    <string name="external_changelog_retry">获取更新日志失败，点击重试</string>
     <string name="external_no_changelog">未找到更新日志</string>
     <string name="open_in_browser">在浏览器中打开</string>
     <string name="external_edit_source">编辑来源</string>

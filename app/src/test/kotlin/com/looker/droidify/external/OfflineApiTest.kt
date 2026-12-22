@@ -57,8 +57,7 @@ class OfflineApiTest {
     @Test
     fun `the links section's other lookups answer too`() = runTest {
         assertNull(api.fetchIssueTrackerUrl(app))
-        assertNull(api.fetchChangelogUrl(app))
-        assertNull(api.fetchChangelogHtml(app))
+        assertEquals(ExternalApi.ChangelogResult.Failed, api.resolveChangelog(app))
     }
 
     @Test

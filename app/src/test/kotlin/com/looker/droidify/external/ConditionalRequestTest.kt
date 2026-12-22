@@ -70,6 +70,40 @@ class ConditionalRequestTest {
         )
     }
 
+    @Test
+    fun `visible release notes open without probing files or fetching releases again`() = runTest {
+        val app = ExternalApp(owner = "bamboostrip", repo = "shiyin-music")
+        val release = Release("v3.1.3", null, false, emptyList(), "修复桌面歌词")
+        val source = api.resolveChangelog(app, listOf(release))
+        assertEquals(ExternalApi.ChangelogResult.Notes(listOf(release)), source)
+        assertTrue(api.fetchChangelogHtml(app, source).orEmpty().single().contains("修复桌面歌词"))
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `failed probes are retryable and releases can rescue an unreachable raw host`() = runTest {
+        val app = ExternalApp(owner = "someone", repo = "music")
+        reply = { respond("", HttpStatusCode.ServiceUnavailable) }
+        assertEquals(ExternalApi.ChangelogResult.Failed, api.resolveChangelog(app))
+        reply = { request ->
+            if (request.url.host == "api.github.com") {
+                respond("""[{"tag_name":"v1","body":"Fix playback"}]""")
+            } else {
+                respond("", HttpStatusCode.ServiceUnavailable)
+            }
+        }
+        assertTrue(api.resolveChangelog(app) is ExternalApi.ChangelogResult.Notes)
+    }
+
+    @Test
+    fun `missing files and a successful empty releases page mean no changelog`() = runTest {
+        val app = ExternalApp(owner = "someone", repo = "music")
+        reply = { request ->
+            if (request.url.host == "api.github.com") respond("[]") else respond("", HttpStatusCode.NotFound)
+        }
+        assertEquals(ExternalApi.ChangelogResult.Missing, api.resolveChangelog(app))
+    }
+
     private fun repos(vararg names: String) = names.joinToString(",", "[", "]") {
         """{"name":"$it","fork":false,"archived":false,"owner":{"login":"someone"}}"""
     }
