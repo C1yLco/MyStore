@@ -1259,6 +1259,13 @@ class AppListViewModel @Inject constructor(
         viewModelScope.launch { SyncWorker.cancelRunning(context, settingsRepository) }
     }
 
+    fun setAutoSyncEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoSyncEnabled(enabled)
+            refreshBackgroundChecks()
+        }
+    }
+
     fun sync() {
         SyncWorker.enqueueUserSync(context)
     }
