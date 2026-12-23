@@ -1,5 +1,7 @@
 package com.looker.droidify.compose.appList
 
+import com.looker.droidify.compose.components.StoreSearchEntry
+import androidx.compose.runtime.CompositionLocalProvider
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -278,6 +280,9 @@ fun AppListScreen(
     }
     val isTelevision = LocalIsTelevision.current
     val bottomTabs = useBottomTabs()
+    val phone = bottomTabs && LocalConfiguration.current.screenHeightDp >= 480 &&
+        LocalConfiguration.current.screenWidthDp >= 320
+    val listRows = bottomTabs && LocalConfiguration.current.screenWidthDp >= 300
     // The header collapses on scroll, leaving bottom tabs in place. A carousel's
     // "see all" page has no tabs under its title bar. A tab with nothing to scroll (everything up to
     // date, for one) keeps it in place rather than sliding it away under the finger.
@@ -698,6 +703,9 @@ fun AppListScreen(
     // The overflow menu's sheet unrolls from the top of the screen, over the header and the page.
     Box {
         Scaffold(
+            containerColor = if (bottomTabs && LocalUiStyle.current == UiStyle.IOS) {
+                MaterialTheme.colorScheme.surface
+            } else MaterialTheme.colorScheme.background,
             modifier = header.scaffoldModifier.then(
                 if (isTelevision) {
                     // Attached at the screen root (not just the top bar) so it fires no matter which tile
@@ -747,43 +755,55 @@ fun AppListScreen(
                             },
                         )
                     } else {
+                        val toggleSearch: () -> Unit = {
+                            searchExpanded = !searchExpanded
+                            if (!searchExpanded) viewModel.searchQuery.clearText()
+                        }
                         AppListTopBar(
+                            phone = phone,
+                            onDownloads = { showDownloads = true },
+                            onSettings = onNavigateToSettings,
                             syncing = syncRunning,
                             onSync = if (syncRunning) stopSync else syncEverything,
                             contentFocusRequester = contentFocusRequester,
                             overflowExpanded = { overflowExpanded },
                             onOverflowExpandedChange = { overflowExpanded = it },
                             searchExpanded = searchExpanded,
-                            onToggleSearch = {
-                                searchExpanded = !searchExpanded
-                                if (!searchExpanded) viewModel.searchQuery.clearText()
-                            },
+                            onToggleSearch = toggleSearch,
                             searchState = viewModel.searchQuery,
-                                title = {
-                                // fillMaxWidth so the second child's weight(1f) below has the bar's true
-                                // available width (up to the action buttons) to divide, on any screen size.
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    OmnifyLogoBadge()
-                                    Spacer(Modifier.width(12.dp))
-                                    // While a sync runs, this same spot hands itself over to a status bar
-                                    // instead of a second strip elsewhere competing with the app list for
-                                    // space (see HeaderTitleOrSync). The wordmark isn't needed to orient
-                                    // once the app is already open, so it's the one thing in the bar spare
-                                    // enough to lend out. weight(1f), not a fixed width, so the bar reaches
-                                    // to (almost) the action buttons on any screen size, phone or tablet.
-                                    HeaderTitleOrSync(
-                                        syncing = headerSyncing,
-                                        activeSource = activeSource,
-                                        syncFraction = syncFraction,
-                                        onCancel = stopSync,
-                                        modifier = Modifier.weight(1f),
-                                    ) { clip ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(text = stringResource(R.string.header_title), modifier = clip)
-                                            if (BuildConfig.APPLICATION_ID.endsWith(".test")) TestBuildChip()
+                            title = {
+                                if (phone) {
+                                    Text(
+                                        tabName(selectedTab), fontSize = 30.sp, lineHeight = 36.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    // fillMaxWidth so the second child's weight(1f) below has the bar's true
+                                    // available width (up to the action buttons) to divide, on any screen size.
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        OmnifyLogoBadge()
+                                        Spacer(Modifier.width(12.dp))
+                                        // While a sync runs, this same spot hands itself over to a status bar
+                                        // instead of a second strip elsewhere competing with the app list for
+                                        // space (see HeaderTitleOrSync). The wordmark isn't needed to orient
+                                        // once the app is already open, so it's the one thing in the bar spare
+                                        // enough to lend out. weight(1f), not a fixed width, so the bar reaches
+                                        // to (almost) the action buttons on any screen size, phone or tablet.
+                                        HeaderTitleOrSync(
+                                            syncing = headerSyncing,
+                                            activeSource = activeSource,
+                                            syncFraction = syncFraction,
+                                            onCancel = stopSync,
+                                            modifier = Modifier.weight(1f),
+                                        ) { clip ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(text = stringResource(R.string.header_title), modifier = clip)
+                                                if (BuildConfig.APPLICATION_ID.endsWith(".test")) TestBuildChip()
+                                            }
                                         }
                                     }
                                 }
@@ -792,6 +812,20 @@ fun AppListScreen(
                             onToggleTvOnly = viewModel::toggleTvOnly,
                             showDiagnosticsButton = showDiagnosticsButton,
                         )
+                        if (phone && !searchExpanded) {
+                            StoreSearchEntry(stringResource(R.string.store_search_apps), toggleSearch)
+                        }
+                        if (phone && syncRunning) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
+                            ) {
+                                CompositionLocalProvider(LocalOnAccentBarColor provides MaterialTheme.colorScheme.primary) {
+                                    HeaderTitleOrSync(true, syncFraction, activeSource, stopSync, Modifier.weight(1f)) {}
+                                }
+                                TextButton(onClick = stopSync) { Text(stringResource(R.string.sync_stop_short)) }
+                            }
+                        }
                         val tabsPosition = { tabPages.position }
                         if (isTelevision) {
                             AppTabRow(
@@ -915,10 +949,9 @@ fun AppListScreen(
                     RepoFetchingState(modifier = Modifier.padding(pagePadding))
                 else ->
             LazyVerticalGrid(
-                // A tile grid (icon + name), the same density as the Discover carousels, shared by every
-                // tab so the apps look identical everywhere. Bigger cells on TV (larger icons, fewer columns)
-                // to use the screen and stay legible from the couch.
-                columns = GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
+                // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
+                columns = if (listRows) GridCells.Fixed(1) else
+                    GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
                 state = gridStateOf(tab),
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -953,6 +986,7 @@ fun AppListScreen(
                     // Install happens on the detail screen; the grid mirrors the catalogue tabs exactly.
                     items(items = searchedExternalApps, key = { it.key }, contentType = { "ext-tile" }) { app ->
                         ExternalAppTile(
+                            asRow = listRows,
                             app = app,
                             isInstalled = app.key in externalInstalledKeys,
                             onClick = { openExternalApp(app.key) },
@@ -1035,6 +1069,7 @@ fun AppListScreen(
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "carousel-updated", contentType = "carousel") {
                                     DiscoverCarousel(
                                         title = stringResource(R.string.discover_recently_updated),
+                                        previewRows = listRows,
                                         apps = recentlyUpdatedApps,
                                         installedPackages = installedPackages,
                                         onAppClick = openApp,
@@ -1136,6 +1171,7 @@ fun AppListScreen(
                                 )
                             }
                             expandedAppItems(
+                                listRows = listRows,
                                 key = key,
                                 expandedSections = expandedSections,
                                 apps = apps,
@@ -1161,6 +1197,7 @@ fun AppListScreen(
                                 )
                             }
                             recommendedVictorAppItems(
+                                listRows = listRows,
                                 expandedSections = expandedSections,
                                 apps = recommendedByVictorApps,
                                 installedPackages = installedPackages,
@@ -1188,6 +1225,7 @@ fun AppListScreen(
                             }
                             val preview = expandedSectionApps[category.defaultName]
                             expandedAppItems(
+                                listRows = listRows,
                                 key = category.defaultName,
                                 expandedSections = expandedSections,
                                 apps = preview?.apps.orEmpty(),
@@ -1338,6 +1376,7 @@ fun AppListScreen(
                     if (isTelevision && openedSection == SECTION_TV) {
                         items(items = tvExternalApps, key = { "tv-ext-${it.key}" }, contentType = { "ext-tile" }) { app ->
                             ExternalAppTile(
+                                asRow = listRows,
                                 app = app,
                                 isInstalled = app.key in externalInstalledKeys,
                                 onClick = { openExternalApp(app.key) },
@@ -1356,6 +1395,7 @@ fun AppListScreen(
                         items(items = sortedFavourites, key = { it.key }, contentType = { "fav-tile" }) { item ->
                             when (item) {
                                 is FavouriteApp.Catalogue -> CatalogAppTile(
+                                    asRow = listRows,
                                     app = item.app,
                                     isInstalled = item.app.packageName.name in installedPackages,
                                     onClick = { openApp(item.app.packageName.name) },
@@ -1365,6 +1405,7 @@ fun AppListScreen(
                                     ),
                                 )
                                 is FavouriteApp.External -> ExternalAppTile(
+                                    asRow = listRows,
                                     app = item.app,
                                     isInstalled = item.app.key in externalInstalledKeys,
                                     onClick = { openExternalApp(item.app.key) },
@@ -1382,6 +1423,7 @@ fun AppListScreen(
                             contentType = { "app-tile" },
                         ) { app ->
                             CatalogAppTile(
+                                asRow = listRows,
                                 app = app,
                                 isInstalled = app.packageName.name in installedPackages,
                                 onClick = { openApp(app.packageName.name) },
@@ -1401,6 +1443,7 @@ fun AppListScreen(
                             contentType = { "ext-tile" },
                         ) { app ->
                             ExternalAppTile(
+                                asRow = listRows,
                                 app = app,
                                 isInstalled = app.key in externalInstalledKeys,
                                 onClick = { openExternalApp(app.key) },
@@ -1419,8 +1462,10 @@ fun AppListScreen(
                     ) { tile ->
                         val app = tile.item
                         CatalogAppTile(
+                            asRow = listRows,
                             app = app,
                             isInstalled = app.packageName.name in installedPackages,
+                            installedVersion = if (tab == AppTab.UPDATES) installedVersionNames[app.packageName.name] else null,
                             installedSource = if (tab == AppTab.INSTALLED) {
                                 installedSourceOf(app.packageName.name)
                             } else null,
@@ -1460,6 +1505,7 @@ fun AppListScreen(
                         contentType = { "ext-tile" },
                     ) { app ->
                         ExternalAppTile(
+                            asRow = listRows,
                             app = app,
                             isInstalled = true,
                             installedSource = InstalledSourceInfo(InstalledSource.EXTERNAL, app.sourceDisplayName),
@@ -1482,6 +1528,7 @@ fun AppListScreen(
                     }
                     items(items = deviceApps, key = { "device-${it.packageName}" }, contentType = { "device-tile" }) { app ->
                         DeviceAppTile(
+                            asRow = listRows,
                             app = app,
                             onClick = {
                                 if (isTelevision) restoreFocusId = "device:${app.packageName}"
@@ -1503,8 +1550,10 @@ fun AppListScreen(
                     ) { tile ->
                         val app = tile.item
                         ExternalAppTile(
+                            asRow = listRows,
                             app = app,
                             isInstalled = app.key in externalInstalledKeys,
+                            installedVersion = app.packageName?.let { installedVersionNames[it] } ?: app.installedVersionName,
                             // The same live ring a catalogue tile gets, now that a batch covers these
                             // too. A batch names an external source by its own key, never by the package
                             // it installs under (see UpdateAllWorker).
@@ -1541,6 +1590,7 @@ fun AppListScreen(
             onClose = { overflowExpanded = false },
         ) {
             HomeMenuSheet(
+                showDiagnostics = phone && showDiagnosticsButton,
                 onDownloads = { showDownloads = true },
                 autoSyncEnabled = updateCheckInterval != null,
                 onAutoSyncChanged = viewModel::setAutoSyncEnabled,
@@ -1624,7 +1674,7 @@ private fun HomeBottomBar(
     val uiStyle = LocalUiStyle.current
     val bar = when (uiStyle) {
         UiStyle.DEFAULT -> Modifier.background(colors.surfaceContainer.copy(alpha = 0.96f))
-        UiStyle.IOS -> Modifier.background(colors.background.copy(alpha = 0.92f))
+        UiStyle.IOS -> Modifier.background(colors.surface.copy(alpha = 0.97f))
         else -> stylePanel(
             shape = MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
             overlay = true,
@@ -1878,6 +1928,17 @@ internal fun UpdateAllButton(
     modifier: Modifier = Modifier,
 ) {
     // Filled like the "Everything is up to date" card it takes over from, in the header's colour.
+    if (useBottomTabs() && !isUpdating) {
+        Row(
+            modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.store_available_updates), Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onClick) { Text(stringResource(R.string.update_all_FORMAT, count)) }
+        }
+        return
+    }
     val shape = MaterialTheme.shapes.large
     val onAccent = MaterialTheme.colorScheme.onPrimary
     Button(
@@ -2104,6 +2165,9 @@ private fun SearchTopBar(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppListTopBar(
+    phone: Boolean,
+    onDownloads: () -> Unit,
+    onSettings: () -> Unit,
     syncing: Boolean,
     onSync: () -> Unit,
     contentFocusRequester: FocusRequester,
@@ -2124,6 +2188,9 @@ private fun AppListTopBar(
     // a cross-fade did.
     Box {
         AppListMainTopBar(
+            phone = phone,
+            onDownloads = onDownloads,
+            onSettings = onSettings,
             syncing = syncing,
             onSync = onSync,
             onToggleSearch = onToggleSearch,
@@ -2152,6 +2219,9 @@ private fun AppListTopBar(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppListMainTopBar(
+    phone: Boolean,
+    onDownloads: () -> Unit,
+    onSettings: () -> Unit,
     syncing: Boolean,
     onSync: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -2173,7 +2243,7 @@ private fun AppListMainTopBar(
         title = title,
         actions = {
             // The test and debug builds only: the log a person reproducing a bug sends back.
-            if (showDiagnosticsButton) {
+            if (showDiagnosticsButton && !phone) {
                 var showDiagnostics by remember { mutableStateOf(false) }
                 IconButton(
                     onClick = { showDiagnostics = true },
@@ -2195,27 +2265,36 @@ private fun AppListMainTopBar(
                 if (showDiagnostics) DiagnosticLogDialog(onDismiss = { showDiagnostics = false })
                 Spacer(Modifier.width(buttonSpacing))
             }
-            IconButton(
-                onClick = onToggleSearch,
-                modifier = Modifier
-                    // TV: a square button so the focus halo is a clean circle (the narrow expressive
-                    // size makes it an oval); the focused icon also scales up. Unchanged on touch.
-                    .then(
-                        if (LocalIsTelevision.current) {
-                            Modifier.size(48.dp)
-                        } else {
-                            Modifier.size(smallContainerSize(Narrow))
-                        },
+            if (phone) {
+                IconButton(onClick = onDownloads) {
+                    Icon(painterResource(R.drawable.ic_download), stringResource(R.string.store_downloads))
+                }
+                IconButton(onClick = onSettings) {
+                    Icon(painterResource(R.drawable.ic_tabler_settings), stringResource(R.string.settings))
+                }
+            } else {
+                IconButton(
+                    onClick = onToggleSearch,
+                    modifier = Modifier
+                        // TV: a square button so the focus halo is a clean circle (the narrow expressive
+                        // size makes it an oval); the focused icon also scales up. Unchanged on touch.
+                        .then(
+                            if (LocalIsTelevision.current) {
+                                Modifier.size(48.dp)
+                            } else {
+                                Modifier.size(smallContainerSize(Narrow))
+                            },
+                        )
+                        .tvFocusScale(),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_tabler_search),
+                        contentDescription = stringResource(R.string.search),
                     )
-                    .tvFocusScale(),
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_tabler_search),
-                    contentDescription = stringResource(R.string.search),
-                )
+                }
+                Spacer(Modifier.width(buttonSpacing))
             }
-            Spacer(Modifier.width(buttonSpacing))
-            IconButton(
+            if (!phone || !syncing) IconButton(
                 onClick = onSync,
                 modifier = Modifier
                     .then(
@@ -2303,6 +2382,7 @@ private fun HomeMenuButton(
 /** What the overflow button opens: the less-used destinations, each closing the sheet on its way. */
 @Composable
 private fun ColumnScope.HomeMenuSheet(
+    showDiagnostics: Boolean,
     onDownloads: () -> Unit,
     autoSyncEnabled: Boolean,
     onAutoSyncChanged: (Boolean) -> Unit,
@@ -2323,8 +2403,18 @@ private fun ColumnScope.HomeMenuSheet(
             icon = painterResource(R.drawable.ic_tabler_refresh),
         )
     }
+    if (showDiagnostics) {
+        var opened by remember { mutableStateOf(false) }
+        ActionSettingItem(
+            title = stringResource(R.string.diagnostics_title),
+            description = null,
+            icon = painterResource(R.drawable.ic_bug_report),
+            onClick = { opened = true },
+        )
+        if (opened) DiagnosticLogDialog(onDismiss = { opened = false })
+    }
     ActionSettingItem(
-        title = "已下载 APK",
+        title = stringResource(R.string.store_downloads),
         description = "重新安装或另存到文件夹",
         onClick = {
             onClose()
@@ -2393,6 +2483,7 @@ private fun ExternalTabEmpty() {
  *  it's expanded — the same tiles as everywhere else, flowing into the grid below its header — then,
  *  when it holds more than those, a "see all" opening the whole of it ([onSeeAll]). */
 private fun LazyGridScope.expandedAppItems(
+    listRows: Boolean,
     key: String,
     expandedSections: Set<String>,
     apps: List<AppMinimal>,
@@ -2410,6 +2501,7 @@ private fun LazyGridScope.expandedAppItems(
         contentType = { "app-tile" },
     ) { app ->
         CatalogAppTile(
+            asRow = listRows,
             app = app,
             isInstalled = app.packageName.name in installedPackages,
             onClick = { onAppClick(app.packageName.name) },
@@ -2434,6 +2526,7 @@ private fun LazyGridScope.expandedAppItems(
  *  when it's expanded: mirrors [expandedAppItems], but for [FavouriteApp] (catalogue or external)
  *  instead of [AppMinimal] alone, since three of the recommended apps are external sources. */
 private fun LazyGridScope.recommendedVictorAppItems(
+    listRows: Boolean,
     expandedSections: Set<String>,
     apps: List<FavouriteApp>,
     installedPackages: Set<String>,
@@ -2451,6 +2544,7 @@ private fun LazyGridScope.recommendedVictorAppItems(
     ) { entry ->
         when (entry) {
             is FavouriteApp.Catalogue -> CatalogAppTile(
+                asRow = listRows,
                 app = entry.app,
                 isInstalled = entry.app.packageName.name in installedPackages,
                 onClick = { onAppClick(entry.app.packageName.name) },
@@ -2460,6 +2554,7 @@ private fun LazyGridScope.recommendedVictorAppItems(
                 ),
             )
             is FavouriteApp.External -> ExternalAppTile(
+                asRow = listRows,
                 app = entry.app,
                 isInstalled = entry.app.key in externalInstalledKeys,
                 onClick = { onExternalAppClick(entry.app.key) },

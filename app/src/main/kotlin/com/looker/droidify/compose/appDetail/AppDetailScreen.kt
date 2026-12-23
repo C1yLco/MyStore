@@ -778,6 +778,7 @@ internal fun PrimaryActions(
                 isTelevision && fillWidth -> Modifier.height(60.dp).weight(1f)
                 isTelevision -> Modifier.height(60.dp).widthIn(min = 340.dp)
                 isTablet -> Modifier.widthIn(min = 220.dp, max = 360.dp)
+                LocalConfiguration.current.screenWidthDp >= 350 -> Modifier.widthIn(min = 112.dp, max = 160.dp)
                 else -> Modifier.weight(1f)
             }.focusRequester(primaryActionFocusRequester)
             val tvSecondaryButton = when {
@@ -1421,6 +1422,15 @@ private fun AppDetailBody(
         )
     }
 
+    val suggestedPackage = installablePackage ?: packages.firstOrNull()?.first
+
+    suggestedPackage?.whatsNew?.takeIf { it.isNotBlank() }?.let { whatsNew ->
+        Spacer(modifier = Modifier.height(16.dp))
+        val translatedWhatsNew = (descriptionTranslation as? DescriptionTranslation.Translated)
+            ?.whatsNew?.takeIf { it.isNotBlank() }
+        WhatsNewSection(whatsNew = translatedWhatsNew ?: whatsNew)
+    } ?: fallbackChangelog(app, suggestedPackage)
+
     val screenshots: List<FilePath> = remember(app.screenshots) {
         buildList {
             app.screenshots?.phone?.let { addAll(it) }
@@ -1439,15 +1449,6 @@ private fun AppDetailBody(
         Spacer(modifier = Modifier.height(8.dp))
         CategoriesRow(categories = app.categories, names = categoryNames, onCategoryClick = onCategoryClick)
     }
-
-    val suggestedPackage = installablePackage ?: packages.firstOrNull()?.first
-
-    suggestedPackage?.whatsNew?.takeIf { it.isNotBlank() }?.let { whatsNew ->
-        Spacer(modifier = Modifier.height(16.dp))
-        val translatedWhatsNew = (descriptionTranslation as? DescriptionTranslation.Translated)
-            ?.whatsNew?.takeIf { it.isNotBlank() }
-        WhatsNewSection(whatsNew = translatedWhatsNew ?: whatsNew)
-    } ?: fallbackChangelog(app, suggestedPackage)
 
     if (belowTheFold < 2) return
 

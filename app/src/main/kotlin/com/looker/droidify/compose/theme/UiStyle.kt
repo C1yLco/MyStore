@@ -77,7 +77,8 @@ internal fun ColorScheme.withButtonContrast(): ColorScheme {
 @Composable
 fun actionShape(): Shape = when (LocalUiStyle.current) {
     UiStyle.DEFAULT, UiStyle.COLOR_OS -> ButtonDefaults.shape
-    UiStyle.IOS, UiStyle.HYPER_OS -> MaterialTheme.shapes.medium
+    UiStyle.IOS -> RoundedCornerShape(50)
+    UiStyle.HYPER_OS -> MaterialTheme.shapes.medium
     UiStyle.LIQUID_GLASS -> MaterialTheme.shapes.large
 }
 

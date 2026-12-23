@@ -1,5 +1,7 @@
 package com.looker.droidify.compose.appList
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -164,7 +166,7 @@ internal fun DownloadedApksDialog(
     ) {
         val entries = downloads
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Text("已下载 APK", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.store_downloads), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 when {
                     busy -> "处理中…"
@@ -182,8 +184,8 @@ internal fun DownloadedApksDialog(
             ) {
                 items(entries.orEmpty(), key = { it.file.name }) { apk ->
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
                     ) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

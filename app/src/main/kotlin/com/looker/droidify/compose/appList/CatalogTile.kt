@@ -1,5 +1,6 @@
 package com.looker.droidify.compose.appList
 
+import com.looker.droidify.compose.components.storeRowText
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -305,10 +306,19 @@ fun CatalogAppTile(
     isUpdating: Boolean = false,
     updateFraction: Float? = null,
     installedSource: InstalledSourceInfo? = null,
+    asRow: Boolean = false,
+    installedVersion: String? = null,
 ) {
-    val iconSize = if (LocalIsTelevision.current) TvTileIconSize else TileIconSize
+    val iconSize = when {
+        LocalIsTelevision.current -> TvTileIconSize
+        asRow -> 54.dp
+        else -> TileIconSize
+    }
     AppTile(
         installedSource = installedSource,
+        rowText = if (asRow) storeRowText(
+            installedVersion, app.suggestedVersion, app.repoName, app.summary,
+        ) else null,
         name = app.name,
         isInstalled = isInstalled,
         onClick = onClick,
@@ -322,9 +332,10 @@ fun CatalogAppTile(
 
 /** The tile of an app on the device that Omnify has nothing to do with ([DeviceApp]). */
 @Composable
-fun DeviceAppTile(app: DeviceApp, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val iconSize = if (LocalIsTelevision.current) TvTileIconSize else TileIconSize
-    AppTile(name = app.label, isInstalled = true, onClick = onClick, modifier = modifier) {
+fun DeviceAppTile(app: DeviceApp, onClick: () -> Unit, modifier: Modifier = Modifier, asRow: Boolean = false) {
+    val iconSize = if (asRow) 54.dp else if (LocalIsTelevision.current) TvTileIconSize else TileIconSize
+    AppTile(name = app.label, isInstalled = true, onClick = onClick, modifier = modifier,
+        rowText = if (asRow) app.packageName else null) {
         InstalledAppIcon(app.packageName, Modifier.size(iconSize))
     }
 }
