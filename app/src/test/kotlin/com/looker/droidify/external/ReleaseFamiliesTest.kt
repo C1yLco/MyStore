@@ -72,6 +72,26 @@ class ReleaseFamiliesTest {
     private fun apks(tag: String, vararg names: String) =
         Release(tag, null, false, names.map { ReleaseAsset(it, "https://example.org/$it") })
 
+    @Test
+    fun `Megurine 2_0_0 codenames do not open the app picker`() {
+        val latest = apks("v.2.7.1", "Megurine-v2.7.1-release.apk")
+        val history = listOf("Teto", "Miku", "Len", "Kaito", "Luka", "Meiko").map {
+            apks("v2.0.0-$it", "Megurine-v2.0.0-$it-release.apk")
+        } + apks("v2.0.0-Rin", "Megurine-2.0.0-Rin-release.apk")
+        val releases = listOf(latest) + history
+        assertEquals(latest, releaseFamilies(releases, "Megurine").single().latest)
+        assertTrue(appFamilies(releases, "Megurine").isEmpty())
+    }
+
+    @Test
+    fun `matching suffixes on unrelated APKs still identify separate apps`() {
+        val releases = listOf(
+            apks("v2.0.0-Teto", "Other-v2.0.0-Teto-release.apk"),
+            apks("v2.0.0-Miku", "Other-v2.0.0-Miku-release.apk"),
+        )
+        assertEquals(listOf("-Teto", "-Miku"), appFamilies(releases, "Other").map { it.keyword })
+    }
+
     /** nullcpy/rvb, newest first: every release carries several apps, a different set each time. */
     private val rvb = listOf(
         apks(
