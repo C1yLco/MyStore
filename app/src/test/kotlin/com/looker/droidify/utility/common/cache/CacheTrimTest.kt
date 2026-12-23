@@ -69,4 +69,24 @@ class CacheTrimTest {
         File(dir, "folder.apk").mkdir()
         assertEquals(listOf(recent, old), Cache.listApks(dir))
     }
+
+    @Test
+    fun `recovery requires a newer install and identical bytes`() {
+        val apk = file("cache.apk", 12, 1_000)
+        val installed = file("base.apk", 12, 2_000)
+        assertTrue(Cache.matchesInstalled(apk, 1_000, installed, 2_000))
+        assertTrue(!Cache.matchesInstalled(apk, 1_000, installed, 1_000))
+        installed.writeBytes(ByteArray(12) { 1 })
+        assertTrue(!Cache.matchesInstalled(apk, 1_000, installed, 2_000))
+    }
+
+    @Test
+    fun `stale confirmation never deletes a changed download`() {
+        val file = file("new.apk", 12, 2_000)
+        assertTrue(!Cache.deleteSnapshot(file, 1_000, 12))
+        assertTrue(!Cache.deleteSnapshot(file, 2_000, 14))
+        assertTrue(file.exists())
+        assertTrue(Cache.deleteSnapshot(file, file.lastModified(), 12))
+        assertTrue(!file.exists())
+    }
 }

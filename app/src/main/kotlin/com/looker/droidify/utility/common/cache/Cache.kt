@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.system.Os
+import com.looker.droidify.data.encryption.sha256Hex
 import com.looker.droidify.utility.common.extension.getPackageInfoCompat
 import java.io.File
 import java.util.UUID
@@ -102,6 +103,7 @@ object Cache {
     }
 
     /** Only complete downloads enter this directory. Both directories are on the same volume. */
+    @Synchronized
     fun promoteRelease(context: Context, name: String) {
         val partial = getPartialReleaseFile(context, name)
         val target = getReleaseFile(context, name)
@@ -115,6 +117,36 @@ object Cache {
     internal fun listApks(dir: File): List<File> = dir.listFiles().orEmpty()
         .filter { it.isFile && it.extension.equals("apk", ignoreCase = true) && it.length() > 0 }
         .sortedByDescending { it.lastModified() }
+
+    // Never delete a replacement download that arrived while the list or digest was being read.
+    @Synchronized
+    internal fun deleteSnapshot(file: File, modified: Long, size: Long): Boolean =
+        !file.exists() || (file.lastModified() == modified && file.length() == size && file.delete())
+
+    internal fun matchesInstalled(file: File, modified: Long, installed: File, updated: Long): Boolean =
+        modified > 0 && updated > modified && file.length() > 0 && file.length() == installed.length() &&
+            file.sha256Hex() == installed.sha256Hex()
+
+    /** A self-update may kill the process before the installer returns. Only reclaim exact copies. */
+    @Suppress("DEPRECATION")
+    internal fun recoverInstalled(context: Context, inUse: (String) -> Boolean) {
+        val pm = context.packageManager
+        for (file in downloadedApks(context)) {
+            try {
+                val modified = file.lastModified()
+                val size = file.length()
+                val pkg = pm.getPackageArchiveInfo(file.path, 0)?.packageName ?: continue
+                if (inUse(pkg)) continue
+                val info = pm.getPackageInfoCompat(pkg, 0) ?: continue
+                val source = info.applicationInfo?.sourceDir ?: continue
+                if (matchesInstalled(file, modified, File(source), info.lastUpdateTime) && !inUse(pkg)) {
+                    deleteSnapshot(file, modified, size)
+                }
+            } catch (_: Exception) {
+                // An unreadable archive or installed package is not evidence of a successful update.
+            }
+        }
+    }
 
     fun getReleaseUri(context: Context, cacheFileName: String): Uri {
         val file = getReleaseFile(context, cacheFileName)
