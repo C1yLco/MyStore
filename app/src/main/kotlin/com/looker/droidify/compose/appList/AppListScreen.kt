@@ -1528,7 +1528,12 @@ fun AppListScreen(
             }
             }
         }
-        if (showDownloads) DownloadedApksDialog { showDownloads = false }
+        if (showDownloads) {
+            DownloadedApksDialog(
+                onInstall = viewModel::installDownloadedApk,
+                onClose = { showDownloads = false },
+            )
+        }
         HomeTopSheet(
             open = overflowExpanded && !sectionView,
             onClose = { overflowExpanded = false },

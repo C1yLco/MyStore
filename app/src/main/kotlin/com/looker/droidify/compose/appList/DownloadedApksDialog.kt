@@ -1,7 +1,6 @@
 package com.looker.droidify.compose.appList
 
 import android.content.Context
-import android.content.Intent
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,7 +53,10 @@ private fun Context.describeApk(file: File): DownloadedApk? {
 }
 
 @Composable
-internal fun DownloadedApksDialog(onClose: () -> Unit) {
+internal fun DownloadedApksDialog(
+    onInstall: suspend (String, String) -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var downloads by remember { mutableStateOf<List<DownloadedApk>?>(null) }
@@ -121,11 +123,8 @@ internal fun DownloadedApksDialog(onClose: () -> Unit) {
                                                 !pm.isVersionDowngrade(apk.pkg, file)
                                         }
                                         if (allowed) {
-                                            val uri = Cache.getReleaseUri(context, apk.file.name)
-                                            context.startActivity(Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                                                setDataAndType(uri, APK_TYPE)
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            })
+                                            onInstall(apk.pkg, apk.file.name)
+                                            onClose()
                                         } else message("文件已变更、签名不匹配或版本过低，无法安装")
                                     }
                                 }) { Text("安装") }

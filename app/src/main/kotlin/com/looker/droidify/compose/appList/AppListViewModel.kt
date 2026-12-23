@@ -39,6 +39,7 @@ import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApp
 import com.looker.droidify.external.ExternalAppRepository
 import com.looker.droidify.installer.InstallManager
+import com.looker.droidify.installer.model.installFrom
 import com.looker.droidify.installer.model.isInProgress
 import com.looker.droidify.network.NetworkMonitor
 import com.looker.droidify.sync.SyncProgress
@@ -1254,6 +1255,10 @@ class AppListViewModel @Inject constructor(
      * Manually re-syncs all enabled repositories through the same worker as every other sync, so the
      * in-app bar and the notification both show. Lists refresh automatically afterwards.
      */
+    suspend fun installDownloadedApk(packageName: String, fileName: String) {
+        installManager.install(packageName installFrom fileName)
+    }
+
     /** Stops the sync running now (the header's sync bar, tapped twice). A scheduled run stopped this
      *  way goes back on the schedule. */
     fun cancelSync() {
