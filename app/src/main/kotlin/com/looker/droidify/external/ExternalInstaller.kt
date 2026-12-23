@@ -150,6 +150,12 @@ class ExternalInstaller @Inject constructor(
         }
         if (!stillWanted()) return ExternalInstallOutcome.UP_TO_DATE
         installManager.install(InstallItem(PackageName(packageName), cacheFileName))
+        if (packageName == context.packageName) {
+            // Replacing this APK kills the worker's process. As for catalogue self-updates,
+            // let the batch finish now instead of leaving WorkManager to replay it on restart.
+            recordInstallWhenDone(app.key, packageName, app.latestTag, app.latestApkToken)
+            return ExternalInstallOutcome.STARTED
+        }
         // Bounded, unlike the screen's own wait: that one is tied to the screen's lifetime and simply
         // dies with it, while here nothing would ever cancel it. An install method that asks the user to
         // confirm leaves this pending for as long as the notification goes unanswered, which on a worker

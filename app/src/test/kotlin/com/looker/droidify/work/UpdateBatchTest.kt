@@ -2,6 +2,7 @@ package com.looker.droidify.work
 
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.WorkInfo.State
 import com.looker.droidify.datastore.model.AutoSync
 import java.io.File
 import kotlin.test.Test
@@ -11,6 +12,16 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
 class UpdateBatchTest {
+    @Test
+    fun `retry backoff after self replacement is not an active update`() {
+        assertTrue(showsBatchProgress(State.ENQUEUED, 0, automatic = false))
+        assertFalse(showsBatchProgress(State.ENQUEUED, 1, automatic = false))
+        assertFalse(showsBatchProgress(State.ENQUEUED, 0, automatic = true))
+        assertTrue(showsBatchProgress(State.RUNNING, 1, automatic = false))
+        assertTrue(showsBatchProgress(State.RUNNING, 1, automatic = true))
+        assertFalse(showsBatchProgress(State.SUCCEEDED, 1, automatic = false))
+    }
+
     @Test
     fun `startup cancels only when disabled and never enqueues a new pass`() {
         assertEquals(AutoUpdateAction.CANCEL, AutoUpdateAction.from(initial = true, enabled = false))
