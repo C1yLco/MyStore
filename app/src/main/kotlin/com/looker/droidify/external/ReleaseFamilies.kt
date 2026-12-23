@@ -57,7 +57,7 @@ internal fun ExternalApp.familyAlias(key: String): String? {
 fun releaseFamilies(releases: List<Release>, unmarkedName: String): List<ReleaseFamily> {
     val families = LinkedHashMap<String?, ReleaseFamily>()
     for (release in releases) {
-        val marker = tagMarker(release.tag) ?: continue
+        val marker = if (release.isMegurineCodename()) UNMARKED else tagMarker(release.tag) ?: continue
         val key = marker.keyword?.lowercase()
         if (key in families) continue
         families[key] = ReleaseFamily(
@@ -219,6 +219,16 @@ fun ReleaseFamily.isFollowedBy(app: ExternalApp): Boolean = when {
     apkFilter != null -> app.apkFilter == apkFilter
     keyword != null -> app.versionIncludeFilter.equals(keyword, ignoreCase = true)
     else -> false
+}
+
+// Megurine used seven codenames for successive 2.0.0 builds, not separate apps.
+// Check the APK too: suffixes alone can identify real apps (e.g. Bitwarden).
+private val MEGURINE_CODENAME = Regex("v2[.]0[.]0-(Teto|Miku|Len|Kaito|Luka|Meiko|Rin)")
+
+private fun Release.isMegurineCodename(): Boolean {
+    if (!MEGURINE_CODENAME.matches(tag)) return false
+    val apk = assets.singleOrNull { it.name.endsWith(".apk", ignoreCase = true) } ?: return false
+    return apk.name == "Megurine-$tag-release.apk" || apk.name == "Megurine-${tag.removePrefix("v")}-release.apk"
 }
 
 /** What a tag carries besides its version: [name] and [keyword] are both null for an unmarked tag. */
