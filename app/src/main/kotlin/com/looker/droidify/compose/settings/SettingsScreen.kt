@@ -1,5 +1,8 @@
 package com.looker.droidify.compose.settings
 
+import com.looker.droidify.compose.components.StoreSearchEntry
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -426,7 +429,23 @@ fun SettingsScreen(
             }
         }
 
-        if (shownSection == null) settingsIndex { phoneSection = it }
+        if (shownSection == null) settingsIndex(value = { section ->
+            when (section) {
+                SettingsSection.UPDATES -> stringResource(when {
+                    settings.autoUpdate -> R.string.store_auto
+                    settings.notifyUpdate -> R.string.store_notify
+                    else -> R.string.store_off
+                })
+                SettingsSection.SYNC -> if (settings.autoSync == AutoSync.NEVER) stringResource(R.string.never)
+                    else settings.syncInterval.toDisplayString()
+                SettingsSection.INSTALL -> if (settings.installerType != InstallerType.LEGACY && settings.deleteApkOnInstall)
+                    stringResource(R.string.store_cleanup) else null
+                SettingsSection.PROXY -> if (settings.proxy.type == ProxyType.DIRECT) stringResource(R.string.store_off)
+                    else settings.proxy.type.name
+                SettingsSection.PERSONALIZATION -> themeLabel(settings.theme)
+                else -> null
+            }
+        }) { phoneSection = it }
 
         settingsCard(SettingsSection.PERSONALIZATION, shownSection) {
             row {
@@ -1078,27 +1097,35 @@ fun SettingsScreen(
             label = "settingsSection",
         ) { section ->
             val header = rememberCollapsibleHeader()
+            val largeTitle = section == null && !isTablet && LocalConfiguration.current.screenHeightDp >= 480
             Scaffold(
                 modifier = header.scaffoldModifier,
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
-                    Box(modifier = header.headerModifier.tvDpadDownTo(contentFocusRequester)) {
-                        TopAppBar(
-                            colors = accentTopAppBarColors(),
-                            expandedHeight = AccentBarHeight,
-                            title = { Text(text = stringResource(section?.title ?: R.string.settings)) },
-                            navigationIcon = {
-                                BackButton(onClick = { if (section != null) phoneSection = null else onBackClick() })
-                            },
-                            actions = { if (section == null) SettingsSearchButton(search) },
-                        )
-                        if (section == null) {
-                            SettingsSearchField(
-                                search = search,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+                    Column(modifier = header.headerModifier.tvDpadDownTo(contentFocusRequester)) {
+                        Box {
+                            TopAppBar(
+                                colors = accentTopAppBarColors(),
+                                expandedHeight = AccentBarHeight,
+                                title = { if (!largeTitle) Text(text = stringResource(section?.title ?: R.string.settings)) },
+                                navigationIcon = {
+                                    BackButton(onClick = { if (section != null) phoneSection = null else onBackClick() })
+                                },
+                                actions = { if (section == null && !largeTitle) SettingsSearchButton(search) },
                             )
+                            if (section == null) {
+                                SettingsSearchField(
+                                    search = search,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+                                )
+                            }
+                        }
+                        if (largeTitle && !search.expanded) {
+                            Text(stringResource(R.string.settings), Modifier.padding(start = 20.dp, bottom = 8.dp),
+                                fontSize = 31.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+                            StoreSearchEntry(stringResource(R.string.settings_search_placeholder), search::open)
                         }
                     }
                 },
@@ -1411,6 +1438,15 @@ internal fun BackgroundStyleSetting(
 
 /** The theme choice, as a row opening the list of themes. Also on the welcome page. */
 @Composable
+private fun themeLabel(theme: Theme): String = when (theme) {
+    Theme.SYSTEM -> stringResource(R.string.system)
+    Theme.SYSTEM_BLACK -> "${stringResource(R.string.system)} ${stringResource(R.string.amoled)}"
+    Theme.LIGHT -> stringResource(R.string.light)
+    Theme.DARK -> stringResource(R.string.dark)
+    Theme.AMOLED -> stringResource(R.string.amoled)
+}
+
+@Composable
 internal fun ThemeSetting(
     icon: Painter,
     selectedTheme: Theme,
@@ -1423,15 +1459,7 @@ internal fun ThemeSetting(
         selectedValue = selectedTheme,
         values = Theme.entries,
         onValueSelected = onThemeSelected,
-        valueToString = { theme ->
-            when (theme) {
-                Theme.SYSTEM -> stringResource(R.string.system)
-                Theme.SYSTEM_BLACK -> "${stringResource(R.string.system)} ${stringResource(R.string.amoled)}"
-                Theme.LIGHT -> stringResource(R.string.light)
-                Theme.DARK -> stringResource(R.string.dark)
-                Theme.AMOLED -> stringResource(R.string.amoled)
-            }
-        },
+        valueToString = { themeLabel(it) },
     )
 }
 

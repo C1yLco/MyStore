@@ -1,5 +1,6 @@
 package com.looker.droidify.di
 
+import com.looker.droidify.datastore.model.UiStyle
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
@@ -78,10 +79,11 @@ object DatastoreModule {
         defaultBackgroundStyle = context.defaultBackgroundStyle(),
         // A television starts on the apps made for it; the person's own choice is kept from then on.
         defaultTvOnly = context.isTelevision(),
+        defaultUiStyle = if (context.isTelevision()) UiStyle.DEFAULT else UiStyle.IOS,
     )
 
-    /** Halo suits a television; everywhere else the default stays Dunes. A choice already made (or
+    /** Halo suits a television; touch layouts start with a quiet background. A choice already made (or
      *  restored from a backup) always wins. */
     private fun Context.defaultBackgroundStyle() =
-        if (isTelevision()) BackgroundStyle.HALO else BackgroundStyle.DUNES
+        if (isTelevision()) BackgroundStyle.HALO else BackgroundStyle.NONE
 }

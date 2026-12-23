@@ -1,5 +1,6 @@
 package com.looker.droidify.compose.components
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -96,6 +97,7 @@ fun HeroCard(
     // Edge to edge along the card's bottom, under a divider (see heroBottomBar).
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
+    val horizontal = !LocalIsTelevision.current && LocalConfiguration.current.screenWidthDp in 350..599
     val shape = MaterialTheme.shapes.large
     // The border lives on this outer Box, not inside Surface's own modifier: Surface paints its
     // background as part of its internal implementation, which chains after whatever modifier
@@ -123,28 +125,47 @@ fun HeroCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                icon()
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitle != null) {
+                val identity: @Composable () -> Unit = {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        text = name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = if (horizontal) TextAlign.Start else TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (horizontal) {
+                    // Reserve a trailing column for the overlaid manage and favourite controls.
+                    val hasControls = onManageClick != null || onToggleFavorite != null
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                            .padding(end = if (hasControls) 48.dp else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        icon()
+                        Column(Modifier.weight(1f)) { identity() }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    actions()
+                } else {
+                    icon()
+                    Spacer(Modifier.height(12.dp))
+                    identity()
                 }
                 if (tagline != null) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    AppTagline(tagline, centred = true)
+                    AppTagline(tagline, centred = !horizontal)
                 }
                 if (badge != null) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -154,8 +175,10 @@ fun HeroCard(
                     Spacer(modifier = Modifier.height(16.dp))
                     stats()
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                actions()
+                if (!horizontal) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    actions()
+                }
                 if (playStoreSource != null && onToggleInstallSource != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     InstallSourceRow(playStore = playStoreSource, onToggle = onToggleInstallSource)
@@ -174,7 +197,7 @@ fun HeroCard(
                     // TV: square so the focus halo is a clean circle, and the icon scales up on focus.
                     // No-op on touch.
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(if (horizontal) Alignment.TopEnd else Alignment.TopStart)
                         .then(if (LocalIsTelevision.current) Modifier.size(48.dp) else Modifier)
                         .tvFocusScale(debugLabel = "hero-manage-gear"),
                 ) {
@@ -199,6 +222,7 @@ fun HeroCard(
                     // No-op on touch.
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .padding(top = if (horizontal && onManageClick != null) 48.dp else 0.dp)
                         .then(if (LocalIsTelevision.current) Modifier.size(48.dp) else Modifier)
                         .tvFocusScale(debugLabel = "hero-favorite-heart"),
                 ) {

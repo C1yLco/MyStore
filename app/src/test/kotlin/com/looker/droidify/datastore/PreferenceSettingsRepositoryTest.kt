@@ -234,6 +234,22 @@ class PreferenceSettingsRepositoryTest {
     }
 
     @Test
+    fun `touch default never overrides a saved style`() = runTest {
+        val touch = PreferenceSettingsRepository(
+            PreferenceDataStoreFactory.create(
+                scope = testScope,
+                produceFile = { File(tmpFolder.newFolder(), "touch_settings.preferences_pb") },
+            ),
+            defaultUiStyle = UiStyle.IOS,
+        )
+        assertEquals(UiStyle.IOS, touch.getInitial().uiStyle)
+        touch.setUiStyle(UiStyle.DEFAULT)
+        assertEquals(UiStyle.DEFAULT, touch.getInitial().uiStyle)
+        touch.setUiStyle(UiStyle.HYPER_OS)
+        assertEquals(UiStyle.HYPER_OS, touch.getInitial().uiStyle)
+    }
+
+    @Test
     fun `tvOnly starts on where the device default says so, until changed`() = runTest {
         val television = PreferenceSettingsRepository(
             PreferenceDataStoreFactory.create(

@@ -44,6 +44,7 @@ class PreferenceSettingsRepository(
     private val defaultBackgroundStyle: BackgroundStyle = BackgroundStyle.DUNES,
     /** Whether the home starts on apps made for TV until the person says otherwise: on a television. */
     private val defaultTvOnly: Boolean = false,
+    private val defaultUiStyle: UiStyle = UiStyle.DEFAULT,
 ) : SettingsRepository {
 
     override val data: Flow<Settings> = dataStore.data
@@ -453,7 +454,7 @@ class PreferenceSettingsRepository(
             dynamicTheme = dynamicTheme,
             themeColor = themeColor,
             edgeToEdge = edgeToEdge,
-            uiStyle = UiStyle.fromPreference(preferences[UI_STYLE]),
+            uiStyle = UiStyle.fromPreference(preferences[UI_STYLE] ?: defaultUiStyle.name),
             backgroundStyle = backgroundStyle,
             installerType = installerType,
             legacyInstallerComponent = legacyInstallerComponent,

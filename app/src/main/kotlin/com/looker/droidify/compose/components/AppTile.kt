@@ -1,5 +1,11 @@
 package com.looker.droidify.compose.components
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.text.font.FontWeight
 import com.looker.droidify.compose.appList.InstalledBadge
 import com.looker.droidify.compose.appList.InstalledSourceInfo
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,6 +38,12 @@ import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.LocalUiStyle
 import com.looker.droidify.compose.theme.stylePanel
 import com.looker.droidify.datastore.model.UiStyle
+
+/** Show only real version and source data; never present a summary as release notes. */
+internal fun storeRowText(installed: String?, target: String?, source: String, summary: String?): String {
+    val versions = listOfNotNull(installed, target).filter { it.isNotBlank() }.distinct().joinToString(" → ")
+    return listOfNotNull(versions, source, summary).filter { it.isNotBlank() }.joinToString(" · ")
+}
 
 /** The icon size shared by every catalogue/external app tile (touch). */
 val TileIconSize = 72.dp
@@ -66,6 +78,7 @@ fun AppTile(
     // the size isn't always known, and the install phase has no bytes to count.
     updateFraction: Float? = null,
     installedSource: InstalledSourceInfo? = null,
+    rowText: String? = null,
     icon: @Composable () -> Unit,
 ) {
     // Android TV: the focused tile scales up inside a green focus box (see below). The scale is applied
@@ -73,6 +86,30 @@ fun AppTile(
     // scaling the layout bounds instead made the grid jitter as it kept re-scrolling to fit the enlarged
     // item. No effect on touch (flag is false).
     val isTelevision = LocalIsTelevision.current
+    if (rowText != null && !isTelevision) {
+        Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            ) {
+                UpdateRingIcon(isUpdating, updateFraction, idleBadge = { if (isInstalled) InstalledCheck() }, icon = icon)
+                Column(Modifier.weight(1f), verticalArrangement = spacedBy(3.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (rowText.isNotBlank()) {
+                        Text(rowText, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    installedSource?.let { InstalledBadge(it) }
+                }
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(Modifier.padding(start = 68.dp), thickness = 0.5.dp)
+        }
+        return
+    }
     var focused by remember { mutableStateOf(false) }
 
     Column(
@@ -112,7 +149,7 @@ fun AppTile(
                     Modifier.tvTileFocusBox(focused)
                 } else {
                     when (LocalUiStyle.current) {
-                        UiStyle.DEFAULT -> Modifier.padding(vertical = 8.dp)
+                        UiStyle.DEFAULT, UiStyle.IOS -> Modifier.padding(vertical = 8.dp)
                         else -> Modifier.padding(3.dp)
                             .then(stylePanel(MaterialTheme.shapes.large))
                             .padding(vertical = if (LocalUiStyle.current == UiStyle.HYPER_OS) 16.dp else 10.dp)

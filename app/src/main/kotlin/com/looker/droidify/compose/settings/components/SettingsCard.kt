@@ -1,5 +1,18 @@
 package com.looker.droidify.compose.settings.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -86,6 +99,13 @@ private val SettingsCardShape = RoundedCornerShape(28.dp)
  */
 @Composable
 internal fun SettingsGroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalUiStyle.current == UiStyle.IOS) {
+        Column(
+            modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface),
+            content = content,
+        )
+        return
+    }
     if (LocalUiStyle.current != UiStyle.DEFAULT) {
         SectionCard(modifier = modifier, title = null, icon = null, content = content)
         return
@@ -127,31 +147,53 @@ val shownSettingsSections: List<SettingsSection> =
 
 /** How a phone's settings page groups its sections, one card each. */
 private val SettingsIndexGroups = listOf(
-    listOf(
-        SettingsSection.PERSONALIZATION,
-        SettingsSection.UPDATES,
-        SettingsSection.SYNC,
-        SettingsSection.INSTALL,
-        SettingsSection.PROXY,
-    ),
-    listOf(SettingsSection.EXTERNAL_SOURCES, SettingsSection.TRANSLATION, SettingsSection.CUSTOM_BUTTONS),
-    listOf(SettingsSection.IMPORT_EXPORT, SettingsSection.DEBUG),
-    listOf(SettingsSection.AUTHOR, SettingsSection.CREDITS),
+    R.string.store_management to listOf(SettingsSection.UPDATES, SettingsSection.SYNC, SettingsSection.INSTALL),
+    R.string.store_network to listOf(SettingsSection.EXTERNAL_SOURCES, SettingsSection.PROXY),
+    R.string.store_interface to listOf(SettingsSection.PERSONALIZATION, SettingsSection.TRANSLATION, SettingsSection.CUSTOM_BUTTONS),
+    R.string.store_data to listOf(SettingsSection.IMPORT_EXPORT, SettingsSection.DEBUG, SettingsSection.AUTHOR, SettingsSection.CREDITS),
 )
 
-/** A phone's settings page: every section named in a row, opened on a page of its own by [onOpen]. */
-fun LazyListScope.settingsIndex(onOpen: (SettingsSection) -> Unit) {
-    SettingsIndexGroups.forEachIndexed { index, group ->
-        val sections = group.filter { it in shownSettingsSections }
-        settingsCard {
-            sections.forEachIndexed { position, section ->
-                row(key = if (position == 0) "index-$index" else null) {
-                    ActionSettingItem(
-                        title = stringResource(section.title),
-                        description = stringResource(section.summary),
-                        icon = painterResource(section.icon),
-                        onClick = { onOpen(section) },
-                    )
+private val SettingsSection.tint: Color get() = when (this) {
+    SettingsSection.UPDATES, SettingsSection.PROXY -> Color(0xFF1674DD)
+    SettingsSection.SYNC -> Color(0xFF138454)
+    SettingsSection.INSTALL -> Color(0xFFE27A0C)
+    SettingsSection.EXTERNAL_SOURCES -> Color(0xFF383841)
+    SettingsSection.PERSONALIZATION -> Color(0xFF8056DB)
+    SettingsSection.TRANSLATION -> Color(0xFF008990)
+    SettingsSection.CUSTOM_BUTTONS -> Color(0xFFDD405E)
+    else -> Color(0xFF697482)
+}
+
+fun LazyListScope.settingsIndex(
+    value: @Composable (SettingsSection) -> String?,
+    onOpen: (SettingsSection) -> Unit,
+) {
+    SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
+        item(key = "index-$index") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(heading), Modifier.padding(start = 14.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingsGroupCard {
+                    group.filter { it in shownSettingsSections }.forEachIndexed { position, section ->
+                        if (position > 0) HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 0.5.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpen(section) }
+                                .heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Icon(painterResource(section.icon), null,
+                                Modifier.size(30.dp).background(section.tint, RoundedCornerShape(8.dp)).padding(5.dp),
+                                tint = Color.White)
+                            Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            value(section)?.let { status ->
+                                Text(status, Modifier.widthIn(max = 120.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

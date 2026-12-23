@@ -99,6 +99,7 @@ fun DiscoverCarousel(
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
+    previewRows: Boolean = false,
     // The default two-block layout below: every catalogue app, then (optionally) every external one
     // after it in the same row. Fine for a curated row like "Made for TV", where the two kinds were
     // never meant to interleave. Left empty by a caller passing [unifiedOrder] instead.
@@ -123,7 +124,8 @@ fun DiscoverCarousel(
 ) {
     // Wider tiles on TV so the larger icon (and its card) fit; the compact width stays on touch. Read
     // here in the composable body, not inside the LazyRow content (which isn't a composable scope).
-    val tileWidth = if (LocalIsTelevision.current) 124.dp else 80.dp
+    val tv = LocalIsTelevision.current
+    val tileWidth = if (tv) 124.dp else 96.dp
     // A re-sort on the favourites full page changes what's first here too (e.g. switching to "name"
     // jumps to whatever now sorts first alphabetically), which rememberCarouselState handles for free.
     val rowState = rememberCarouselState(
@@ -143,11 +145,15 @@ fun DiscoverCarousel(
         ) {
             Text(
                 text = title,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
             )
-            Box(
+            if (!tv && !expanded) {
+                Text(stringResource(R.string.store_see_all), color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
+            } else Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
@@ -167,6 +173,17 @@ fun DiscoverCarousel(
             }
         }
         // Shared by both layouts below so a tile reads identically whichever one renders it.
+        if (previewRows && !tv) {
+            apps.take(3).forEach { app ->
+                CatalogAppTile(app, app.packageName.name in installedPackages,
+                    onClick = { onAppClick(app.packageName.name) }, asRow = true)
+            }
+            externalApps.take((3 - apps.size).coerceAtLeast(0)).forEach { app ->
+                ExternalAppTile(app, app.key in externalInstalledKeys,
+                    onClick = { onExternalAppClick(app.key) }, asRow = true)
+            }
+            return@Column
+        }
         val catalogueTile: @Composable (AppMinimal) -> Unit = { app ->
             CatalogAppTile(
                 app = app,

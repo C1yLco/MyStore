@@ -1,5 +1,6 @@
 package com.looker.droidify.compose.theme
 
+import com.looker.droidify.datastore.model.UiStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -159,7 +160,9 @@ fun accentTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors
     scrolledContainerColor = LocalAccentBarColor.current,
     navigationIconContentColor = LocalOnAccentBarColor.current,
     titleContentColor = LocalOnAccentBarColor.current,
-    actionIconContentColor = LocalOnAccentBarColor.current,
+    actionIconContentColor = if (LocalUiStyle.current == UiStyle.IOS && !LocalIsTelevision.current) {
+        MaterialTheme.colorScheme.primary.readableOn(LocalAccentBarColor.current)
+    } else LocalOnAccentBarColor.current,
 )
 
 /**

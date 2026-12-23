@@ -1,5 +1,6 @@
 package com.looker.droidify.compose.externalApps
 
+import com.looker.droidify.compose.components.storeRowText
 import com.looker.droidify.compose.appList.InstalledSourceInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,10 +53,19 @@ fun ExternalAppTile(
     isUpdating: Boolean = false,
     updateFraction: Float? = null,
     installedSource: InstalledSourceInfo? = null,
+    asRow: Boolean = false,
+    installedVersion: String? = null,
 ) {
-    val iconSize = if (LocalIsTelevision.current) TvTileIconSize else TileIconSize
+    val iconSize = when {
+        LocalIsTelevision.current -> TvTileIconSize
+        asRow -> 54.dp
+        else -> TileIconSize
+    }
     AppTile(
         installedSource = installedSource,
+        rowText = if (asRow) storeRowText(
+            installedVersion, app.latestTag, app.sourceDisplayName, null,
+        ) else null,
         name = app.label,
         isInstalled = isInstalled,
         onClick = onClick,
