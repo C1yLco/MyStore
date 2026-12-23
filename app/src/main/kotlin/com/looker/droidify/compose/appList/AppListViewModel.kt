@@ -627,6 +627,7 @@ class AppListViewModel @Inject constructor(
     val isSyncing: StateFlow<Boolean> = SyncWorker.isSyncing(context).asHomeState(false)
 
     /** How far a synchronisation has come, repositories and external sources together (SyncProgress). */
+    val activeSource = syncProgress.oldest
     val syncFraction: StateFlow<Float?> = syncProgress.fraction
 
     /** True while the sync the user is waiting on is running or still to run (see

@@ -168,6 +168,7 @@ fun RepoListScreen(
 ) {
     val repos by viewModel.stream.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val activeSource by viewModel.activeSource.collectAsStateWithLifecycle()
     val syncFraction by viewModel.syncFraction.collectAsStateWithLifecycle()
     val syncingRepoIds by viewModel.syncingRepoIds.collectAsStateWithLifecycle()
     val homeTabsStyle by viewModel.homeTabsStyle.collectAsStateWithLifecycle()
@@ -336,6 +337,7 @@ fun RepoListScreen(
                             Spacer(Modifier.width(12.dp))
                             HeaderTitleOrSync(
                                 syncing = isSyncing || isRefreshingExternal,
+                                activeSource = activeSource,
                                 syncFraction = syncFraction,
                                 onCancel = {
                                     viewModel.cancelSync()

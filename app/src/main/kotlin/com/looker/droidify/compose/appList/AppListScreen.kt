@@ -216,6 +216,7 @@ fun AppListScreen(
     val availableApps by viewModel.appsState.collectAsStateWithLifecycle()
     val updatableCatalogueApps by viewModel.updatableApps.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val activeSource by viewModel.activeSource.collectAsStateWithLifecycle()
     val syncFraction by viewModel.syncFraction.collectAsStateWithLifecycle()
     val isSyncScheduled by viewModel.isSyncScheduled.collectAsStateWithLifecycle()
     val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
@@ -517,6 +518,7 @@ fun AppListScreen(
     // main screen to open its own overflow menu (Favourites/Repositories/Settings), regardless of which
     // tile currently has focus. Hoisted up from AppListMainTopBar so the key handler (attached to the
     // whole screen, not just the top bar) can reach it.
+    var showDownloads by rememberSaveable { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
 
     // First launch: show a full-screen "fetching" state (like F-Droid) instead of an empty grid.
@@ -774,6 +776,7 @@ fun AppListScreen(
                                     // to (almost) the action buttons on any screen size, phone or tablet.
                                     HeaderTitleOrSync(
                                         syncing = headerSyncing,
+                                        activeSource = activeSource,
                                         syncFraction = syncFraction,
                                         onCancel = stopSync,
                                         modifier = Modifier.weight(1f),
@@ -1525,11 +1528,13 @@ fun AppListScreen(
             }
             }
         }
+        if (showDownloads) DownloadedApksDialog { showDownloads = false }
         HomeTopSheet(
             open = overflowExpanded && !sectionView,
             onClose = { overflowExpanded = false },
         ) {
             HomeMenuSheet(
+                onDownloads = { showDownloads = true },
                 autoSyncEnabled = updateCheckInterval != null,
                 onAutoSyncChanged = viewModel::setAutoSyncEnabled,
                 onCustomiseExplore = onNavigateToExploreCarousels,
@@ -2291,6 +2296,7 @@ private fun HomeMenuButton(
 /** What the overflow button opens: the less-used destinations, each closing the sheet on its way. */
 @Composable
 private fun ColumnScope.HomeMenuSheet(
+    onDownloads: () -> Unit,
     autoSyncEnabled: Boolean,
     onAutoSyncChanged: (Boolean) -> Unit,
     onCustomiseExplore: () -> Unit,
@@ -2310,6 +2316,15 @@ private fun ColumnScope.HomeMenuSheet(
             icon = painterResource(R.drawable.ic_tabler_refresh),
         )
     }
+    ActionSettingItem(
+        title = "已下载 APK",
+        description = "重新安装或另存到文件夹",
+        onClick = {
+            onClose()
+            onDownloads()
+        },
+        icon = painterResource(R.drawable.ic_download),
+    )
     if (LocalContext.current.canScanQrCodes()) {
         ActionSettingItem(
             title = stringResource(R.string.scan_qr),

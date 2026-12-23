@@ -36,4 +36,22 @@ class SourceCheckTest {
         assertNull(githubRetryAt(403, 10, 200, null, 100))
         assertNull(githubRetryAt(200, 0, 200, null, 100))
     }
+
+    @Test
+    fun fourWorkersDrainTheQueueWithoutWaitingForTheSlowest() = runTest {
+        var active = 0
+        var peak = 0
+        val finished = mutableListOf<Int>()
+        val sources = (0..11).toList()
+        sources.checkConcurrently { id ->
+            active++
+            peak = maxOf(peak, active)
+            kotlinx.coroutines.delay(if (id == 0) 1000L else 10L)
+            finished.add(id)
+            active--
+        }
+        assertEquals(4, peak)
+        assertEquals(sources, finished.sorted())
+        assertEquals(0, finished.last())
+    }
 }

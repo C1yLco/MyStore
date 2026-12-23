@@ -89,25 +89,43 @@ class ExternalRefresher @Inject constructor(
             if (tracked.isEmpty() && accounts.isEmpty()) return
             val pending = tracked.filter(::iconStillToFind).map { it.key }
             ExternalIconCache.markPending(pending)
-            syncProgress.startSources(tracked.size + accounts.size)
+            val enabled = tracked.filter { it.enabled }
+            syncProgress.startSources(enabled.size + tracked.size + accounts.size)
             try {
-                tracked.forEach { app ->
-                    try {
-                        checkSource { refreshOne(app) }
-                    } finally {
-                        ExternalIconCache.clearPending(app.key)
-                        syncProgress.sourceChecked()
+                // Persist releases before doing optional range reads and icon work. Keep variants
+                // together because they share repository caches and reconcile each other's labels.
+                enabled.groupBy { it.repoKey }.values.toList().checkConcurrently { family ->
+                    family.forEach { app ->
+                        checkStep(app.label) { refreshRelease(app) }
+                    }
+                }
+                val updated = repository.getApps().associateBy { it.key }
+                tracked.groupBy { it.repoKey }.values.toList().checkConcurrently { family ->
+                    family.forEach { app ->
+                        try {
+                            checkStep("资料 · ${app.label}") { updated[app.key]?.let { refreshMetadata(it) } }
+                        } finally {
+                            ExternalIconCache.clearPending(app.key)
+                        }
                     }
                 }
                 accounts.forEach { account ->
-                    checkSource(timeoutMillis = 180_000L) { rescanAccountNow(account) }
-                    syncProgress.sourceChecked()
+                    checkStep(account.label, 180_000L) { rescanAccountNow(account) }
                 }
                 lastRefreshAt = SystemClock.elapsedRealtime()
             } finally {
                 syncProgress.finishSources()
                 pending.forEach { ExternalIconCache.clearPending(it) }
             }
+        }
+    }
+
+    private suspend fun checkStep(label: String, timeout: Long = 60_000L, check: suspend () -> Unit) {
+        val step = syncProgress.beginSource(label, SystemClock.elapsedRealtime())
+        try {
+            checkSource(timeout, check)
+        } finally {
+            syncProgress.endSource(step)
         }
     }
 
@@ -124,12 +142,12 @@ class ExternalRefresher @Inject constructor(
         repository.getApps().any { it.enabled } || repository.getAccounts().any { it.enabled }
 
     internal suspend fun refreshOne(tracked: ExternalApp) {
-        val app = withApkSigners(tracked)
-        // A release may not exist yet (e.g. the seeded Omnify source has no published release), or the
-        // source may simply not be enabled yet. Either way we still scan the repo below for its icon /
-        // name / TV support, which don't depend on a downloadable APK, and simply keep the existing
-        // release fields when there's none.
-        val release = if (app.enabled) externalApi.latestReleaseFor(app) else null
+        if (tracked.enabled) refreshRelease(tracked)
+        repository.getApps().firstOrNull { it.key == tracked.key }?.let { refreshMetadata(it) }
+    }
+
+    private suspend fun refreshRelease(app: ExternalApp) {
+        val release = externalApi.latestReleaseFor(app)
         // Track the APK file's identity, not just the tag, so updates are detected from the actual APK
         // (see ExternalApp.hasUpdate); keep its file name for the "latest APK" line.
         val tag = release?.tag ?: app.latestTag
@@ -159,6 +177,30 @@ class ExternalRefresher @Inject constructor(
                     ).hasUpdateGiven(onDevice)}",
             )
         }
+        if (tag != app.latestTag ||
+            token != app.latestApkToken ||
+            apkName != app.latestApkName ||
+            apkSize != app.latestApkSize ||
+            apkUrl != app.latestApkUrl ||
+            releaseAt != app.latestReleaseAt
+        ) {
+            repository.updateApp(app.key) { current ->
+                if (!current.acceptsLookupFrom(app)) return@updateApp current
+                current.copy(
+                    latestTag = tag,
+                    latestApkToken = token,
+                    latestApkName = apkName,
+                    latestApkSize = apkSize,
+                    latestApkUrl = apkUrl,
+                    latestReleaseAt = releaseAt,
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshMetadata(tracked: ExternalApp) {
+        val app = withApkSigners(tracked)
+        val apkUrl = app.latestApkUrl
         // Backfill the package id (source build.gradle, else the release APK's own manifest) for sources
         // added before this existed, so an installed app starts showing its real name + icon and is
         // matched as installed even when it arrived via another channel; the existing label reconcile
@@ -218,12 +260,7 @@ class ExternalRefresher @Inject constructor(
             meta?.appName != null -> meta.appName
             else -> prettifyRepoName(app.repo)
         }.let { label -> if (needsName) meta?.appName ?: label else label }
-        if (tag != app.latestTag ||
-            token != app.latestApkToken ||
-            apkName != app.latestApkName ||
-            apkSize != app.latestApkSize ||
-            apkUrl != app.latestApkUrl ||
-            packageId != app.packageName ||
+        if (packageId != app.packageName ||
             repoIcon != app.repoIconUrl ||
             resolvedLabel != app.label ||
             supportsTv != app.supportsTelevision ||
@@ -241,12 +278,6 @@ class ExternalRefresher @Inject constructor(
                 current.copy(
                     packageName = current.packageName ?: packageId,
                     label = if (!current.nameOverridden && current.label == app.label) resolvedLabel else current.label,
-                    latestTag = tag,
-                    latestApkToken = token,
-                    latestApkName = apkName,
-                    latestApkSize = apkSize,
-                    latestApkUrl = apkUrl,
-                    latestReleaseAt = releaseAt,
                     repoIconUrl = if (current.iconOverridden) current.repoIconUrl else repoIcon,
                     iconChecked = current.iconChecked || (needsIcon && scanned),
                     adaptiveIconChecked = current.adaptiveIconChecked ||

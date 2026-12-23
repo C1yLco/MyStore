@@ -57,6 +57,24 @@ class SyncProgress @Inject constructor() {
         publish()
     }
 
+    class ActiveSource(val label: String, val startedAt: Long)
+
+    private val active = linkedSetOf<ActiveSource>()
+    private val _oldest = MutableStateFlow<ActiveSource?>(null)
+    val oldest = _oldest.asStateFlow()
+
+    fun beginSource(label: String, startedAt: Long): ActiveSource = synchronized(lock) {
+        val step = ActiveSource(label, startedAt)
+        active.add(step)
+        _oldest.value = active.first()
+        step
+    }
+
+    fun endSource(step: ActiveSource) = synchronized(lock) {
+        if (active.remove(step)) sourceChecked()
+        _oldest.value = active.firstOrNull()
+    }
+
     fun startSources(count: Int) = synchronized(lock) {
         sources = 0 to count
         sourcesRunning = true

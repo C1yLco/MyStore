@@ -101,6 +101,21 @@ object Cache {
         return resolveInDir(ensureCacheDir(context, RELEASE_DIR), cacheFileName)
     }
 
+    /** Only complete downloads enter this directory. Both directories are on the same volume. */
+    fun promoteRelease(context: Context, name: String) {
+        val partial = getPartialReleaseFile(context, name)
+        val target = getReleaseFile(context, name)
+        if (!partial.renameTo(target)) throw java.io.IOException("Cannot commit downloaded APK")
+        target.setLastModified(System.currentTimeMillis())
+    }
+
+    fun downloadedApks(context: Context): List<File> =
+        listApks(ensureCacheDir(context, RELEASE_DIR))
+
+    internal fun listApks(dir: File): List<File> = dir.listFiles().orEmpty()
+        .filter { it.isFile && it.extension.equals("apk", ignoreCase = true) && it.length() > 0 }
+        .sortedByDescending { it.lastModified() }
+
     fun getReleaseUri(context: Context, cacheFileName: String): Uri {
         val file = getReleaseFile(context, cacheFileName)
         val packageInfo = context.packageManager.getPackageInfoCompat(
@@ -134,7 +149,7 @@ object Cache {
                 // whose index goes is only downloaded whole again at its next sync.
                 Limit(INDEX_DIR, Duration.INFINITE, INDEX_MAX_BYTES),
                 Limit(PARTIAL_DIR, 1.days, PARTIAL_MAX_BYTES),
-                Limit(RELEASE_DIR, 1.days, RELEASE_MAX_BYTES),
+                Limit(RELEASE_DIR, 7.days, RELEASE_MAX_BYTES),
                 Limit(TEMP_DIR, 1.hours, TEMP_MAX_BYTES),
             )
         }
