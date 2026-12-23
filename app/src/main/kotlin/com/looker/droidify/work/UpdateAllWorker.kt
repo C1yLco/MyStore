@@ -459,17 +459,18 @@ class UpdateAllWorker @AssistedInject constructor(
             Log.i(TAG, "Update-all cancelled")
         }
 
-        /** Emits `true` from the moment a batch update is asked for until it is over, so the button can
-         *  show progress and lock: queued as well as running, or the button went back to "Update all"
-         *  for the moment between the tap and the batch starting. */
+        /** Keep the button locked on the first tap, but not during retry backoff after
+         *  process death (notably when MyStore replaces its own APK). */
         fun isUpdating(context: Context): Flow<Boolean> =
             WorkManager.getInstance(context)
                 .getWorkInfosByTagFlow(TAG)
                 .map { infos ->
                     infos.any {
-                        it.state == WorkInfo.State.RUNNING ||
-                            (it.state == WorkInfo.State.ENQUEUED && AUTO_TAG !in it.tags)
+                        showsBatchProgress(it.state, it.runAttemptCount, automatic = AUTO_TAG in it.tags)
                     }
                 }
     }
 }
+
+internal fun showsBatchProgress(state: WorkInfo.State, attempts: Int, automatic: Boolean): Boolean =
+    state == WorkInfo.State.RUNNING || (state == WorkInfo.State.ENQUEUED && attempts == 0 && !automatic)
