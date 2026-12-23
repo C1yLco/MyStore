@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
@@ -89,7 +90,20 @@ class InstallManager(
     private val deleteApkPreference = settingsRepository.get { deleteApkOnInstall }
     private val notificationManager by lazy { context.notificationManager }
 
+    fun installing(pkg: String) = state.value[PackageName(pkg)]?.isInProgress == true
+
+    private val recoveryLock = Mutex()
+
+    suspend fun recoverInstalledApks() = withContext(Dispatchers.IO) {
+        recoveryLock.withLock {
+            if (deleteApkPreference.first() && installerPreference.first() != InstallerType.LEGACY) {
+                Cache.recoverInstalled(context, ::installing)
+            }
+        }
+    }
+
     suspend operator fun invoke() = coroutineScope {
+        launch { runCatching { recoverInstalledApks() } }
         setupInstaller()
         installer()
         uninstaller()

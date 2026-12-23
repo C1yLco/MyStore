@@ -1255,6 +1255,10 @@ class AppListViewModel @Inject constructor(
      * Manually re-syncs all enabled repositories through the same worker as every other sync, so the
      * in-app bar and the notification both show. Lists refresh automatically afterwards.
      */
+    suspend fun recoverInstalledApks() = installManager.recoverInstalledApks()
+
+    fun installingApk(pkg: String) = installManager.installing(pkg)
+
     suspend fun installDownloadedApk(packageName: String, fileName: String) {
         installManager.install(packageName installFrom fileName)
     }

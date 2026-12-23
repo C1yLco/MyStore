@@ -1531,6 +1531,8 @@ fun AppListScreen(
         if (showDownloads) {
             DownloadedApksDialog(
                 onInstall = viewModel::installDownloadedApk,
+                recover = viewModel::recoverInstalledApks,
+                installing = viewModel::installingApk,
                 onClose = { showDownloads = false },
             )
         }
