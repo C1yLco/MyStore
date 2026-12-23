@@ -80,6 +80,7 @@ class RepoListViewModel @Inject constructor(
     val isSyncing: StateFlow<Boolean> = SyncWorker.isSyncing(context).asStateFlow(false)
 
     /** How far a synchronisation has come, repositories and external sources together (SyncProgress). */
+    val activeSource = syncProgress.oldest
     val syncFraction: StateFlow<Float?> = syncProgress.fraction
 
     /** Syncs every repository now, as the home's sync button does (TV's sidebar). */

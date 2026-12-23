@@ -59,4 +59,14 @@ class CacheTrimTest {
         assertTrue(!File(nested, "old").exists())
         assertTrue(File(dir, "new").exists())
     }
+
+    @Test
+    fun `only nonempty apk files are listed newest first`() {
+        val old = file("old.apk", 15, 1_000)
+        val recent = file("recent.apk", 10, 2_000)
+        file("partial.tmp", 10, 3_000)
+        file("empty.apk", 0, 4_000)
+        File(dir, "folder.apk").mkdir()
+        assertEquals(listOf(recent, old), Cache.listApks(dir))
+    }
 }

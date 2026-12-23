@@ -1163,8 +1163,7 @@ class AppDetailViewModel @Inject constructor(
                     partialFile.delete()
                     return@withContext DownloadResult.Failed("APK verification failed (hash mismatch)")
                 }
-                partialFile.copyTo(Cache.getReleaseFile(context, cacheFileName), overwrite = true)
-                partialFile.delete()
+                Cache.promoteRelease(context, cacheFileName)
                 DownloadResult.Ready
             }
             when (result) {

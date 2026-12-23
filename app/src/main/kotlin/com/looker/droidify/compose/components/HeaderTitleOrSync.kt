@@ -17,6 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import android.os.SystemClock
+import androidx.compose.foundation.layout.Column
+import com.looker.droidify.sync.SyncProgress
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,6 +101,7 @@ fun HeaderTitleOrSync(
     // How far the whole synchronisation has come, repositories and external sources together; shown
     // beside the bar, and with it only.
     syncFraction: Float?,
+    activeSource: SyncProgress.ActiveSource?,
     // Stops the sync: the bar, tapped twice, says so for a moment before it gives way to the name.
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -174,23 +178,26 @@ fun HeaderTitleOrSync(
                     // block above), so it reaches to (almost) the action buttons on any screen size
                     // instead of a fixed dp guess that undershoots a wide bar and risks overflowing a
                     // narrow one.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val bar = Modifier.weight(1f).graphicsLayer().semantics { contentDescription = syncingLabel }
-                        val tint = LocalOnAccentBarColor.current
-                        if (syncFraction == null) {
-                            LinearProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
-                        } else {
-                            LinearProgressIndicator(
-                                progress = { syncFraction },
-                                modifier = bar,
-                                color = tint,
-                                trackColor = tint.copy(alpha = 0.24f),
-                            )
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val bar = Modifier.weight(1f).graphicsLayer().semantics { contentDescription = syncingLabel }
+                            val tint = LocalOnAccentBarColor.current
+                            if (syncFraction == null) {
+                                LinearProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
+                            } else {
+                                LinearProgressIndicator(
+                                    progress = { syncFraction },
+                                    modifier = bar,
+                                    color = tint,
+                                    trackColor = tint.copy(alpha = 0.24f),
+                                )
+                            }
+                            if (syncFraction != null) {
+                                Spacer(Modifier.width(8.dp))
+                                SyncPercent(fraction = syncFraction, color = LocalOnAccentBarColor.current)
+                            }
                         }
-                        if (syncFraction != null) {
-                            Spacer(Modifier.width(8.dp))
-                            SyncPercent(fraction = syncFraction, color = LocalOnAccentBarColor.current)
-                        }
+                        if (activeSource != null) SourceElapsed(activeSource)
                     }
                 }
             }
@@ -245,4 +252,22 @@ private fun SyncCancelled() {
             )
         }
     }
+}
+
+@Composable
+private fun SourceElapsed(source: SyncProgress.ActiveSource) {
+    var seconds by remember(source) { mutableStateOf(0L) }
+    LaunchedEffect(source) {
+        while (true) {
+            seconds = (SystemClock.elapsedRealtime() - source.startedAt) / 1000
+            delay(1000)
+        }
+    }
+    Text(
+        text = "${seconds}s · ${source.label}",
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOnAccentBarColor.current,
+    )
 }

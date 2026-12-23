@@ -1873,8 +1873,7 @@ class ExternalAppsViewModel @Inject constructor(
                     block = onProgress,
                 )
                 if (result is NetworkResponse.Success) {
-                    partial.copyTo(releaseFile, overwrite = true)
-                    partial.delete()
+                    Cache.promoteRelease(context, cacheFileName)
                 }
                 result
             }

@@ -71,4 +71,21 @@ class SyncProgressTest {
         progress.expectRepositories(listOf(1))
         assertEquals(0f, progress.fraction.value)
     }
+
+    @Test
+    fun overlappingStepsCountOnceAndExposeTheLongestRunningLabel() {
+        val progress = SyncProgress()
+        progress.startSources(4)
+        val first = progress.beginSource("a", 10)
+        val second = progress.beginSource("a", 20)
+        val last = progress.beginSource("b", 30)
+        progress.endSource(second)
+        progress.endSource(second)
+        assertEquals(first, progress.oldest.value)
+        assertEquals(0.25f, progress.fraction.value)
+        progress.endSource(first)
+        assertEquals(last, progress.oldest.value)
+        progress.endSource(last)
+        assertNull(progress.oldest.value)
+    }
 }

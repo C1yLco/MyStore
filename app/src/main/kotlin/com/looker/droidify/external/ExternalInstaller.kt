@@ -124,8 +124,7 @@ class ExternalInstaller @Inject constructor(
             Log.w(TAG, "Download failed for ${app.key}")
             return ExternalInstallOutcome.FAILED
         }
-        partial.copyTo(releaseFile, overwrite = true)
-        partial.delete()
+        Cache.promoteRelease(context, cacheFileName)
 
         // External APKs aren't pre-registered like F-Droid ones, so the package id comes from the file
         // we just downloaded.

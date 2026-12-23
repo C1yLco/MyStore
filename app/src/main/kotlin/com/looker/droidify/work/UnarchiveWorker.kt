@@ -126,8 +126,7 @@ class UnarchiveWorker @AssistedInject constructor(
             partialFile.delete()
             return null
         }
-        partialFile.copyTo(Cache.getReleaseFile(applicationContext, cacheFileName), overwrite = true)
-        partialFile.delete()
+        Cache.promoteRelease(applicationContext, cacheFileName)
         return cacheFileName
     }
 }
