@@ -627,6 +627,8 @@ class AppListViewModel @Inject constructor(
     /** True while any sync runs (first launch, manual, repo-enable, periodic) — drives the bar. */
     val isSyncing: StateFlow<Boolean> = SyncWorker.isSyncing(context).asHomeState(false)
 
+    val manualWait = SyncWorker.manualWait(context).asHomeState(null)
+
     /** How far a synchronisation has come, repositories and external sources together (SyncProgress). */
     val activeSource = syncProgress.oldest
     val syncFraction: StateFlow<Float?> = syncProgress.fraction

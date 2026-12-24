@@ -223,7 +223,22 @@ class SyncWorker @AssistedInject constructor(
         return notification.toForegroundInfo(id.hashCode().let { if (it == 0) 124 else it })
     }
 
+    enum class ManualWait { QUEUED, RETRY }
+
     companion object {
+        private const val MANUAL_CHECK = "SyncWorker.manualCheck"
+
+        fun manualWait(context: Context): Flow<ManualWait?> = WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow(MANUAL_CHECK)
+            .map { infos ->
+                val pending = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
+                when {
+                    pending == null -> null
+                    pending.runAttemptCount > 0 -> ManualWait.RETRY
+                    else -> ManualWait.QUEUED
+                }
+            }
+
         private val fullScan = FullScan()
         private const val TRIGGER_LAUNCH = "launch"
         private const val TAG = "SyncWorker"
@@ -281,6 +296,14 @@ class SyncWorker @AssistedInject constructor(
             oneTimeRequest(TRIGGER_USER, userSyncConstraints, repoId)
 
         fun enqueueUserSync(context: Context, repoId: Int? = null) {
+            // A manual full check must not sit behind a repository's retry backoff.
+            // FullScan still serializes actual scans; KEEP coalesces repeated taps.
+            if (repoId == null) {
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    MANUAL_CHECK, ExistingWorkPolicy.KEEP, userSyncRequest(null),
+                )
+                return
+            }
             // APPEND_OR_REPLACE, not KEEP: enabling several repos in quick succession enqueues one sync
             // each under the same unique name. KEEP dropped every sync after the first (only some repos
             // synced, the rest needed a manual re-sync). Appending chains them so all enabled repos are
@@ -390,6 +413,7 @@ class SyncWorker @AssistedInject constructor(
          */
         suspend fun cancelRunning(context: Context, settingsRepository: SettingsRepository) {
             val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork(MANUAL_CHECK)
             val running = workManager.getWorkInfosByTagFlow(TAG).first()
                 .filter { it.state == WorkInfo.State.RUNNING }
             running.forEach { workManager.cancelWorkById(it.id) }

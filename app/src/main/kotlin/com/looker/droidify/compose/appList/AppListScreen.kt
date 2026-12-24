@@ -191,6 +191,7 @@ import com.looker.droidify.compose.welcome.backgroundActivityHint
 import com.looker.droidify.utility.common.hasOwnBackgroundControls
 import com.looker.droidify.utility.common.isIgnoreBatteryEnabled
 import com.looker.droidify.utility.common.openBackgroundActivitySettings
+import com.looker.droidify.work.SyncWorker
 import com.looker.droidify.work.BatchUpdateProgress
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -578,6 +579,14 @@ fun AppListScreen(
     // cannot run yet is not a wait to watch a spinner over, it is one to explain.
     val catalogOffline = isOffline && catalogTabEmpty
     val syncRunning = isSyncing || isRefreshingExternal
+    val manualWait by viewModel.manualWait.collectAsStateWithLifecycle()
+    val waitingLabel = when {
+        syncRunning || manualWait == null -> null
+        isOffline -> stringResource(R.string.check_wait_network)
+        manualWait == SyncWorker.ManualWait.RETRY -> stringResource(R.string.check_wait_retry)
+        else -> stringResource(R.string.check_queued)
+    }
+    val checkBusy = syncRunning || waitingLabel != null
     val headerSyncing = syncRunning && !catalogLoading
     val stopSync: () -> Unit = {
         viewModel.cancelSync()
@@ -763,8 +772,8 @@ fun AppListScreen(
                             phone = phone,
                             onDownloads = { showDownloads = true },
                             onSettings = onNavigateToSettings,
-                            syncing = syncRunning,
-                            onSync = if (syncRunning) stopSync else syncEverything,
+                            syncing = checkBusy,
+                            onSync = if (checkBusy) stopSync else syncEverything,
                             contentFocusRequester = contentFocusRequester,
                             overflowExpanded = { overflowExpanded },
                             onOverflowExpandedChange = { overflowExpanded = it },
@@ -815,7 +824,15 @@ fun AppListScreen(
                         if (phone && !searchExpanded) {
                             StoreSearchEntry(stringResource(R.string.store_search_apps), toggleSearch)
                         }
-                        if (phone && syncRunning) {
+                        if (waitingLabel != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
+                            ) {
+                                Text(waitingLabel, modifier = Modifier.weight(1f))
+                                TextButton(onClick = stopSync) { Text(stringResource(R.string.sync_stop_short)) }
+                            }
+                        } else if (phone && syncRunning) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
@@ -1294,7 +1311,9 @@ fun AppListScreen(
                                     followedApps = followedApps,
                                     lastCheck = lastUpdateCheck,
                                     checkInterval = updateCheckInterval,
-                                    isChecking = isSyncing || isRefreshingExternal,
+                                    isChecking = checkBusy,
+                                    waitingLabel = waitingLabel,
+                                    syncFraction = syncFraction,
                                     onCheckNow = syncEverything,
                                     onOpenApp = { app ->
                                         when (app) {
