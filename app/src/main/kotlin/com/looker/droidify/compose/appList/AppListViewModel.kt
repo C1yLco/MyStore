@@ -4,6 +4,10 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -72,6 +76,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
@@ -197,7 +202,7 @@ class AppListViewModel @Inject constructor(
     private fun <T> Flow<T>.asHomeState(initialValue: T): StateFlow<T> =
         asStateFlow(initialValue, started = SharingStarted.Lazily)
 
-    val searchQuery = TextFieldState("")
+    internal val searches = createTabSearches()
 
     /** Debounced so typing doesn't run a fresh query per keystroke, except the very first read
      *  (almost always an empty, untyped query): debouncing that one too meant every screen open,
@@ -208,13 +213,13 @@ class AppListViewModel @Inject constructor(
      *
      *  Trimmed: picking a keyboard's suggestion leaves a space after the word, and a search for
      *  "signal " then only matched a name with something after "signal". */
-    private val searchQueryStream = snapshotFlow { searchQuery.text.toString().trim() }
-        .debounce { if (it.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
+    private val activeSearches = searches.mapValues { (_, search) ->
+        snapshotFlow { search.query.text.toString().trim() }
+            .debounce { if (it.isEmpty()) 0L else SEARCH_DEBOUNCE_MS }
+            .asHomeState("")
+    }
 
-    /** The search every list here is filtered by, exactly as they see it (trimmed and debounced), or
-     *  empty while not searching. For the screen to filter the external sources the same way, and to
-     *  name what was searched when nothing matched. */
-    val activeSearch: StateFlow<String> = searchQueryStream.asHomeState("")
+    fun activeSearch(tab: AppTab): StateFlow<String> = activeSearches.getValue(tab)
 
     val categories: StateFlow<List<CatalogCategory>> =
         appRepository.categories.asHomeState(emptyList())
@@ -323,16 +328,10 @@ class AppListViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .asHomeState(emptySet())
 
-    /** The catalogue as searched and picked by category, hidden apps left out: what [appsState] shows
-     *  before the TV filter, and what the Installed tab lists, which that filter never narrows. */
-    private val queriedApps: StateFlow<List<AppMinimal>> = combine(
-        searchQueryStream,
-        selectedCategories,
-    ) { searchQuery, categories -> searchQuery to categories }
-        .combine(catalogChanges) { query, _ -> query }
-        .combine(hiddenApps) { query, hidden -> query to hidden }
-        .mapLatest { (query, hidden) ->
-            val (search, categories) = query
+    private fun queryCatalogue(search: String): Flow<List<AppMinimal>> = combine(
+        selectedCategories, catalogChanges, hiddenApps,
+    ) { categories, _, hidden -> categories to hidden }
+        .mapLatest { (categories, hidden) ->
             appRepository.apps(
                 // The sort picker was removed; the main list always shows the freshest apps first.
                 sortOrder = SortOrder.UPDATED,
@@ -344,12 +343,18 @@ class AppListViewModel @Inject constructor(
         // repeatedly during a sync) so the grid doesn't needlessly re-diff and re-animate.
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
-        .asHomeState(emptyList())
+
+    // Share the expensive unfiltered read, not the results of a tab's search.
+    private val unsearchedApps = queryCatalogue("").asHomeState(emptyList())
+
+    private fun queriedApps(tab: AppTab) = activeSearch(tab).flatMapLatest { search ->
+        if (search.isEmpty()) unsearchedApps else queryCatalogue(search)
+    }
 
     // Applied to the queried list rather than being part of what triggers the query: tvPackageNames
     // only changes after a catalogue change that already re-ran it, notably filling in at cold start.
     val appsState: StateFlow<List<AppMinimal>> = combine(
-        queriedApps,
+        queriedApps(AppTab.AVAILABLE),
         tvOnly,
         tvPackageNames,
     ) { items, tvOnlyValue, tvNames ->
@@ -456,7 +461,7 @@ class AppListViewModel @Inject constructor(
      * badges can never disagree.
      */
     val installedApps: StateFlow<List<AppMinimal>> = combine(
-        queriedApps,
+        queriedApps(AppTab.INSTALLED),
         installedVersionNames,
     ) { apps, installed ->
         apps.filter { it.packageName.name in installed }
@@ -501,7 +506,7 @@ class AppListViewModel @Inject constructor(
                 .flatMapTo(HashSet()) { appRepository.repoIdsOffering(it).keys }
             apps.filter { it.packageName !in inCatalogue }
         }
-        .combine(searchQueryStream) { apps, search -> apps.filter { it.matchesSearch(search) } }
+        .combine(activeSearch(AppTab.INSTALLED)) { apps, search -> apps.filter { it.matchesSearch(search) } }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
         .asHomeState(emptyList())
@@ -523,7 +528,7 @@ class AppListViewModel @Inject constructor(
      */
     val updates: StateFlow<UpdatesState?> = combine(
         pendingUpdates.stream,
-        searchQueryStream,
+        activeSearch(AppTab.UPDATES),
     ) { pending, search -> pending to search }
         .mapLatest { (pending, search) ->
             // An empty package list matches nothing, but there is no point asking the database.
@@ -768,7 +773,8 @@ class AppListViewModel @Inject constructor(
     fun updateAll(externalKeys: List<String>) {
         if (isUpdatingAll.value) return
         val packages = updatableApps.value.map { it.packageName.name }
-        val followUpdates = activeSearch.value.isBlank() && searchQuery.text.isBlank()
+        val followUpdates = activeSearch(AppTab.UPDATES).value.isBlank() &&
+            searches.getValue(AppTab.UPDATES).query.text.isBlank()
         // The last batch's figures stay until a new one starts (see BatchUpdateProgress.state): gone
         // now, or the button showed them for the moment before this one does.
         batchProgress.reset()
@@ -1291,7 +1297,7 @@ private const val MAX_QUERY_PACKAGES = 900
 private const val TAG = "AppListViewModel"
 
 /** How long a typed search query is debounced before it re-queries; see [AppListViewModel]'s
- *  searchQueryStream, which skips this for the untyped/empty query. */
+ *  activeSearches, which skip this for the untyped/empty query. */
 private const val SEARCH_DEBOUNCE_MS = 300L
 
 /** A category expanded in place: its first apps, and whether it holds more than those, which its
@@ -1392,3 +1398,16 @@ private data class FollowedVersions(
     val followed: Map<String, FollowedSource>,
     val versions: Map<String, SuggestedVersion>,
 )
+
+internal fun createTabSearches() = AppTab.entries.associateWith { TabSearch() }
+
+internal class TabSearch {
+    val query = TextFieldState()
+    var expanded by mutableStateOf(false)
+        private set
+
+    fun toggle() {
+        expanded = !expanded
+        if (!expanded) query.clearText()
+    }
+}
