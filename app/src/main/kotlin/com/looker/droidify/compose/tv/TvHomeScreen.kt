@@ -614,6 +614,7 @@ fun TvHomeScreen(
                     lastCheck = lastUpdateCheck,
                     checkInterval = updateCheckInterval,
                     isChecking = isSyncing || isRefreshingExternal,
+                    onAutoSyncChanged = viewModel::setAutoSyncEnabled,
                     onCheckNow = syncEverything,
                     onOpenFollowedApp = { app ->
                         when (app) {
@@ -1262,6 +1263,7 @@ private fun TvUpdates(
     lastCheck: Long?,
     checkInterval: Duration?,
     isChecking: Boolean,
+    onAutoSyncChanged: (Boolean) -> Unit,
     onCheckNow: () -> Unit,
     onOpenFollowedApp: (FollowedApp) -> Unit,
     restoreFocusId: String? = null,
@@ -1311,6 +1313,7 @@ private fun TvUpdates(
                     lastCheck = lastCheck,
                     checkInterval = checkInterval,
                     isChecking = isChecking,
+                    onAutoSyncChanged = onAutoSyncChanged,
                     onCheckNow = onCheckNow,
                     onOpenApp = onOpenFollowedApp,
                 )

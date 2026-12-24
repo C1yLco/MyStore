@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -162,6 +164,7 @@ internal fun UpToDateState(
     lastCheck: Long?,
     checkInterval: Duration?,
     isChecking: Boolean,
+    onAutoSyncChanged: (Boolean) -> Unit,
     onCheckNow: () -> Unit,
     onOpenApp: (FollowedApp) -> Unit,
 ) {
@@ -225,8 +228,10 @@ internal fun UpToDateState(
                 followedCount = followedApps.size,
                 checked = lastCheck?.let { relativeTime(it, now) }
                     ?: stringResource(R.string.up_to_date_not_checked_yet),
+                autoSyncEnabled = checkInterval != null,
                 frequency = checkInterval?.let { checkFrequency(it) } ?: stringResource(R.string.up_to_date_auto_off),
                 isChecking = isChecking,
+                onAutoSyncChanged = onAutoSyncChanged,
                 onCheckNow = onCheckNow,
                 checkNowFocus = checkNowFocus,
                 refreshModifier = Modifier.graphicsLayer {
@@ -258,8 +263,10 @@ private fun Modifier.rise(progress: State<Float>): Modifier = graphicsLayer {
 private fun UpToDateCard(
     followedCount: Int,
     checked: String,
+    autoSyncEnabled: Boolean,
     frequency: String,
     isChecking: Boolean,
+    onAutoSyncChanged: (Boolean) -> Unit,
     onCheckNow: () -> Unit,
     checkNowFocus: FocusRequester,
     refreshModifier: Modifier,
@@ -330,7 +337,13 @@ private fun UpToDateCard(
                     label = stringResource(R.string.up_to_date_auto_check),
                     value = frequency,
                     labelColor = labelColor,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .toggleable(
+                            value = autoSyncEnabled,
+                            role = Role.Switch,
+                            onValueChange = onAutoSyncChanged,
+                        ),
                 )
             }
         }

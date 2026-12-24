@@ -1295,6 +1295,7 @@ fun AppListScreen(
                                     lastCheck = lastUpdateCheck,
                                     checkInterval = updateCheckInterval,
                                     isChecking = isSyncing || isRefreshingExternal,
+                                    onAutoSyncChanged = viewModel::setAutoSyncEnabled,
                                     onCheckNow = syncEverything,
                                     onOpenApp = { app ->
                                         when (app) {
