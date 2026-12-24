@@ -637,6 +637,10 @@
     <string name="discover_see_all">查看全部</string>
     <string name="discover_recommended_victor">MyStore 推荐</string>
     <string name="no_installed_apps">未找到已安装的应用</string>
+    <string name="check_queued">检查已排队</string>
+    <string name="check_wait_network">等待网络连接</string>
+    <string name="check_wait_retry">检查未完成，等待重试</string>
+    <string name="check_running">正在检查更新…</string>
     <string name="everything_up_to_date">全部已是最新</string>
     <string name="delete_repository">删除仓库</string>
     <string name="delete_repository_confirm">确定要删除此仓库吗？</string>

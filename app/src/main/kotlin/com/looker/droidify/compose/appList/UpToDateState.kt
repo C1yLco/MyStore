@@ -35,6 +35,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -164,6 +165,8 @@ internal fun UpToDateState(
     isChecking: Boolean,
     onCheckNow: () -> Unit,
     onOpenApp: (FollowedApp) -> Unit,
+    waitingLabel: String? = null,
+    syncFraction: Float? = null,
 ) {
     val context = LocalContext.current
     // Ticks once a minute, so "12 min ago" doesn't stand still while the tab is open.
@@ -228,6 +231,8 @@ internal fun UpToDateState(
                 frequency = checkInterval?.let { checkFrequency(it) } ?: stringResource(R.string.up_to_date_auto_off),
                 isChecking = isChecking,
                 onCheckNow = onCheckNow,
+                waitingLabel = waitingLabel,
+                syncFraction = syncFraction,
                 checkNowFocus = checkNowFocus,
                 refreshModifier = Modifier.graphicsLayer {
                     alpha = badge.value.coerceIn(0f, 1f)
@@ -261,6 +266,8 @@ private fun UpToDateCard(
     frequency: String,
     isChecking: Boolean,
     onCheckNow: () -> Unit,
+    waitingLabel: String?,
+    syncFraction: Float?,
     checkNowFocus: FocusRequester,
     refreshModifier: Modifier,
     modifier: Modifier = Modifier,
@@ -282,11 +289,20 @@ private fun UpToDateCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = stringResource(R.string.everything_up_to_date),
+                        text = waitingLabel ?: stringResource(
+                            if (isChecking) R.string.check_running else R.string.everything_up_to_date,
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    if (followedCount > 0) {
+                    if (isChecking && waitingLabel == null) {
+                        val bar = Modifier.fillMaxWidth()
+                        if (syncFraction == null) {
+                            LinearProgressIndicator(modifier = bar, color = onAccent)
+                        } else {
+                            LinearProgressIndicator(progress = { syncFraction }, modifier = bar, color = onAccent)
+                        }
+                    } else if (!isChecking && followedCount > 0) {
                         Text(
                             text = pluralStringResource(R.plurals.up_to_date_apps, followedCount, followedCount),
                             style = MaterialTheme.typography.bodyMedium,
