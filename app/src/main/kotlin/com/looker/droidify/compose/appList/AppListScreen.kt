@@ -4,14 +4,11 @@ import com.looker.droidify.compose.components.StoreSearchEntry
 import androidx.compose.runtime.CompositionLocalProvider
 import android.util.Log
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectableGroup
@@ -54,7 +51,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
@@ -265,7 +261,10 @@ fun AppListScreen(
     val externallyInstalled by viewModel.externallyInstalledPackages.collectAsStateWithLifecycle()
     val homeScreenSwiping by viewModel.homeScreenSwiping.collectAsStateWithLifecycle()
     val homeTabsStyle by viewModel.homeTabsStyle.collectAsStateWithLifecycle()
-    val activeSearch by viewModel.activeSearch.collectAsStateWithLifecycle()
+    val availableSearch by viewModel.activeSearch(AppTab.AVAILABLE).collectAsStateWithLifecycle()
+    val installedSearch by viewModel.activeSearch(AppTab.INSTALLED).collectAsStateWithLifecycle()
+    val updatesSearch by viewModel.activeSearch(AppTab.UPDATES).collectAsStateWithLifecycle()
+    val externalSearch by viewModel.activeSearch(AppTab.EXTERNAL).collectAsStateWithLifecycle()
     // One grid per tab, each keeping its own scroll position across swipes.
     val exploreGridState = rememberLazyGridState()
     val installedGridState = rememberLazyGridState()
@@ -290,21 +289,19 @@ fun AppListScreen(
     val header = rememberCollapsibleHeader(endsWithTabs = !bottomTabs && openedSection == null) {
         gridStateOf(selectedTab).run { canScrollForward || canScrollBackward }
     }
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    val search = viewModel.searches.getValue(selectedTab)
+    val searchExpanded = search.expanded
     // The Explore tab shows the Discover home (3 curated carousels + the categories list) by default;
     // once the user is searching or has opened a category, it shows a flat list of apps instead. Derived
     // so a keystroke only recomposes the screen when this flips, not on every character.
-    val isSearching = remember(viewModel.searchQuery) {
-        derivedStateOf { viewModel.searchQuery.text.isNotBlank() }
+    val exploreSearching = remember(viewModel) {
+        derivedStateOf { viewModel.searches.getValue(AppTab.AVAILABLE).query.text.isNotBlank() }
     }.value
     // A curated carousel's "see all" opens it as its own page (a flat list of the whole section);
     // null means we're on the Discover home. Categories, by contrast, expand inline in the accordion.
     val sectionView = openedSection != null
     // Collapse the in-header search on system back (folds it back into the magnifier).
-    BackHandler(enabled = searchExpanded) {
-        searchExpanded = false
-        viewModel.searchQuery.clearText()
-    }
+    BackHandler(enabled = searchExpanded) { search.toggle() }
     // System back leaves a carousel "see all" page and returns to the Discover home.
     BackHandler(enabled = sectionView && !searchExpanded) {
         viewModel.closeSection()
@@ -365,7 +362,7 @@ fun AppListScreen(
         mostDownloadedApps.size,
         categories.size,
     ) {
-        if (selectedTab == AppTab.AVAILABLE && !isSearching && !sectionView && !userScrolled) {
+        if (selectedTab == AppTab.AVAILABLE && !exploreSearching && !sectionView && !userScrolled) {
             exploreGridState.scrollToItem(0)
         }
     }
@@ -426,15 +423,15 @@ fun AppListScreen(
     // reusing the exact same list the "Made for TV" carousel/section already computes above instead of
     // filtering twice.
     val gridExternalApps = if (tvOnly) tvExternalApps else enabledExternalApps
-    // The external sources live outside the database the search runs in, so the same search is applied
-    // to them here: on the Explore tab's results, the External tab and the Updates tab alike, the way
-    // their catalogue halves already are. They were left out entirely, so an app followed from GitHub
-    // could not be found by name.
-    val searchedExternalApps = remember(gridExternalApps, activeSearch) {
-        gridExternalApps.filter { it.matchesSearch(activeSearch) }
+    // Explore includes external matches, but its query must not narrow the External page.
+    val exploreExternalApps = remember(gridExternalApps, availableSearch) {
+        if (availableSearch.isEmpty()) gridExternalApps else gridExternalApps.filter { it.matchesSearch(availableSearch) }
     }
-    val searchedExternalUpdates = remember(externalUpdates, activeSearch) {
-        externalUpdates.filter { it.matchesSearch(activeSearch) }
+    val searchedExternalApps = remember(gridExternalApps, externalSearch) {
+        gridExternalApps.filter { it.matchesSearch(externalSearch) }
+    }
+    val searchedExternalUpdates = remember(externalUpdates, updatesSearch) {
+        externalUpdates.filter { it.matchesSearch(updatesSearch) }
     }
     // The Updates tab's two halves as its grid shows them: an app whose update is done shrinks away
     // in its place before the others close the gap (see rememberDepartures).
@@ -457,9 +454,9 @@ fun AppListScreen(
             updatesGridState.layoutInfo.run { viewportSize.height - beforeContentPadding - afterContentPadding }
         }
     }
-    val searchedInstalledExternal = remember(installedExternalApps, installedCatalogueApps, activeSearch) {
+    val searchedInstalledExternal = remember(installedExternalApps, installedCatalogueApps, installedSearch) {
         val listed = installedCatalogueApps.mapTo(HashSet()) { it.packageName.name }
-        installedExternalApps.filter { it.packageName !in listed && it.matchesSearch(activeSearch) }
+        installedExternalApps.filter { it.packageName !in listed && it.matchesSearch(installedSearch) }
     }
     var sourceFilter by rememberSaveable { mutableStateOf<InstalledSource?>(null) }
     val sources = rememberInstalledSources(
@@ -764,10 +761,6 @@ fun AppListScreen(
                             },
                         )
                     } else {
-                        val toggleSearch: () -> Unit = {
-                            searchExpanded = !searchExpanded
-                            if (!searchExpanded) viewModel.searchQuery.clearText()
-                        }
                         AppListTopBar(
                             phone = phone,
                             onDownloads = { showDownloads = true },
@@ -778,8 +771,8 @@ fun AppListScreen(
                             overflowExpanded = { overflowExpanded },
                             onOverflowExpandedChange = { overflowExpanded = it },
                             searchExpanded = searchExpanded,
-                            onToggleSearch = toggleSearch,
-                            searchState = viewModel.searchQuery,
+                            onToggleSearch = search::toggle,
+                            searchState = search.query,
                             title = {
                                 if (phone) {
                                     Text(
@@ -822,7 +815,7 @@ fun AppListScreen(
                             showDiagnosticsButton = showDiagnosticsButton,
                         )
                         if (phone && !searchExpanded) {
-                            StoreSearchEntry(stringResource(R.string.store_search_apps), toggleSearch)
+                            StoreSearchEntry(stringResource(R.string.store_search_apps), search::toggle)
                         }
                         if (waitingLabel != null) {
                             Row(
@@ -919,7 +912,7 @@ fun AppListScreen(
             // drag means something else). A Discover carousel scrolls itself first and hands the drag over
             // at its end, so the two never fight.
             val canSwipeTabs = homeScreenSwiping && !isTelevision &&
-                !isSearching && !sectionView && !searchExpanded
+                !sectionView && !searchExpanded
             HorizontalPager(
                 state = pagerState,
                 userScrollEnabled = canSwipeTabs,
@@ -946,6 +939,12 @@ fun AppListScreen(
             LaunchedEffect(inReach) { if (inReach) built = true }
             if (!inReach && !built) return@HorizontalPager
             val tab = AppTab.entries[page]
+            val activeSearch = when (tab) {
+                AppTab.AVAILABLE -> availableSearch
+                AppTab.INSTALLED -> installedSearch
+                AppTab.UPDATES -> updatesSearch
+                AppTab.EXTERNAL -> externalSearch
+            }
             val tabApps = when (tab) {
                 AppTab.AVAILABLE -> availableApps
                 AppTab.INSTALLED -> sources.visible
@@ -1019,7 +1018,7 @@ fun AppListScreen(
                 // carousels then the categories accordion. A carousel arrow opens that section as its own
                 // page; a category chevron expands its apps inline. When searching or on a section page,
                 // this is skipped and the apps render as a flat list below.
-                if (tab == AppTab.AVAILABLE && !isSearching && !sectionView) {
+                if (tab == AppTab.AVAILABLE && !exploreSearching && !sectionView) {
                     // Breathing room below the header: the first carousel's round "see all" button
                     // otherwise sits glued to the tabs.
                     item(span = { GridItemSpan(maxLineSpan) }, key = "discover-top-gap") {
@@ -1279,8 +1278,8 @@ fun AppListScreen(
                 }
                 val showEmpty = when (tab) {
                     AppTab.AVAILABLE ->
-                        isSearching && !sectionView && activeSearch.isNotEmpty() &&
-                            tabApps.isEmpty() && searchedExternalApps.isEmpty()
+                        exploreSearching && !sectionView && activeSearch.isNotEmpty() &&
+                            tabApps.isEmpty() && exploreExternalApps.isEmpty()
                     AppTab.INSTALLED -> tabApps.isEmpty() && visibleExternal.isEmpty() &&
                         (!sources.showDevice || !showDeviceApps || deviceApps.isEmpty())
                     // The tiles rather than the lists: the last updated app shrinks away before anything
@@ -1368,7 +1367,7 @@ fun AppListScreen(
                     // this page can never disagree.
                     val flatList = when {
                         sectionView -> openedSectionApps
-                        isSearching -> tabApps
+                        exploreSearching -> tabApps
                         else -> emptyList()
                     }
                     // A "see all" page runs its query after opening, so on a slow device it's briefly empty.
@@ -1455,9 +1454,9 @@ fun AppListScreen(
                     }
                     // Search results: the matching external sources after the catalogue ones, the same
                     // order every carousel mixing the two uses.
-                    if (isSearching && !sectionView) {
+                    if (exploreSearching && !sectionView) {
                         items(
-                            items = searchedExternalApps,
+                            items = exploreExternalApps,
                             key = { "search-ext-${it.key}" },
                             contentType = { "ext-tile" },
                         ) { app ->
@@ -2091,7 +2090,7 @@ private val HomeBarHeight
     @Composable get() = if (useBottomTabs()) AccentBarHeight else 64.dp
 
 /**
- * The header turned into a search field: a back arrow (folds it away) + a full-width input that
+ * Search row below the persistent header: a back arrow (folds it away) + a full-width input that
  * auto-focuses so the keyboard opens immediately.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2112,7 +2111,7 @@ private fun SearchTopBar(
     TopAppBar(
         colors = accentTopAppBarColors(),
         expandedHeight = HomeBarHeight,
-        // "Down" from the search field drops into the results below (no tabs while searching).
+        windowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.tvDpadDownTo(contentFocusRequester),
         navigationIcon = {
             IconButton(
@@ -2201,11 +2200,7 @@ private fun AppListTopBar(
     showDiagnosticsButton: Boolean,
     title: @Composable () -> Unit,
 ) {
-    // QKSMS-style reveal: the main bar stays put and, on tapping the magnifier, the search field
-    // unrolls over it from the right edge (width growing leftward), and rolls back the same way. The
-    // main bar underneath stays fully opaque, so the header never flashes the white background the way
-    // a cross-fade did.
-    Box {
+    Column {
         AppListMainTopBar(
             phone = phone,
             onDownloads = onDownloads,
@@ -2220,12 +2215,7 @@ private fun AppListTopBar(
             onOverflowExpandedChange = onOverflowExpandedChange,
             title = title,
         )
-        AnimatedVisibility(
-            visible = searchExpanded,
-            modifier = Modifier.align(Alignment.TopEnd),
-            enter = expandHorizontally(animationSpec = tween(300), expandFrom = Alignment.End),
-            exit = shrinkHorizontally(animationSpec = tween(300), shrinkTowards = Alignment.End),
-        ) {
+        if (searchExpanded) androidx.compose.runtime.key(searchState) {
             SearchTopBar(
                 state = searchState,
                 onClose = onToggleSearch,

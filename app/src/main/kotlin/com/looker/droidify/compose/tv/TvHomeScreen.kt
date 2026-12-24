@@ -637,7 +637,7 @@ fun TvHomeScreen(
                 )
 
                 TvSection.SEARCH -> TvSearch(
-                    query = viewModel.searchQuery,
+                    query = viewModel.searches.getValue(AppTab.AVAILABLE).query,
                     results = displayedApps,
                     installedPackages = installedPackages,
                     onAppClick = openApp,
