@@ -69,6 +69,13 @@ class ConditionalGetCache(private val dir: File) {
         }
     }
 
+    /** Ends every entry's fresh window while keeping its ETag, so the next check revalidates with the
+     *  server (a 304 costs no quota) instead of answering from a stale body. Used for explicit checks. */
+    fun expireFreshWindow() {
+        val staleAt = System.currentTimeMillis() - FRESH_WINDOW_MS
+        runCatching { dir.listFiles()?.forEach { it.setLastModified(staleAt) } }
+    }
+
     /** Restarts [url]'s fresh window: a 304 is the server saying what we hold is still current. */
     fun markStillFresh(url: String) {
         runCatching { file(url).setLastModified(System.currentTimeMillis()) }

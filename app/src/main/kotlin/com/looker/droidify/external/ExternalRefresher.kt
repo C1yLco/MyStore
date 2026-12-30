@@ -87,6 +87,7 @@ class ExternalRefresher @Inject constructor(
                     System.currentTimeMillis() - it.lastScan > ACCOUNT_RESCAN_INTERVAL_MS
             }
             if (tracked.isEmpty() && accounts.isEmpty()) return
+            if (force) externalApi.expireFreshCache()
             val pending = tracked.filter(::iconStillToFind).map { it.key }
             ExternalIconCache.markPending(pending)
             val enabled = tracked.filter { it.enabled }
