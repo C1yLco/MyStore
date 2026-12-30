@@ -1354,8 +1354,7 @@ class ExternalApi @Inject constructor(
                     delay(RETRY_BACKOFF_MS * attempt)
                     continue
                 }
-                if (probeFile) throw e
-                return null
+                throw e
             }
             if (github) {
                 // GitHub signals the rate limit with 403/429 and X-RateLimit-Remaining: 0. The header is
