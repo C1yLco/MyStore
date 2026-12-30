@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -1311,6 +1312,9 @@ class ExternalApi @Inject constructor(
         getText(url)?.let { json.decodeFromString(serializer, it) }
     }.getOrNull()
 
+    /** Explicit checks must not be answered from the 60-second fresh cache window. */
+    fun expireFreshCache() = responseCache.expireFreshWindow()
+
     private suspend fun requestText(
         url: String,
         github: Boolean,
@@ -1325,81 +1329,97 @@ class ExternalApi @Inject constructor(
                 if (credential == limited && System.currentTimeMillis() / 1000 < until) return null
             }
         }
-        val response = try {
-            httpClient.get(url) {
-                if (github) {
-                    header("Accept", "application/vnd.github+json")
-                    header("X-GitHub-Api-Version", "2022-11-28")
-                    credential?.let { header("Authorization", "Bearer $it") }
+        for (attempt in 1..REQUEST_ATTEMPTS) {
+            val response = try {
+                httpClient.get(url) {
+                    if (github) {
+                        header("Accept", "application/vnd.github+json")
+                        header("X-GitHub-Api-Version", "2022-11-28")
+                        credential?.let { header("Authorization", "Bearer $it") }
+                    }
+                    // Makes the request conditional: the server answers 304 with no body when what we
+                    // already hold is still current, and GitHub doesn't count a 304 against the rate limit
+                    // at all, which is what makes checking a source that hasn't published free.
+                    cached?.etag?.let { header(HttpHeaders.IfNoneMatch, it) }
                 }
-                // Makes the request conditional: the server answers 304 with no body when what we
-                // already hold is still current, and GitHub doesn't count a 304 against the rate limit
-                // at all, which is what makes checking a source that hasn't published free.
-                cached?.etag?.let { header(HttpHeaders.IfNoneMatch, it) }
+            } catch (e: Exception) {
+                // Every caller wraps this in runCatching and silently falls back to null/empty on failure
+                // (a genuine network error must never crash a refresh or block the UI) — but that used to
+                // make a real failure indistinguishable from "nothing to report" in Logcat too. Logged here,
+                // the one shared place every request passes through, instead of at each of the many call
+                // sites.
+                Log.w(TAG, "GET $url failed (attempt $attempt/$REQUEST_ATTEMPTS)", e)
+                if (e is CancellationException) throw e
+                if (attempt < REQUEST_ATTEMPTS) {
+                    delay(RETRY_BACKOFF_MS * attempt)
+                    continue
+                }
+                if (probeFile) throw e
+                return null
             }
-        } catch (e: Exception) {
-            // Every caller wraps this in runCatching and silently falls back to null/empty on failure
-            // (a genuine network error must never crash a refresh or block the UI) — but that used to
-            // make a real failure indistinguishable from "nothing to report" in Logcat too. Logged here,
-            // the one shared place every request passes through, instead of at each of the many call
-            // sites.
-            Log.w(TAG, "GET $url failed", e)
-            throw e
-        }
-        if (github) {
-            // GitHub signals the rate limit with 403/429 and X-RateLimit-Remaining: 0. The header is
-            // sent on every response, success or failure, so it doubles as a live quota gauge.
-            val remaining = response.headers["X-RateLimit-Remaining"]?.toIntOrNull()
-            remaining?.let { _rateLimitRemaining.value = it }
-            val status = response.status.value
-            val retryAt = githubRetryAt(
-                status, remaining,
-                response.headers["X-RateLimit-Reset"]?.toLongOrNull(),
-                response.headers["Retry-After"]?.toLongOrNull(),
-                System.currentTimeMillis() / 1000,
-            )
-            rateLimited = retryAt != null || (status == 403 && remaining == 0)
-            if (retryAt != null) cooldown = credential to retryAt
-            when {
-                // githubAuthToken() != null is defensive, not load-bearing: GitHub only ever answers 401
-                // when credentials were actually sent and rejected, never for a plain anonymous request.
-                status == 401 && githubAuthToken() != null -> {
-                    unauthorizedStreak++
-                    if (unauthorizedStreak >= TOKEN_INVALID_STREAK) _githubTokenInvalid.value = true
+            if (github) {
+                // GitHub signals the rate limit with 403/429 and X-RateLimit-Remaining: 0. The header is
+                // sent on every response, success or failure, so it doubles as a live quota gauge.
+                val remaining = response.headers["X-RateLimit-Remaining"]?.toIntOrNull()
+                remaining?.let { _rateLimitRemaining.value = it }
+                val status = response.status.value
+                val retryAt = githubRetryAt(
+                    status, remaining,
+                    response.headers["X-RateLimit-Reset"]?.toLongOrNull(),
+                    response.headers["Retry-After"]?.toLongOrNull(),
+                    System.currentTimeMillis() / 1000,
+                )
+                rateLimited = retryAt != null || (status == 403 && remaining == 0)
+                if (retryAt != null) cooldown = credential to retryAt
+                when {
+                    // githubAuthToken() != null is defensive, not load-bearing: GitHub only ever answers 401
+                    // when credentials were actually sent and rejected, never for a plain anonymous request.
+                    status == 401 && githubAuthToken() != null -> {
+                        unauthorizedStreak++
+                        if (unauthorizedStreak >= TOKEN_INVALID_STREAK) _githubTokenInvalid.value = true
+                    }
+                    // 304 alongside the 2xx family: GitHub answers it only after accepting the request,
+                    // credentials included, so it clears the streak exactly as a 200 does. Left out, a
+                    // source whose releases never change would stop confirming a working token.
+                    response.status.isSuccess() || status == HttpStatusCode.NotModified.value -> {
+                        unauthorizedStreak = 0
+                        _githubTokenInvalid.value = false
+                    }
+                    // Any other outcome (404, 500, the 403/429 rate limit above, …) says nothing about
+                    // whether the token itself is valid, so it neither builds the streak nor clears it.
                 }
-                // 304 alongside the 2xx family: GitHub answers it only after accepting the request,
-                // credentials included, so it clears the streak exactly as a 200 does. Left out, a
-                // source whose releases never change would stop confirming a working token.
-                response.status.isSuccess() || status == HttpStatusCode.NotModified.value -> {
-                    unauthorizedStreak = 0
-                    _githubTokenInvalid.value = false
-                }
-                // Any other outcome (404, 500, the 403/429 rate limit above, …) says nothing about
-                // whether the token itself is valid, so it neither builds the streak nor clears it.
             }
+            if (response.status == HttpStatusCode.NotModified && cached != null) {
+                responseCache.markStillFresh(url)
+                if (BuildConfig.TRACES) Log.d(TAG, "GET $url -> 304, unchanged (no quota spent)")
+                return cached.body
+            }
+            if (!response.status.isSuccess()) {
+                // Transient server/connection errors get a short automatic retry; client errors (401/403/404,
+                // including a rate-limit cooldown already recorded above) must not burn extra quota.
+                if (shouldRetryStatus(response.status.value) && attempt < REQUEST_ATTEMPTS) {
+                    Log.w(TAG, "GET $url -> HTTP ${response.status.value}, retrying ($attempt/$REQUEST_ATTEMPTS)")
+                    delay(RETRY_BACKOFF_MS * attempt)
+                    continue
+                }
+                if (probeFile && response.status != HttpStatusCode.NotFound) error("HTTP ${response.status.value}")
+                Log.w(TAG, "GET $url -> HTTP ${response.status.value}")
+                return null
+            }
+            // Every response read here comes from a host the user pointed this app at, which for a
+            // self-hosted Gitea/Forgejo instance is any host at all. Reading one whole into memory with
+            // no ceiling means such a host can end the app by answering a release listing with gigabytes.
+            // Null reads as "this call failed", which every caller already handles.
+            val body = response.bodyTextAtMost(MAX_RESPONSE_BYTES)
+            if (body == null) {
+                if (probeFile) error("Changelog exceeds response limit")
+                Log.w(TAG, "GET $url -> response larger than $MAX_RESPONSE_BYTES bytes, dropped")
+            } else {
+                responseCache.save(url, response.headers[HttpHeaders.ETag], body)
+            }
+            return body
         }
-        if (response.status == HttpStatusCode.NotModified && cached != null) {
-            responseCache.markStillFresh(url)
-            if (BuildConfig.TRACES) Log.d(TAG, "GET $url -> 304, unchanged (no quota spent)")
-            return cached.body
-        }
-        if (!response.status.isSuccess()) {
-            if (probeFile && response.status != HttpStatusCode.NotFound) error("HTTP ${response.status.value}")
-            Log.w(TAG, "GET $url -> HTTP ${response.status.value}")
-            return null
-        }
-        // Every response read here comes from a host the user pointed this app at, which for a
-        // self-hosted Gitea/Forgejo instance is any host at all. Reading one whole into memory with
-        // no ceiling means such a host can end the app by answering a release listing with gigabytes.
-        // Null reads as "this call failed", which every caller already handles.
-        val body = response.bodyTextAtMost(MAX_RESPONSE_BYTES)
-        if (body == null) {
-            if (probeFile) error("Changelog exceeds response limit")
-            Log.w(TAG, "GET $url -> response larger than $MAX_RESPONSE_BYTES bytes, dropped")
-        } else {
-            responseCache.save(url, response.headers[HttpHeaders.ETag], body)
-        }
-        return body
+        return null
     }
 
     @Serializable
@@ -2370,3 +2390,10 @@ private fun unescapeAndroidString(raw: String): String {
         .replace("&#160;", " ")
         .trim()
 }
+
+/** Transient HTTP statuses worth retrying automatically. 429 is excluded: a rate limit needs its
+ *  reset window, not an immediate second request. */
+internal fun shouldRetryStatus(status: Int): Boolean = status == 408 || status in 500..599
+
+private const val REQUEST_ATTEMPTS = 3
+private const val RETRY_BACKOFF_MS = 300L
