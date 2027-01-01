@@ -112,6 +112,7 @@ import com.looker.droidify.compose.components.FloatingAppCardsBackground
 import com.looker.droidify.compose.components.HeaderBadge
 import com.looker.droidify.compose.components.HeaderTitleOrSync
 import com.looker.droidify.compose.components.LazySectionCardScope
+import com.looker.droidify.compose.components.OnRequest
 import com.looker.droidify.compose.components.accentDialogBackground
 import com.looker.droidify.compose.components.forFloatingBackground
 import com.looker.droidify.compose.components.lazySectionCard
@@ -192,13 +193,8 @@ fun RepoListScreen(
     }
 
     var showAddChooser by rememberSaveable { mutableStateOf(false) }
-    // The launcher's "Add a source" shortcut, read once.
-    val addChooserRequested by PendingAddSourceChooser.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(addChooserRequested) {
-        if (!addChooserRequested) return@LaunchedEffect
-        showAddChooser = true
-        PendingAddSourceChooser.clear()
-    }
+    // The launcher's "Add a source" shortcut.
+    OnRequest(PendingAddSourceChooser) { showAddChooser = true }
     val importObtainium = rememberObtainiumImportPicker(externalViewModel)
     var showAddExternal by rememberSaveable { mutableStateOf(false) }
     var showAddAccount by rememberSaveable { mutableStateOf(false) }

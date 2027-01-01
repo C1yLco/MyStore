@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looker.droidify.R
+import com.looker.droidify.compose.components.OnRequest
 import com.looker.droidify.compose.components.TvInitialFocus
 import com.looker.droidify.compose.components.rememberTvEnterContent
 import com.looker.droidify.compose.components.TvOverscan
@@ -69,6 +70,7 @@ import com.looker.droidify.compose.externalApps.ExternalAppsViewModel
 import com.looker.droidify.compose.externalApps.PendingSharedSource
 import com.looker.droidify.compose.externalApps.rememberObtainiumImportPicker
 import com.looker.droidify.compose.quickshare.QuickShareSendDialog
+import com.looker.droidify.compose.repoList.PendingAddSourceChooser
 import com.looker.droidify.compose.repoList.AddExternalAccountDialog
 import com.looker.droidify.compose.repoList.AddExternalSourceDialog
 import com.looker.droidify.compose.repoList.AddSourceChooserDialog
@@ -129,6 +131,8 @@ fun TvRepoListScreen(
     }
 
     var showAddChooser by rememberSaveable { mutableStateOf(false) }
+    // The launcher's "Add a source" shortcut.
+    OnRequest(PendingAddSourceChooser) { showAddChooser = true }
     var showAddExternal by rememberSaveable { mutableStateOf(false) }
     var showAddAccount by rememberSaveable { mutableStateOf(false) }
     var editingExternal by remember { mutableStateOf<ExternalApp?>(null) }
