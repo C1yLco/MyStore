@@ -1,6 +1,7 @@
 package com.looker.droidify.compose.appList
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.text.format.DateUtils
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -58,7 +60,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +111,15 @@ sealed interface FollowedApp {
 
 /** A [FollowedApp] with the version it was last updated to, and when. */
 @Immutable
-private data class RecentUpdate(val app: FollowedApp, val version: String?, val updatedAt: Long)
+private data class RecentUpdate(
+    val app: FollowedApp,
+    val version: String?,
+    val updatedAt: Long,
+    /** The name the installed app gives itself, read from the package manager. A source following the
+     *  same package as the installed copy (a fork reusing its id, or two sources tracking one app) can
+     *  carry another app's name; the device's own answer is what the row has to show. */
+    val installedLabel: String? = null,
+)
 
 /**
  * Whether the up-to-date state is to make its entrance: updates were listed since it last showed, so
@@ -482,13 +494,19 @@ private fun RecentUpdateRow(update: RecentUpdate, now: Long, onClick: () -> Unit
                 isInstalled = true,
                 modifier = Modifier.size(36.dp),
             )
-            is FollowedApp.External -> ExternalAppIcon(app = app.app, isInstalled = true, size = 36.dp)
+            is FollowedApp.External -> if (update.installedLabel != null) {
+                // What is installed is this package's own app: its launcher icon, whatever build the
+                // source record happens to describe.
+                InstalledAppIcon(packageName = app.packageName, size = 36.dp)
+            } else {
+                ExternalAppIcon(app = app.app, isInstalled = true, size = 36.dp)
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = when (val app = update.app) {
                     is FollowedApp.Catalogue -> app.app.name
-                    is FollowedApp.External -> app.app.label
+                    is FollowedApp.External -> update.installedLabel ?: app.app.label
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
@@ -510,6 +528,28 @@ private fun RecentUpdateRow(update: RecentUpdate, now: Long, onClick: () -> Unit
         }
     }
 }
+
+/** The launcher icon of the app installed under [packageName], read off the device. */
+@Composable
+private fun InstalledAppIcon(packageName: String, size: Dp) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(null, packageName) {
+        value = readInstalledLauncherIcon(context, packageName).getOrNull()
+    }
+    val bitmap = icon ?: return
+    Image(
+        bitmap = bitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(size),
+    )
+}
+
+/** The name the installed app of [packageName] gives itself, null when it isn't installed or the
+ *  package manager can't say. */
+private fun PackageManager.labelOf(packageName: String): String? = runCatching {
+    getApplicationInfo(packageName, 0).loadLabel(this).toString()
+}.getOrNull()?.takeIf { it.isNotBlank() }
 
 @Composable
 private fun checkFrequency(interval: Duration): String =
@@ -582,7 +622,12 @@ private fun Context.recentUpdates(apps: List<FollowedApp>): List<RecentUpdate> {
         val info = packageManager.getPackageInfoCompat(app.packageName, flags = 0) ?: return@mapNotNull null
         // The first install is no update.
         if (info.lastUpdateTime <= info.firstInstallTime || info.lastUpdateTime < since) return@mapNotNull null
-        RecentUpdate(app = app, version = info.versionName, updatedAt = info.lastUpdateTime)
+        RecentUpdate(
+            app = app,
+            version = info.versionName,
+            updatedAt = info.lastUpdateTime,
+            installedLabel = packageManager.labelOf(app.packageName),
+        )
     }.sortedByDescending { it.updatedAt }
 }
 
