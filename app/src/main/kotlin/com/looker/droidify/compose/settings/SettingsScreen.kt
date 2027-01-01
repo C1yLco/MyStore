@@ -129,6 +129,7 @@ import com.looker.droidify.compose.settings.components.settingRowPadding
 import com.looker.droidify.compose.settings.components.settingTitleStyle
 import com.looker.droidify.compose.components.rememberBuildStage
 import com.looker.droidify.compose.settings.components.SettingsListScope
+import com.looker.droidify.compose.settings.components.settingsIndex
 import com.looker.droidify.compose.settings.components.settingsTarget
 import com.looker.droidify.compose.settings.components.shownSettingsSections
 import com.looker.droidify.compose.settings.transfer.DeviceTransferReceiveDialog
@@ -427,53 +428,23 @@ fun SettingsScreen(
             }
         }
 
-        if (shownSection == null) {
-            SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
-                item(key = "index-$index") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(heading), Modifier.padding(start = 14.dp),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        SettingsGroupCard {
-                            group.filter { it in shownSettingsSections }.forEachIndexed { position, section ->
-                                if (position > 0) HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 0.5.dp)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.fillMaxWidth().clickable { phoneSection = section }
-                                        .heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                                ) {
-                                    Icon(painterResource(section.icon), null,
-                                        Modifier.size(30.dp).background(SettingsSection.tint(section), RoundedCornerShape(8.dp)).padding(5.dp),
-                                        tint = Color.White)
-                                    Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    val status = when (section) {
-                                        SettingsSection.UPDATES -> stringResource(when {
-                                            settings.autoUpdate -> R.string.store_auto
-                                            settings.notifyUpdate -> R.string.store_notify
-                                            else -> R.string.store_off
-                                        })
-                                        SettingsSection.SYNC -> if (settings.autoSync == AutoSync.NEVER) stringResource(R.string.never)
-                                            else settings.syncInterval.toDisplayString()
-                                        SettingsSection.INSTALL -> if (settings.installerType != InstallerType.LEGACY && settings.deleteApkOnInstall)
-                                            stringResource(R.string.store_cleanup) else null
-                                        SettingsSection.PROXY -> if (settings.proxy.type == ProxyType.DIRECT) stringResource(R.string.store_off)
-                                            else settings.proxy.type.name
-                                        SettingsSection.PERSONALIZATION -> themeLabel(settings.theme)
-                                        else -> null
-                                    }
-                                    status?.let {
-                                        Text(it, Modifier.widthIn(max = 120.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
+        if (shownSection == null) settingsIndex(value = { section ->
+            when (section) {
+                SettingsSection.UPDATES -> stringResource(when {
+                    settings.autoUpdate -> R.string.store_auto
+                    settings.notifyUpdate -> R.string.store_notify
+                    else -> R.string.store_off
+                })
+                SettingsSection.SYNC -> if (settings.autoSync == AutoSync.NEVER) stringResource(R.string.never)
+                    else settings.syncInterval.toDisplayString()
+                SettingsSection.INSTALL -> if (settings.installerType != InstallerType.LEGACY && settings.deleteApkOnInstall)
+                    stringResource(R.string.store_cleanup) else null
+                SettingsSection.PROXY -> if (settings.proxy.type == ProxyType.DIRECT) stringResource(R.string.store_off)
+                    else settings.proxy.type.name
+                SettingsSection.PERSONALIZATION -> themeLabel(settings.theme)
+                else -> null
             }
-        }
+        }) { phoneSection = it }
 
         settingsCard(SettingsSection.PERSONALIZATION, shownSection) {
             row {
