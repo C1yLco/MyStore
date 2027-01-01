@@ -224,3 +224,38 @@ internal val SettingsSection.tint: Color get() = when (this) {
     else -> Color(0xFF697482)
 }
 
+fun LazyListScope.settingsIndex(
+    value: @Composable (SettingsSection) -> String?,
+    onOpen: (SettingsSection) -> Unit,
+) {
+    SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
+        item(key = "index-$index") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(heading), Modifier.padding(start = 14.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingsGroupCard {
+                    group.filter { it in shownSettingsSections }.forEachIndexed { position, section ->
+                        if (position > 0) HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 0.5.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpen(section) }
+                                .heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                        ) {
+                            Icon(painterResource(section.icon), null,
+                                Modifier.size(30.dp).background(section.tint, RoundedCornerShape(8.dp)).padding(5.dp),
+                                tint = Color.White)
+                            Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            value(section)?.let { status ->
+                                Text(status, Modifier.widthIn(max = 120.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
