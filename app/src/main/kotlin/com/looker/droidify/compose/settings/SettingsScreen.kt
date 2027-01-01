@@ -23,7 +23,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -129,8 +127,8 @@ import com.looker.droidify.compose.settings.components.rememberSettingsSearchSta
 import com.looker.droidify.compose.settings.components.settingRowClick
 import com.looker.droidify.compose.settings.components.settingRowPadding
 import com.looker.droidify.compose.settings.components.settingTitleStyle
-import com.looker.droidify.compose.settings.components.settingsCard
-import com.looker.droidify.compose.settings.components.settingsIndex
+import com.looker.droidify.compose.components.rememberBuildStage
+import com.looker.droidify.compose.settings.components.SettingsListScope
 import com.looker.droidify.compose.settings.components.settingsTarget
 import com.looker.droidify.compose.settings.components.shownSettingsSections
 import com.looker.droidify.compose.settings.transfer.DeviceTransferReceiveDialog
@@ -405,7 +403,7 @@ fun SettingsScreen(
     BackHandler(enabled = search.expanded) { search.close() }
 
     // Everything the settings list shows for [shownSection]: on a phone, the list of sections for null.
-    val settingsItems: LazyListScope.(SettingsSection?) -> Unit = { shownSection ->
+    val settingsItems: SettingsListScope.(SettingsSection?) -> Unit = { shownSection ->
         // Battery-optimisation exemption is a phone/handheld concern; Android TV has no such
         // setting, so never nag about it there.
         if (
@@ -429,23 +427,53 @@ fun SettingsScreen(
             }
         }
 
-        if (shownSection == null) settingsIndex(value = { section ->
-            when (section) {
-                SettingsSection.UPDATES -> stringResource(when {
-                    settings.autoUpdate -> R.string.store_auto
-                    settings.notifyUpdate -> R.string.store_notify
-                    else -> R.string.store_off
-                })
-                SettingsSection.SYNC -> if (settings.autoSync == AutoSync.NEVER) stringResource(R.string.never)
-                    else settings.syncInterval.toDisplayString()
-                SettingsSection.INSTALL -> if (settings.installerType != InstallerType.LEGACY && settings.deleteApkOnInstall)
-                    stringResource(R.string.store_cleanup) else null
-                SettingsSection.PROXY -> if (settings.proxy.type == ProxyType.DIRECT) stringResource(R.string.store_off)
-                    else settings.proxy.type.name
-                SettingsSection.PERSONALIZATION -> themeLabel(settings.theme)
-                else -> null
+        if (shownSection == null) {
+            SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
+                item(key = "index-$index") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(heading), Modifier.padding(start = 14.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SettingsGroupCard {
+                            group.filter { it in shownSettingsSections }.forEachIndexed { position, section ->
+                                if (position > 0) HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 0.5.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth().clickable { phoneSection = section }
+                                        .heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(painterResource(section.icon), null,
+                                        Modifier.size(30.dp).background(SettingsSection.tint(section), RoundedCornerShape(8.dp)).padding(5.dp),
+                                        tint = Color.White)
+                                    Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    val status = when (section) {
+                                        SettingsSection.UPDATES -> stringResource(when {
+                                            settings.autoUpdate -> R.string.store_auto
+                                            settings.notifyUpdate -> R.string.store_notify
+                                            else -> R.string.store_off
+                                        })
+                                        SettingsSection.SYNC -> if (settings.autoSync == AutoSync.NEVER) stringResource(R.string.never)
+                                            else settings.syncInterval.toDisplayString()
+                                        SettingsSection.INSTALL -> if (settings.installerType != InstallerType.LEGACY && settings.deleteApkOnInstall)
+                                            stringResource(R.string.store_cleanup) else null
+                                        SettingsSection.PROXY -> if (settings.proxy.type == ProxyType.DIRECT) stringResource(R.string.store_off)
+                                            else settings.proxy.type.name
+                                        SettingsSection.PERSONALIZATION -> themeLabel(settings.theme)
+                                        else -> null
+                                    }
+                                    status?.let {
+                                        Text(it, Modifier.widthIn(max = 120.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        }) { phoneSection = it }
+        }
 
         settingsCard(SettingsSection.PERSONALIZATION, shownSection) {
             row {
@@ -1022,7 +1050,7 @@ fun SettingsScreen(
                 row { VersionFooter(onEasterEgg = onOpenEasterEgg) }
             }
         }
-        item { Spacer(Modifier.height(16.dp)) }
+        item(isLast = true) { Spacer(Modifier.height(16.dp)) }
     }
 
     val listModifier = Modifier
@@ -1054,7 +1082,7 @@ fun SettingsScreen(
                             state = settingsListState,
                             contentPadding = PaddingValues(start = 24.dp, end = TvOverscan, top = TvOverscan, bottom = TvOverscan),
                             modifier = Modifier.weight(1f).fillMaxHeight().then(listModifier),
-                        ) { settingsItems(tvSection) }
+                        ) { SettingsListScope(this, isTelevision = true).settingsItems(tvSection) }
                     }
                 }
             }
@@ -1122,21 +1150,23 @@ fun SettingsScreen(
             ) { contentPadding ->
                 FloatingAppCardsBackground(contentPadding)
                 val list: @Composable () -> Unit = {
+                    val listState = if (section == null) indexListState else settingsListState
+                    // All of it at once for a row a search result leads to, which has to be found in it.
+                    val buildStage = rememberBuildStage(listState).takeIf { settingsTarget.section == null }
                     CompositionLocalProvider(LocalSettingsTarget provides settingsTarget) {
                         LazyColumn(
-                            state = if (section == null) indexListState else settingsListState,
+                            state = listState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = 16.dp,
                                 bottom = 16.dp + contentPadding.calculateBottomPadding(),
                             ),
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(contentPadding.aroundScroll())
                                 .then(listModifier),
-                        ) { settingsItems(section) }
+                        ) { SettingsListScope(this, isTelevision = false, buildStage ?: Int.MAX_VALUE).settingsItems(section) }
                     }
                 }
                 if (section != null) {

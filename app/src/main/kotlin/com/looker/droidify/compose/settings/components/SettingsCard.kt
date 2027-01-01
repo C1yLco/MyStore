@@ -34,8 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.looker.droidify.BuildConfig
-import com.looker.droidify.compose.theme.LocalIsTelevision
+import com.looker.droidify.compose.components.BuildAllowance
 import com.looker.droidify.compose.components.SectionCard
+import com.looker.droidify.compose.components.rememberBuildStage
 import androidx.compose.ui.unit.dp
 import com.looker.droidify.R
 
@@ -50,43 +51,62 @@ class SettingsCardScope internal constructor() {
     }
 }
 
-/** A card of setting rows. */
-fun LazyListScope.settingsCard(build: SettingsCardScope.() -> Unit) {
-    val card = SettingsCardScope().apply(build)
-    item(key = card.key) { SettingsCard(title = null, icon = null, rows = card.rows) }
-}
-
-/** [section]'s card, built only when it is the one [shown]: the settings show one section at a time,
- *  picked in a TV's sidebar or in a phone's list of sections. */
-fun LazyListScope.settingsCard(
-    section: SettingsSection,
-    shown: SettingsSection?,
-    build: SettingsCardScope.() -> Unit,
+/**
+ * What the settings' list is written in. On a television each card is one item, a [SectionCard]; on a phone
+ * each of its rows is one, a [SettingsGroupCardRow], for a section to be built a few rows at a time as its
+ * page comes in rather than whole in one frame: the first [buildStage] of them (see [rememberBuildStage]).
+ */
+class SettingsListScope(
+    private val list: LazyListScope,
+    private val isTelevision: Boolean,
+    buildStage: Int = Int.MAX_VALUE,
 ) {
-    if (shown != section) return
-    val card = SettingsCardScope().apply(build)
-    item(key = card.key) { SettingsCard(title = section.title, icon = section.icon, rows = card.rows) }
-}
+    private val allowance = BuildAllowance(buildStage)
 
-/** On a television, a [SectionCard] named on a band in the accent across its top, with [icon]; on a touch
- *  screen a [SettingsGroupCard], the title bar naming the section. */
-@Composable
-private fun SettingsCard(
-    @StringRes title: Int?,
-    @DrawableRes icon: Int?,
-    rows: List<@Composable () -> Unit>,
-) {
-    if (LocalIsTelevision.current) {
-        SectionCard(title = title?.let { stringResource(it) }, icon = icon) { rows.forEach { it() } }
-    } else {
-        SettingsGroupCard {
-            rows.forEachIndexed { index, row ->
-                if (index > 0 && LocalUiStyle.current == UiStyle.IOS) {
-                    HorizontalDivider(Modifier.padding(start = 52.dp, end = 12.dp), thickness = 0.5.dp)
+    /** Something of the list's own, [isLast] when nothing comes after it. */
+    fun item(key: Any? = null, isLast: Boolean = false, content: @Composable () -> Unit) {
+        list.item(key = key) {
+            if (isTelevision) content() else Box(Modifier.padding(bottom = if (isLast) 0.dp else CardGap)) { content() }
+        }
+    }
+
+    /** A card of setting rows. */
+    fun settingsCard(build: SettingsCardScope.() -> Unit) = card(null, build)
+
+    /** [section]'s card, built only when it is the one [shown]: the settings show one section at a time,
+     *  picked in a TV's sidebar or in a phone's list of sections. */
+    fun settingsCard(section: SettingsSection, shown: SettingsSection?, build: SettingsCardScope.() -> Unit) {
+        if (shown == section) card(section, build)
+    }
+
+    private fun card(section: SettingsSection?, build: SettingsCardScope.() -> Unit) {
+        val card = SettingsCardScope().apply(build)
+        if (isTelevision) {
+            list.item(key = card.key) {
+                SectionCard(title = section?.let { stringResource(it.title) }, icon = section?.icon) {
+                    card.rows.forEach { it() }
                 }
-                row()
+            }
+            return
+        }
+        allowance.of(card.rows).forEachIndexed { index, row ->
+            list.item(key = card.key.takeIf { index == 0 }, contentType = "setting") {
+                val isLast = index == card.rows.lastIndex
+                Box(Modifier.padding(bottom = if (isLast) CardGap else 0.dp)) {
+                    SettingsGroupCardRow(index, card.rows.size) {
+                        if (index > 0 && LocalUiStyle.current == UiStyle.IOS) {
+                            HorizontalDivider(Modifier.padding(start = 52.dp, end = 12.dp), thickness = 0.5.dp)
+                        }
+                        row()
+                    }
+                }
             }
         }
+    }
+
+    private companion object {
+        /** Between two cards on a phone; a television's list spaces its own. */
+        val CardGap = 20.dp
     }
 }
 
@@ -186,56 +206,9 @@ val shownSettingsSections: List<SettingsSection> =
     SettingsSection.entries.filter { it != SettingsSection.DEBUG || BuildConfig.TRACES }
 
 /** How a phone's settings page groups its sections, one card each. */
-private val SettingsIndexGroups = listOf(
+internal val SettingsIndexGroups = listOf(
     R.string.store_management to listOf(SettingsSection.UPDATES, SettingsSection.SYNC, SettingsSection.INSTALL),
     R.string.store_network to listOf(SettingsSection.EXTERNAL_SOURCES, SettingsSection.PROXY),
     R.string.store_interface to listOf(SettingsSection.PERSONALIZATION, SettingsSection.TRANSLATION, SettingsSection.CUSTOM_BUTTONS),
     R.string.store_data to listOf(SettingsSection.IMPORT_EXPORT, SettingsSection.DEBUG, SettingsSection.AUTHOR, SettingsSection.CREDITS),
 )
-
-private val SettingsSection.tint: Color get() = when (this) {
-    SettingsSection.UPDATES, SettingsSection.PROXY -> Color(0xFF1674DD)
-    SettingsSection.SYNC -> Color(0xFF138454)
-    SettingsSection.INSTALL -> Color(0xFFE27A0C)
-    SettingsSection.EXTERNAL_SOURCES -> Color(0xFF383841)
-    SettingsSection.PERSONALIZATION -> Color(0xFF8056DB)
-    SettingsSection.TRANSLATION -> Color(0xFF008990)
-    SettingsSection.CUSTOM_BUTTONS -> Color(0xFFDD405E)
-    else -> Color(0xFF697482)
-}
-
-fun LazyListScope.settingsIndex(
-    value: @Composable (SettingsSection) -> String?,
-    onOpen: (SettingsSection) -> Unit,
-) {
-    SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
-        item(key = "index-$index") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(heading), Modifier.padding(start = 14.dp),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SettingsGroupCard {
-                    group.filter { it in shownSettingsSections }.forEachIndexed { position, section ->
-                        if (position > 0) HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 0.5.dp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth().clickable { onOpen(section) }
-                                .heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Icon(painterResource(section.icon), null,
-                                Modifier.size(30.dp).background(section.tint, RoundedCornerShape(8.dp)).padding(5.dp),
-                                tint = Color.White)
-                            Text(stringResource(section.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            value(section)?.let { status ->
-                                Text(status, Modifier.widthIn(max = 120.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
