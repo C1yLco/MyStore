@@ -76,7 +76,7 @@ fun AppTile(
     // carries the percentage instead of spinning with nothing to say, which is the difference between
     // "something is happening" and "it is 60 % through". Null keeps the previous indeterminate ring:
     // the size isn't always known, and the install phase has no bytes to count.
-    updateFraction: Float? = null,
+    updateFraction: () -> Float? = { null },
     installedSource: InstalledSourceInfo? = null,
     rowText: String? = null,
     icon: @Composable () -> Unit,
