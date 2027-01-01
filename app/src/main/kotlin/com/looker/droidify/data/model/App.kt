@@ -104,7 +104,7 @@ fun App.minimal() = AppMinimal(
 )
 
 /** Removes every app whose package name is in [hidden] (the user's hidden-apps set,
- *  [com.looker.droidify.datastore.Settings.hiddenApps]): the one filter every catalogue listing applies
- *  so a hidden app never resurfaces anywhere. */
+ *  [com.looker.droidify.datastore.Settings.hiddenApps]). Applied to discovery and idle browse lists;
+ *  explicit search and a repository's own app list keep hidden apps reachable. */
 fun List<AppMinimal>.excludingHidden(hidden: Set<String>): List<AppMinimal> =
     if (hidden.isEmpty()) this else filterNot { it.packageName.name in hidden }

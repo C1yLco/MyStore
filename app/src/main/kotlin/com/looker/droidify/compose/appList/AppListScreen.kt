@@ -444,12 +444,23 @@ fun AppListScreen(
     // reusing the exact same list the "Made for TV" carousel/section already computes above instead of
     // filtering twice.
     val gridExternalApps = if (tvOnly) tvExternalApps else enabledExternalApps
-    // Explore includes external matches, but its query must not narrow the External page.
-    val exploreExternalApps = remember(gridExternalApps, availableSearch) {
-        if (availableSearch.isEmpty()) gridExternalApps else gridExternalApps.filter { it.matchesSearch(availableSearch) }
+    // Explore includes external matches, but its query must not narrow the External page. An active
+    // search may also match hidden (but enabled) sources, which idle grids leave out.
+    val exploreExternalApps = remember(externalApps, hiddenExternalApps, gridExternalApps, availableSearch) {
+        if (availableSearch.isEmpty()) {
+            gridExternalApps
+        } else {
+            externalApps.shownOnExternalTab(hiddenExternalApps, includeHidden = true)
+                .filter { it.matchesSearch(availableSearch) }
+        }
     }
-    val searchedExternalApps = remember(gridExternalApps, externalSearch) {
-        gridExternalApps.filter { it.matchesSearch(externalSearch) }
+    val searchedExternalApps = remember(externalApps, hiddenExternalApps, gridExternalApps, externalSearch) {
+        if (externalSearch.isEmpty()) {
+            gridExternalApps
+        } else {
+            externalApps.shownOnExternalTab(hiddenExternalApps, includeHidden = true)
+                .filter { it.matchesSearch(externalSearch) }
+        }
     }
     val searchedExternalUpdates = remember(externalUpdates, updatesSearch) {
         externalUpdates.filter { it.matchesSearch(updatesSearch) }

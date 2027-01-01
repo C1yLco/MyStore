@@ -46,7 +46,6 @@ fun TvExternalAccountDetailScreen(
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
-    val hiddenApps by viewModel.hidden.collectAsStateWithLifecycle()
     val installedKeys by viewModel.installedKeys.collectAsStateWithLifecycle()
 
     BackHandler { onBackClick() }
@@ -60,8 +59,8 @@ fun TvExternalAccountDetailScreen(
         return
     }
 
-    val accountApps = remember(apps, accountKey, hiddenApps) {
-        apps.filter { it.accountKey == accountKey && it.key !in hiddenApps }
+    val accountApps = remember(apps, accountKey) {
+        apps.filter { it.accountKey == accountKey }
             .sortedBy { it.label.trim().lowercase() }
     }
     val contentFocus = remember { FocusRequester() }
