@@ -192,6 +192,7 @@ import com.looker.droidify.work.SyncWorker
 import com.looker.droidify.work.BatchUpdateProgress
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** During a predictive preview only the visible page needs its grid and images. */
 internal fun shouldBuildHomePage(page: Int, current: Int, resumed: Boolean, scrolling: Boolean): Boolean =
