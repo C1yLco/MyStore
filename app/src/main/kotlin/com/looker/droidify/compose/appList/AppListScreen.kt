@@ -946,7 +946,7 @@ fun AppListScreen(
                 isOffline && pageCatalogEmpty -> CatalogOfflineState(modifier = Modifier.padding(pagePadding))
                 if (isTelevision) !catalogReady && tab != AppTab.EXTERNAL else (isSyncing || isSyncScheduled) && pageCatalogEmpty ->
                     RepoFetchingState(modifier = Modifier.padding(pagePadding))
-                else -> {
+                else ->
             val gridState = gridStateOf(tab)
             val inFront = page == pagerState.currentPage
             val buildStage = rememberBuildStage(gridState)
@@ -1581,7 +1581,6 @@ fun AppListScreen(
             }
             }
         }
-            }
         if (showDownloads) {
             DownloadedApksDialog(
                 onInstall = viewModel::installDownloadedApk,
