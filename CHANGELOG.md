@@ -1,6 +1,13 @@
 # 📋 Changelog
 
-## 🚀 v1.0.10-beta.11 (Unreleased)
+## 🚀 v1.0.11-beta.12 (Unreleased)
+
+### ✨ Added
+- **The first launch shows how far it has come**, as a percentage in its spinner, on phone and TV.
+
+### 🔄 Changed
+- **A steadier sync percentage**: each repository counts for its size, and the figure keeps moving while the apps are read and saved, not only while downloading.
+- **Progress stays readable with the system's animations turned off**: bars and rings fill up, and short waits show three dots, instead of a frozen line or circle.
 
 ### ✨ Added
 - **A QR code to receive another device's data, or to pair with it, on Android TV**: the "Receive data" and "Paired devices" screens show one beside the code. Scanning it (with Omnify's scanner or the phone's camera) opens "Send my data" with the code already typed, or starts the pairing at once, so there is nothing to type with the remote. The code is still there for a device that cannot scan.

@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looker.droidify.R
 import com.looker.droidify.compose.components.AccentAlertDialog
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.rememberTvTyping
 import com.looker.droidify.compose.components.tvTypeOnOk
 import com.looker.droidify.compose.settings.components.BackupCategoryChecklist
@@ -46,6 +46,7 @@ import com.looker.droidify.compose.components.QrCode
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.transfer.TransferFailure
 import com.looker.droidify.transfer.sendDataLink
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 /**
  * Receiving: this device shows a code and holds it there until the sending device types it, then
@@ -312,7 +313,7 @@ fun DeviceTransferSendDialog(
 @Composable
 internal fun WorkingRow(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        SpinnerOrDots(Modifier.size(18.dp)) { CircularWavyProgressIndicator(it) }
         Spacer(Modifier.size(12.dp))
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }

@@ -22,13 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,6 +56,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looker.droidify.R
 import com.looker.droidify.compose.components.OnRequest
+import com.looker.droidify.compose.components.BarOrDots
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.TvInitialFocus
 import com.looker.droidify.compose.components.rememberTvEnterContent
 import com.looker.droidify.compose.components.TvOverscan
@@ -90,6 +90,9 @@ import com.looker.droidify.external.SourceDraft
 import com.looker.droidify.model.TestRepository
 import com.looker.droidify.utility.common.extension.hasFilePicker
 import kotlinx.coroutines.delay
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import com.looker.droidify.compose.components.LoadingBar
 
 /**
  * The Android TV source-management screen: F-Droid repositories and external sources / accounts, laid
@@ -695,13 +698,13 @@ private fun TvRepoRow(
         progress = if (isSyncing) {
             {
                 // Its own layer, so its every frame doesn't draw again what it sits in (see LoadingBar).
-                LinearProgressIndicator(
+                BarOrDots(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .padding(top = 2.dp, bottom = 8.dp)
                         .graphicsLayer(),
-                )
+                ) { LinearWavyProgressIndicator(it) }
             }
         } else {
             null
@@ -811,7 +814,7 @@ private fun TvAccountRow(
             val isFirstScan = account.enabled && appCount == 0 && account.lastScan == 0L
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isFirstScan || isScanning) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(12.dp).graphicsLayer())
+                    SpinnerOrDots(Modifier.size(12.dp).graphicsLayer()) { CircularWavyProgressIndicator(it) }
                     Spacer(Modifier.size(6.dp))
                 }
                 val status = when {

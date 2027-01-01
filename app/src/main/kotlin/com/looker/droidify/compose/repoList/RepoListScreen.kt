@@ -50,7 +50,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -104,14 +103,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.looker.droidify.R
+import com.looker.droidify.compose.components.OnRequest
 import com.looker.droidify.compose.components.AccentAlertDialog
 import com.looker.droidify.compose.components.AccentTabs
 import com.looker.droidify.compose.components.BackButton
+import com.looker.droidify.compose.components.BarOrDots
 import com.looker.droidify.compose.components.FloatingAppCardsBackground
 import com.looker.droidify.compose.components.HeaderBadge
 import com.looker.droidify.compose.components.HeaderTitleOrSync
 import com.looker.droidify.compose.components.LazySectionCardScope
-import com.looker.droidify.compose.components.OnRequest
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.accentDialogBackground
 import com.looker.droidify.compose.components.lazySectionCard
 import com.looker.droidify.compose.components.rememberCollapsibleHeader
@@ -154,6 +155,9 @@ import com.looker.droidify.compose.theme.accentTopAppBarColors
 import com.looker.droidify.compose.shortcuts.canScanQrCodes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import com.looker.droidify.compose.components.LoadingBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -962,13 +966,13 @@ private fun RepoItem(
         // banner, so enabling several repos in quick succession shows each one's own status.
         if (isSyncing) {
             // Its own layer, so its every frame doesn't draw again what it sits in (see LoadingBar).
-            LinearProgressIndicator(
+            BarOrDots(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = 12.dp)
                     .graphicsLayer(),
-            )
+            ) { LinearWavyProgressIndicator(it) }
         }
     }
 }
@@ -1239,7 +1243,7 @@ private fun ExternalAccountItem(
                 val isFirstScan = account.enabled && appCount == 0 && account.lastScan == 0L
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isFirstScan || isScanning) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(12.dp).graphicsLayer())
+                        SpinnerOrDots(Modifier.size(12.dp).graphicsLayer()) { CircularWavyProgressIndicator(it) }
                         Spacer(modifier = Modifier.size(6.dp))
                     }
                     val status = when {
@@ -1585,7 +1589,7 @@ internal fun AddExternalSourceDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SpinnerOrDots { CircularWavyProgressIndicator(it) }
                     Text(
                         text = stringResource(R.string.external_adding),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1768,7 +1772,7 @@ internal fun AddExternalAccountDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SpinnerOrDots { CircularWavyProgressIndicator(it) }
                     Text(
                         text = stringResource(R.string.external_account_adding),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1944,7 +1948,7 @@ private fun IconPickerSection(
 ) {
     when {
         candidates == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            SpinnerOrDots(Modifier.size(18.dp)) { CircularProgressIndicator(it, strokeWidth = 2.dp) }
             Spacer(Modifier.size(8.dp))
             Text(
                 text = stringResource(R.string.external_icon_searching),

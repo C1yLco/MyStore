@@ -33,12 +33,12 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -77,6 +77,7 @@ import com.looker.droidify.compose.components.rememberBuildStage
 import com.looker.droidify.compose.components.AccentAlertDialog
 import com.looker.droidify.compose.components.AccentTabs
 import com.looker.droidify.compose.components.DescriptionTranslation
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.TranslateAction
 import com.looker.droidify.compose.components.TabPager
 import com.looker.droidify.compose.components.rememberTabPages
@@ -116,6 +117,7 @@ import com.looker.droidify.utility.text.toAnnotatedString
 import com.looker.droidify.utility.text.accentLinkStyle
 import kotlinx.coroutines.delay
 import java.util.*
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -574,7 +576,7 @@ private fun RepoAppsContent(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator()
+                SpinnerOrDots { CircularWavyProgressIndicator(it) }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.syncing),
@@ -674,7 +676,7 @@ internal fun InstallAllButton(
     }
     val content: @Composable RowScope.() -> Unit = {
         if (isInstalling) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            SpinnerOrDots(Modifier.size(20.dp), LocalContentColor.current) { CircularWavyProgressIndicator(it) }
         } else {
             Icon(imageVector = Icons.Filled.Download, contentDescription = null)
         }

@@ -70,6 +70,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +88,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -137,6 +139,10 @@ import com.looker.droidify.compose.components.AccentIconPillTab
 import com.looker.droidify.compose.components.AccentPillTabRow
 import com.looker.droidify.compose.components.TabPager
 import com.looker.droidify.compose.components.rememberBuildStage
+import com.looker.droidify.compose.components.FirstSyncProgress
+import com.looker.droidify.compose.components.NoWave
+import com.looker.droidify.compose.components.SpinnerOrDots
+import com.looker.droidify.compose.components.animationsEnabled
 import com.looker.droidify.compose.components.rememberTabPages
 import com.looker.droidify.compose.components.accentFill
 import com.looker.droidify.compose.components.rememberTvTyping
@@ -946,7 +952,7 @@ fun AppListScreen(
                     NoSourcesState(onOpenRepositories = onNavigateToRepos, modifier = Modifier.padding(pagePadding))
                 isOffline && pageCatalogEmpty -> CatalogOfflineState(modifier = Modifier.padding(pagePadding))
                 if (isTelevision) !catalogReady && tab != AppTab.EXTERNAL else (isSyncing || isSyncScheduled) && pageCatalogEmpty ->
-                    RepoFetchingState(modifier = Modifier.padding(pagePadding))
+                    RepoFetchingState(syncFraction, modifier = Modifier.padding(pagePadding))
                 else -> {
             // [overHome]: the flat list the Explore tab shows over its home, rather than the tab's own grid.
             val gridState = gridStateOf(tab)
@@ -1261,7 +1267,7 @@ fun AppListScreen(
                                 .padding(vertical = 48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator()
+                            SpinnerOrDots { CircularWavyProgressIndicator(it) }
                         }
                     }
                 }
@@ -1374,7 +1380,7 @@ fun AppListScreen(
                                     .padding(vertical = 48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator()
+                                SpinnerOrDots { CircularWavyProgressIndicator(it) }
                             }
                         }
                     }
@@ -1794,12 +1800,12 @@ private fun OmnifyLogoBadge() {
 
 /**
  * Full-screen state shown on first launch while the catalogue is being fetched — mirrors F-Droid: a
- * centred label above the Material 3 loading indicator (themed with the app's accent),
- * instead of an empty grid.
+ * centred label above the Material 3 expressive wavy loading indicator (themed with the app's accent) and
+ * how far it has come, instead of an empty grid.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RepoFetchingState(modifier: Modifier = Modifier) {
+private fun RepoFetchingState(syncFraction: Float?, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -1823,11 +1829,7 @@ private fun RepoFetchingState(modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        CircularProgressIndicator(
-            modifier = Modifier.size(64.dp),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
+        FirstSyncProgress(syncFraction, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
     }
 }
 
@@ -1967,19 +1969,18 @@ internal fun UpdateAllButton(
             // run; indeterminate otherwise, which is what it always was.
             val trackColor = onAccent.copy(alpha = PROGRESS_TRACK_ALPHA)
             if (progress != null) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = { progress.overallFraction },
                     color = onAccent,
                     trackColor = trackColor,
                     // Its own layer, so its every frame doesn't draw the button again (see LoadingBar).
                     modifier = Modifier.size(20.dp).graphicsLayer(),
+                    amplitude = if (animationsEnabled()) WavyProgressIndicatorDefaults.indicatorAmplitude else NoWave,
                 )
             } else {
-                CircularProgressIndicator(
-                    color = onAccent,
-                    trackColor = trackColor,
-                    modifier = Modifier.size(20.dp).graphicsLayer(),
-                )
+                SpinnerOrDots(Modifier.size(20.dp).graphicsLayer(), onAccent) {
+                    CircularWavyProgressIndicator(color = onAccent, trackColor = trackColor, modifier = it)
+                }
             }
         } else {
             Icon(imageVector = Icons.Filled.Download, contentDescription = null)

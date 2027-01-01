@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +43,7 @@ import com.looker.droidify.compose.components.AccentNavigationBarOverlay
 import com.looker.droidify.compose.components.BackButton
 import com.looker.droidify.compose.components.DialogSystemBarIcons
 import com.looker.droidify.compose.components.FullScreenDialogProperties
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.components.tvPageScroll
 import com.looker.droidify.compose.components.aroundScroll
@@ -51,6 +51,7 @@ import com.looker.droidify.compose.theme.AccentBarHeight
 import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import kotlinx.coroutines.delay
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 /**
  * A full-screen in-app page that renders [html] in a [ReadmeWebView] — the shared scaffolding behind the
@@ -215,7 +216,7 @@ fun WebViewDialog(
                             modifier = Modifier.padding(contentPadding).fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                            SpinnerOrDots(Modifier.size(36.dp)) { CircularWavyProgressIndicator(it) }
                         }
                     }
                 }

@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.looker.droidify.R
 import com.looker.droidify.compose.appList.CatalogAppTile
 import com.looker.droidify.compose.components.FingerprintCard
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.TvInitialFocus
 import com.looker.droidify.compose.components.tvFocusFill
 import com.looker.droidify.compose.components.tvReadable
@@ -64,6 +64,7 @@ import com.looker.droidify.compose.repoList.defaultRepoIcon
 import com.looker.droidify.compose.repoList.defaultRepoIconRes
 import com.looker.droidify.utility.text.toAnnotatedString
 import com.looker.droidify.utility.text.accentLinkStyle
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 /**
  * The Android TV repository detail screen — the same [RepoDetailViewModel] as the phone screen, laid out
@@ -274,7 +275,7 @@ private fun TvRepoAppsMessage(loading: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            SpinnerOrDots { CircularWavyProgressIndicator(it, color = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.height(12.dp))
         }
         Text(
