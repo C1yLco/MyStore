@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.util.Consumer
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.google.android.material.color.DynamicColors
@@ -32,6 +34,8 @@ import com.looker.droidify.compose.appDetail.navigation.navigateToAppDetail
 import com.looker.droidify.compose.appList.AppTab
 import com.looker.droidify.compose.appList.PendingAppListTab
 import com.looker.droidify.compose.appList.navigation.AppList
+import com.looker.droidify.compose.appList.navigation.HomeActions
+import com.looker.droidify.compose.appList.navigation.HomeLayer
 import com.looker.droidify.compose.appList.navigation.appList
 import com.looker.droidify.compose.appList.navigation.navigateToAppList
 import com.looker.droidify.compose.easterEgg.navigation.easterEgg
@@ -934,6 +938,24 @@ class MainComposeActivity : ComponentActivity() {
                 backgroundStyle = themeState.backgroundStyle,
             ) {
                 val navController = rememberNavController()
+                val homeActions = remember(navController) {
+                    HomeActions(
+                        onAppClick = { packageName ->
+                            if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("App list: app page asked for")
+                            navController.navigateToAppDetail(packageName)
+                        },
+                        onExternalAppClick = { appKey ->
+                            if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("App list: source page asked for")
+                            navController.navigateToExternalAppDetail(appKey)
+                        },
+                        onDeviceAppClick = { packageName -> navController.navigateToDeviceAppDetail(packageName) },
+                        onNavigateToRepos = { navController.navigateToRepoList() },
+                        onNavigateToSettings = { navController.navigateToSettings() },
+                        onNavigateToExploreCarousels = { navController.navigateToExploreCarousels() },
+                        onScanQr = { navController.navigateToQrScan() },
+                        onFixGithubToken = { navController.navigateToSettings(highlightGithubToken = true) },
+                    )
+                }
                 // Handle the launching deeplink, then any that arrive while we're running.
                 LaunchedEffect(navController) {
                     trailUpdatesNav { "onCreate/recomposition path" }
@@ -961,6 +983,7 @@ class MainComposeActivity : ComponentActivity() {
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { innerPadding ->
                     val isTelevision = LocalIsTelevision.current
+                    if (!isTelevision) HomeLayer(navController, homeActions)
                     NavHost(
                         modifier = Modifier.padding(innerPadding),
                         navController = navController,
@@ -971,11 +994,12 @@ class MainComposeActivity : ComponentActivity() {
                         // back, the one left (NavHost lays a popped screen on top) out over the one
                         // returned to. It looks the same as both fading, without the dip to the window's
                         // own colour halfway, and spares drawing the screen underneath through a layer of
-                        // its own for every frame of the fade. TV screens are see-through, their
-                        // background lying under the NavHost, so both still fade there.
+                        // its own for every frame of the fade. A phone's home lies under the NavHost (see
+                        // HomeLayer), so what gives way to it always fades out. TV screens are see-through,
+                        // their background lying under the NavHost, so both still fade there.
                         enterTransition = { fadeIn(ScreenEnter) },
                         exitTransition = {
-                            if (isTelevision) {
+                            if (isTelevision || targetState.destination.hasRoute<AppList>()) {
                                 fadeOut(ScreenExit)
                             } else {
                                 ExitTransition.KeepUntilTransitionsFinished
@@ -995,24 +1019,7 @@ class MainComposeActivity : ComponentActivity() {
                             }
                         })
 
-                        appList(
-                            onAppClick = { packageName ->
-                                if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("App list: app page asked for")
-                                navController.navigateToAppDetail(packageName)
-                            },
-                            onExternalAppClick = { appKey ->
-                                if (BuildConfig.DIAGNOSTICS) DiagnosticLog.log("App list: source page asked for")
-                                navController.navigateToExternalAppDetail(appKey)
-                            },
-                            onDeviceAppClick = { packageName -> navController.navigateToDeviceAppDetail(packageName) },
-                            onNavigateToRepos = { navController.navigateToRepoList() },
-                            onNavigateToSettings = { navController.navigateToSettings() },
-                            onNavigateToExploreCarousels = { navController.navigateToExploreCarousels() },
-                            onScanQr = { navController.navigateToQrScan() },
-                            onFixGithubToken = {
-                                navController.navigateToSettings(highlightGithubToken = true)
-                            },
-                        )
+                        appList(homeActions)
 
                         repoList(
                             onRepoClick = { repoId -> navController.navigateToRepoDetail(repoId) },
