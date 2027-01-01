@@ -334,7 +334,7 @@ fun AppListScreen(
     }
     // Switching tab or opening search must reveal the collapsed header again — otherwise a short
     // tab (e.g. a near-empty Installed list) could leave it stuck hidden with no room to scroll up.
-    header.RevealOnChange(selectedTab, searchExpanded, openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching })
+    header.RevealOnChange(selectedTab, searchExpanded, openedSection ?: "search-results".takeIf { exploreSearching })
     // An intent asking for a particular tab (the "updates available" notification), read once and
     // cleared. Goes through selectTab exactly as tapping that tab does, so it lands in the same state.
     val requestedTab by PendingAppListTab.pending.collectAsStateWithLifecycle()
@@ -1590,7 +1590,6 @@ fun AppListScreen(
             }
             }
             }
-        }
         if (showDownloads) {
             DownloadedApksDialog(
                 onInstall = viewModel::installDownloadedApk,
