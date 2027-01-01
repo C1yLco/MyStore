@@ -11,7 +11,7 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UpdateQueueTest {
-    private fun step(key: String) = UpdateStep(key, key == "store") {}
+    private fun step(key: String) = UpdateStep(key, key == "store") { null }
 
     @Test
     fun `batch respects the selected number of slots`() = runTest {
@@ -26,6 +26,7 @@ class UpdateQueueTest {
                     peak = maxOf(peak, active)
                     kotlinx.coroutines.delay(1)
                     active--
+                    null
                 },
             )
             assertEquals(limit, peak)
@@ -43,7 +44,7 @@ class UpdateQueueTest {
                 initial = listOf(step("store"), step("a")), parallelism = 2,
                 syncing = scanning, pending = pending,
                 snapshot = { listOf(step("a"), step("b"), step("c")) },
-                allowed = { true }, grow = { total += it }, execute = { done.add(it.key) },
+                allowed = { true }, grow = { total += it }, execute = { done.add(it.key); null },
             )
         }
         runCurrent()
@@ -63,7 +64,7 @@ class UpdateQueueTest {
         runUpdateQueue(
             initial = listOf(step("a")), parallelism = 1, syncing = null,
             pending = flow { error("unexpected collection") }, snapshot = { error("unexpected snapshot") },
-            allowed = { true }, grow = {}, execute = { done.add(it.key) },
+            allowed = { true }, grow = {}, execute = { done.add(it.key); null },
         )
         assertEquals(listOf("a"), done)
     }
