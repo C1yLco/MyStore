@@ -271,10 +271,6 @@ fun AppListScreen(
     val externalSearch by viewModel.activeSearch(AppTab.EXTERNAL).collectAsStateWithLifecycle()
     // One grid per tab, each keeping its own scroll position across swipes.
     val exploreGridState = rememberLazyGridState()
-    // Each flat list opens at its top, whatever the last one was scrolled to.
-    val exploreListState = key(openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching }) {
-        rememberLazyGridState()
-    }
     val installedGridState = rememberLazyGridState()
     val updatesGridState = rememberLazyGridState()
     val externalGridState = rememberLazyGridState()
@@ -308,6 +304,11 @@ fun AppListScreen(
     // A curated carousel's "see all" opens it as its own page (a flat list of the whole section);
     // null means we're on the Discover home. Categories, by contrast, expand inline in the accordion.
     val sectionView = openedSection != null
+
+    // Each flat list opens at its top, whatever the last one was scrolled to.
+    val exploreListState = key(openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching }) {
+        rememberLazyGridState()
+    }
     // Collapse the in-header search on system back (folds it back into the magnifier).
     BackHandler(enabled = searchExpanded) { search.toggle() }
     // System back leaves a carousel "see all" page and returns to the Discover home.
