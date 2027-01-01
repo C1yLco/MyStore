@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 private val RingStroke = 4.dp
 private const val SpinMillis = 1600
@@ -33,7 +34,27 @@ private const val SweepMillis = 800
 private const val MinSweep = 0.15f
 private const val MaxSweep = 0.65f
 
-/** Follow the icon contour clockwise, starting at the top centre. */
+private const val FlatEdge = 0.1f
+private const val LIT_ARC = 0.8f
+
+/** Share of the progress at each end over which the wave flattens, so a full ring closes cleanly. */
+private const val FlatEdge = 0.1f
+
+/** How much of its third of the ring the lit part covers. */
+private const val LIT_ARC = 0.8f
+
+/**
+ * The wavy progress ring of [androidx.compose.material3.CircularWavyProgressIndicator], but drawn along
+ * a rounded rectangle instead of a circle, so it can run all the way around a square-ish app icon.
+ * A [cornerSize] of 50 % gives back a plain circle.
+ *
+ * The outline runs just outside the space it is given, far enough out (half the stroke plus the wave's
+ * amplitude) that neither the stroke nor the inner crests of the wave cover the box: it hugs an icon's
+ * border from the outside, with its corners kept concentric to the icon's. [progress] null means an indeterminate ring (an arc that spins and breathes),
+ * otherwise the ring fills clockwise from the top. The track is a plain neutral outline, like the
+ * other wavy indicators of the app. Where animations are off, the wave goes flat and the indeterminate
+ * ring lights up a third at a time.
+ */
 @Composable
 fun OutlineProgressIndicator(
     cornerSize: CornerSize,
@@ -58,6 +79,8 @@ fun OutlineProgressIndicator(
         ),
         label = "sweep",
     )
+    val animated = animationsEnabled()
+    val lit = if (animated) null else rememberLitStep()
     // Everything but the animated values is worked out once per size, not on every frame.
     Spacer(
         modifier = modifier
@@ -74,12 +97,22 @@ fun OutlineProgressIndicator(
                     drawPath(outline, trackColor, style = stroke)
                     val length = measure.length
                     val fraction = progress?.invoke()?.coerceIn(0f, 1f)
-                    val start = if (fraction == null) spin * length else 0f
-                    val end = start + (fraction ?: sweep) * length
+                    val from: Float
+                    val to: Float
+                    if (fraction == null && lit != null) {
+                        from = lit.value * measure.length / LIT_STEPS
+                        to = from + LIT_ARC * measure.length / LIT_STEPS
+                    } else if (fraction == null) {
+                        from = spin * measure.length
+                        to = from + sweep * measure.length
+                    } else {
+                        from = 0f
+                        to = fraction * measure.length
+                    }
                     segment.rewind()
-                    measure.getSegment(start, minOf(end, length), segment, true)
-                    if (end > length) {
-                        measure.getSegment(0f, end - length, segment, false)
+                    measure.getSegment(from, minOf(to, measure.length), segment, true)
+                    if (to > measure.length) {
+                        measure.getSegment(0f, to - measure.length, segment, false)
                     }
                     drawPath(segment, color, style = stroke)
                 }

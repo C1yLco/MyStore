@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.looker.droidify.R
 import com.looker.droidify.compose.components.HeroStatItem
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.components.accentFill
 import com.looker.droidify.compose.components.SectionHeading
 import com.looker.droidify.compose.components.premiumCardBorder
@@ -379,10 +380,24 @@ private fun refreshAngle(isChecking: Boolean): State<Float>? = if (isChecking) {
     null
 }
 
+/** The refresh arrows, turning while a check runs. */
+@Composable
+private fun RefreshIcon(isChecking: Boolean, contentDescription: String?) {
+    val arrows: @Composable (Modifier) -> Unit = { modifier ->
+        val angle = refreshAngle(isChecking)
+        Icon(
+            painter = painterResource(R.drawable.ic_sync),
+            contentDescription = contentDescription,
+            modifier = modifier.graphicsLayer { rotationZ = angle?.value ?: 0f },
+        )
+    }
+    val size = Modifier.size(22.dp)
+    if (isChecking) SpinnerOrDots(size, LocalContentColor.current, arrows) else arrows(size)
+}
+
 /** Checks for updates now, its arrows turning while a check runs. */
 @Composable
 private fun RefreshButton(isChecking: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val angle = refreshAngle(isChecking)
     // Brighter while focused, so the D-pad landing on it shows on the accent.
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -400,13 +415,7 @@ private fun RefreshButton(isChecking: Boolean, onClick: () -> Unit, modifier: Mo
         interactionSource = interaction,
         modifier = modifier.size(48.dp).tvFocusScale(),
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_sync),
-            contentDescription = stringResource(R.string.up_to_date_check_now),
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { rotationZ = angle?.value ?: 0f },
-        )
+        RefreshIcon(isChecking, contentDescription = stringResource(R.string.up_to_date_check_now))
     }
 }
 
@@ -414,10 +423,8 @@ private fun RefreshButton(isChecking: Boolean, onClick: () -> Unit, modifier: Mo
  *  worded. */
 @Composable
 private fun TvCheckNowButton(isChecking: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val angle = refreshAngle(isChecking)
-    val original = LocalUiStyle.current == UiStyle.DEFAULT
-    val container = if (original) LocalContentColor.current else MaterialTheme.colorScheme.primary
-    val content = if (original) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
+    val container = LocalContentColor.current
+    val content = MaterialTheme.colorScheme.primary
     // Never disabled while a check runs, only deaf to presses: a disabled button can't hold the focus, which
     // went back to the sidebar the moment it was pressed.
     Button(
@@ -426,13 +433,7 @@ private fun TvCheckNowButton(isChecking: Boolean, onClick: () -> Unit, modifier:
         // Rests a little smaller and grows back to the card's width on focus: grown past it, it spilled out.
         modifier = modifier.fillMaxWidth().height(56.dp).tvActionFocusScale(fillWidth = true, debugLabel = "tv-check-now"),
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_sync),
-            contentDescription = null,
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { rotationZ = angle?.value ?: 0f },
-        )
+        RefreshIcon(isChecking, contentDescription = null)
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.up_to_date_check_now),

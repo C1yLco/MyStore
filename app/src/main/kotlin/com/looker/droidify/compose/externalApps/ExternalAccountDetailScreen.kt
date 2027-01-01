@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.looker.droidify.R
 import com.looker.droidify.compose.components.rememberBuildStage
+import com.looker.droidify.compose.components.SpinnerOrDots
 import com.looker.droidify.compose.repoDetail.InfoAndAppsTabs
 import com.looker.droidify.compose.repoDetail.SourceInfoTab
 import com.looker.droidify.compose.components.BackButton
@@ -60,6 +60,7 @@ import com.looker.droidify.compose.theme.LocalIsTelevision
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import com.looker.droidify.external.ExternalAccount
 import com.looker.droidify.external.ExternalApp
+import androidx.compose.material3.CircularWavyProgressIndicator
 
 /**
  * Detail screen for a whole-account external source, mirroring the F-Droid [RepoDetailScreen]: an Info
@@ -273,7 +274,7 @@ private fun AccountAppsTab(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator()
+                SpinnerOrDots { CircularWavyProgressIndicator(it) }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.syncing),

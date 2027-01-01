@@ -18,7 +18,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import android.os.SystemClock
-import androidx.compose.foundation.layout.Column
 import com.looker.droidify.sync.SyncProgress
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,9 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,7 +91,6 @@ import kotlinx.coroutines.delay
  * action buttons on a phone-width bar, unlike the old full-width strip that had room to spare. Spoken
  * to accessibility services only.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HeaderTitleOrSync(
     syncing: Boolean,
@@ -178,24 +174,17 @@ fun HeaderTitleOrSync(
                     // block above), so it reaches to (almost) the action buttons on any screen size
                     // instead of a fixed dp guess that undershoots a wide bar and risks overflowing a
                     // narrow one.
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val bar = Modifier.weight(1f).graphicsLayer().semantics { contentDescription = syncingLabel }
-                            val tint = LocalOnAccentBarColor.current
-                            if (syncFraction == null) {
-                                LinearProgressIndicator(modifier = bar, color = tint, trackColor = tint.copy(alpha = 0.24f))
-                            } else {
-                                LinearProgressIndicator(
-                                    progress = { syncFraction },
-                                    modifier = bar,
-                                    color = tint,
-                                    trackColor = tint.copy(alpha = 0.24f),
-                                )
-                            }
-                            if (syncFraction != null) {
-                                Spacer(Modifier.width(8.dp))
-                                SyncPercent(fraction = syncFraction, color = LocalOnAccentBarColor.current)
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SyncBar(
+                            fraction = syncFraction,
+                            color = LocalOnAccentBarColor.current,
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { contentDescription = syncingLabel },
+                        )
+                        if (syncFraction != null) {
+                            Spacer(Modifier.width(8.dp))
+                            SyncPercent(fraction = syncFraction, color = LocalOnAccentBarColor.current)
                         }
                         if (activeSource != null) SourceElapsed(activeSource)
                     }
