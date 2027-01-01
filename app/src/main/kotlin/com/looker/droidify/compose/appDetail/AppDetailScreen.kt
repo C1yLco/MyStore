@@ -219,6 +219,7 @@ import com.looker.droidify.utility.text.accentLinkStyle
 import com.looker.droidify.compose.theme.AccentBarHeight
 import com.looker.droidify.compose.theme.accentTopAppBarColors
 import com.looker.droidify.compose.theme.ScopedAccentColor
+import com.looker.droidify.compose.theme.rememberScreenAppeared
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1483,7 +1484,8 @@ private fun AppDetailBody(
         )
     }
 
-    if (belowTheFold < 3) return
+    // The heaviest section, at the very end of the page: not while the page is still fading in.
+    if (belowTheFold < 3 || !rememberScreenAppeared()) return
 
     if (showSidebarSections) {
         Spacer(modifier = Modifier.height(16.dp))
