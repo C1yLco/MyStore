@@ -212,3 +212,15 @@ internal val SettingsIndexGroups = listOf(
     R.string.store_interface to listOf(SettingsSection.PERSONALIZATION, SettingsSection.TRANSLATION, SettingsSection.CUSTOM_BUTTONS),
     R.string.store_data to listOf(SettingsSection.IMPORT_EXPORT, SettingsSection.DEBUG, SettingsSection.AUTHOR, SettingsSection.CREDITS),
 )
+
+internal val SettingsSection.tint: Color get() = when (this) {
+    SettingsSection.UPDATES, SettingsSection.PROXY -> Color(0xFF1674DD)
+    SettingsSection.SYNC -> Color(0xFF138454)
+    SettingsSection.INSTALL -> Color(0xFFE27A0C)
+    SettingsSection.EXTERNAL_SOURCES -> Color(0xFF383841)
+    SettingsSection.PERSONALIZATION -> Color(0xFF8056DB)
+    SettingsSection.TRANSLATION -> Color(0xFF008990)
+    SettingsSection.CUSTOM_BUTTONS -> Color(0xFFDD405E)
+    else -> Color(0xFF697482)
+}
+
