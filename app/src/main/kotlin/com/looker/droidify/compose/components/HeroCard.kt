@@ -80,12 +80,13 @@ fun HeroCard(
     tagline: String? = null,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
-    // Android's own "App info" page (uninstall, clear cache/data, permissions, battery, notifications).
-    // Overlaid top-start, mirroring the favourite heart at top-end, so it no longer competes for space
-    // with the primary action buttons below (where a long localised label, e.g. French "Mettre à jour",
-    // could otherwise get squeezed and truncated). Only shown once there's somewhere for it to go
-    // (an installed app); null hides it entirely.
+    // Usually Android's own "App info" page (uninstall, clear cache/data, permissions, battery,
+    // notifications), or source settings on an external source's detail page. Overlaid top-start,
+    // mirroring the favourite heart at top-end, so it no longer competes for space with the primary
+    // action buttons below. Null hides it entirely.
     onManageClick: (() -> Unit)? = null,
+    // Overrides the gear's accessibility label when the gear opens source settings rather than Android's app info.
+    manageContentDescription: String? = null,
     // Which install source this app is recorded with: Google Play (true) or Omnify (false), as picked in
     // Settings and overridden per app. Shown as a row under the action buttons, written out in words.
     // null hides it, since the choice only exists while Google Play is the default install source.
@@ -203,7 +204,7 @@ fun HeroCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.manage),
+                        contentDescription = manageContentDescription ?: stringResource(R.string.manage),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
                     )
