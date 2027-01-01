@@ -20,6 +20,7 @@ import com.looker.droidify.compose.appDetail.pushCapabilityIsVestigial
 import com.looker.droidify.compose.components.DescriptionTranslation
 import com.looker.droidify.compose.components.PageTranslation
 import com.looker.droidify.compose.components.SupportedLanguages
+import com.looker.droidify.compose.components.languageNames
 import com.looker.droidify.data.AppRepository
 import com.looker.droidify.data.RepoRepository
 import com.looker.droidify.data.model.PackageName
@@ -948,8 +949,12 @@ class ExternalAppsViewModel @Inject constructor(
                 }
             }
             if (!languages.isNullOrEmpty()) {
-                _supportedLanguages.value =
-                    SupportedLanguages(languages, reliable = true, sourceCrossChecked = sourceCrossChecked)
+                _supportedLanguages.value = SupportedLanguages(
+                    codes = languages,
+                    reliable = true,
+                    sourceCrossChecked = sourceCrossChecked,
+                    names = withContext(Dispatchers.Default) { languageNames(languages) },
+                )
             }
         }
     }
