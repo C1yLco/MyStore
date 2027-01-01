@@ -81,7 +81,6 @@ fun ExternalAccountDetailScreen(
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
-    val hiddenApps by viewModel.hidden.collectAsStateWithLifecycle()
     val homeTabsStyle by viewModel.homeTabsStyle.collectAsStateWithLifecycle()
     val pageSwiping by viewModel.pageSwiping.collectAsStateWithLifecycle()
     val translationEnabled by viewModel.translationEnabled.collectAsStateWithLifecycle()
@@ -95,8 +94,9 @@ fun ExternalAccountDetailScreen(
     val account = accounts.firstOrNull { it.key == accountKey }
     val description = account?.displayDescription.orEmpty()
     LaunchedEffect(accountKey, description) { viewModel.openAccountDescription(accountKey, description) }
-    val accountApps = remember(apps, accountKey, hiddenApps) {
-        apps.filter { it.accountKey == accountKey && it.key !in hiddenApps }
+    val accountApps = remember(apps, accountKey) {
+        // Opening a source's own page is an explicit browse: hidden apps of that source stay listed.
+        apps.filter { it.accountKey == accountKey }
             .sortedBy { it.label.trim().lowercase() }
     }
     // Saved, so that coming back from an app opened from the Apps tab lands on that tab again.

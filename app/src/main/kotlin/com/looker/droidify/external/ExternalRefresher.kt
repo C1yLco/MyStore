@@ -10,6 +10,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.looker.droidify.BuildConfig
 import com.looker.droidify.datastore.SettingsRepository
+import com.looker.droidify.datastore.get
 import com.looker.droidify.network.Downloader
 import com.looker.droidify.sync.SyncProgress
 import com.looker.droidify.utility.apk.ApkBinaryManifest
@@ -20,6 +21,7 @@ import com.looker.droidify.utility.common.extension.archiveApplicationInfo
 import com.looker.droidify.utility.common.extension.installedSignerHash
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -90,7 +92,8 @@ class ExternalRefresher @Inject constructor(
             if (force) externalApi.expireFreshCache()
             val pending = tracked.filter(::iconStillToFind).map { it.key }
             ExternalIconCache.markPending(pending)
-            val enabled = tracked.filter { it.enabled }
+            val hiddenKeys = settingsRepository.get { hiddenApps }.first()
+            val enabled = tracked.filter { it.enabled && it.key !in hiddenKeys }
             syncProgress.startSources(enabled.size + tracked.size + accounts.size)
             try {
                 // Persist releases before doing optional range reads and icon work. Keep variants
@@ -139,8 +142,11 @@ class ExternalRefresher @Inject constructor(
      * [refresh] explains. With none, a refresh is just the one-time housekeeping on sources nobody has
      * switched on, which is no synchronisation worth showing a progress bar for.
      */
-    suspend fun hasSourcesToCheck(): Boolean =
-        repository.getApps().any { it.enabled } || repository.getAccounts().any { it.enabled }
+    suspend fun hasSourcesToCheck(): Boolean {
+        val hiddenKeys = settingsRepository.get { hiddenApps }.first()
+        return repository.getApps().any { it.enabled && it.key !in hiddenKeys } ||
+            repository.getAccounts().any { it.enabled }
+    }
 
     internal suspend fun refreshOne(tracked: ExternalApp) {
         if (tracked.enabled) refreshRelease(tracked)

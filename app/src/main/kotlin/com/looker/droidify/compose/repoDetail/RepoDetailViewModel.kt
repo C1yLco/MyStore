@@ -13,7 +13,6 @@ import com.looker.droidify.data.AppRepository
 import com.looker.droidify.data.InstalledIdentityRepository
 import com.looker.droidify.data.RepoRepository
 import com.looker.droidify.data.model.AppMinimal
-import com.looker.droidify.data.model.excludingHidden
 import com.looker.droidify.datastore.SettingsRepository
 import com.looker.droidify.datastore.get
 import com.looker.droidify.datastore.model.HomeTabsStyle
@@ -56,18 +55,17 @@ class RepoDetailViewModel @Inject constructor(
         .map { repo -> repo?.let { r -> defaultRepoName(r.address)?.let { r.copy(name = it) } ?: r } }
         .asStateFlow(null)
 
-    private val hiddenApps = settingsRepository.get { hiddenApps }
-
-    /** Every app this repository serves, alphabetical — refetched whenever the catalogue changes
-     *  (e.g. a sync just added/updated rows) so the tab stays live without a manual refresh. */
+    /** Every app this repository serves, alphabetical (hidden ones included: opening a repository's
+     *  own app list is an explicit browse, so a hidden app stays reachable here) — refetched whenever
+     *  the catalogue changes (e.g. a sync just added/updated rows) so the tab stays live without a
+     *  manual refresh. */
     val apps: StateFlow<List<AppMinimal>> = repo
         .combine(appRepository.catalogChanges) { repo, _ -> repo }
-        .combine(hiddenApps) { repo, hidden -> repo to hidden }
-        .mapLatest { (repo, hidden) ->
+        .mapLatest { repo ->
             if (repo == null) {
                 emptyList()
             } else {
-                appRepository.apps(sortOrder = SortOrder.NAME, repoId = repo.id).excludingHidden(hidden)
+                appRepository.apps(sortOrder = SortOrder.NAME, repoId = repo.id)
             }
         }
         .flowOn(Dispatchers.Default)
@@ -117,24 +115,31 @@ class RepoDetailViewModel @Inject constructor(
         if (repo.value?.enabled == true && !isRefreshing.value) SyncWorker.syncRepo(context, repoId)
     }
 
-    /** How many of this repo's apps aren't installed yet — what "Install all" would fetch. Drives the
-     *  button's label and whether it's shown at all. */
-    val notInstalledCount: StateFlow<Int> = apps.combine(installedPackages) { apps, installed ->
-        apps.count { it.packageName.name !in installed }
-    }.flowOn(Dispatchers.Default).asStateFlow(0)
+    private val hiddenApps: StateFlow<Set<String>> = settingsRepository.get { hiddenApps }
+        .asStateFlow(emptySet())
+
+    /** How many of this repo's non-hidden apps aren't installed yet — what "Install all" would fetch.
+     *  Drives the button's label and whether it's shown at all. */
+    val notInstalledCount: StateFlow<Int> = apps.combine(hiddenApps) { apps, hidden -> apps to hidden }
+        .combine(installedPackages) { (apps, hidden), installed ->
+            apps.count { it.packageName.name !in installed && it.packageName.name !in hidden }
+        }
+        .flowOn(Dispatchers.Default)
+        .asStateFlow(0)
 
     /** True while a batch "install all" is downloading this repo's apps — locks the button and shows
      *  progress. */
     val isInstallingAll: StateFlow<Boolean> = InstallAllWorker.isInstalling(context, repoId).asStateFlow(false)
 
-    /** Downloads and installs every app of this repo that isn't already installed, one after another.
-     *  No-op when nothing is pending or a batch is already running. */
+    /** Downloads and installs every non-hidden app of this repo that isn't already installed, one after
+     *  another. No-op when nothing is pending or a batch is already running. */
     fun installAll() {
         if (isInstallingAll.value) return
         val installed = installedPackages.value
+        val hidden = hiddenApps.value
         val packages = apps.value
             .map { it.packageName.name }
-            .filter { it !in installed }
+            .filter { it !in installed && it !in hidden }
         InstallAllWorker.installAll(context, repoId, packages)
     }
 

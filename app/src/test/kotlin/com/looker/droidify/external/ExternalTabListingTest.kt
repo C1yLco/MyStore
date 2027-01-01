@@ -17,10 +17,26 @@ class ExternalTabListingTest {
     }
 
     @Test
-    fun `an app the user hid is not listed`() {
+    fun `an app the user hid is not listed while browsing`() {
         val kept = source("kept", enabled = true)
         val hidden = source("hidden", enabled = true)
         assertEquals(listOf(kept), listOf(kept, hidden).shownOnExternalTab(setOf(hidden.key)))
+    }
+
+    @Test
+    fun `an app the user hid is listed when searching`() {
+        val kept = source("kept", enabled = true)
+        val hidden = source("hidden", enabled = true)
+        assertEquals(
+            listOf(kept, hidden),
+            listOf(kept, hidden).shownOnExternalTab(setOf(hidden.key), includeHidden = true),
+        )
+    }
+
+    @Test
+    fun `a disabled source stays unlisted even when searching`() {
+        val off = source("off", enabled = false)
+        assertEquals(emptyList(), listOf(off).shownOnExternalTab(emptySet(), includeHidden = true))
     }
 
     @Test

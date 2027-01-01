@@ -329,16 +329,16 @@ class AppListViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .asHomeState(emptySet())
 
-    private fun queryCatalogue(search: String): Flow<List<AppMinimal>> = combine(
+    private fun queryCatalogue(search: String, keepHidden: Boolean = false): Flow<List<AppMinimal>> = combine(
         selectedCategories, catalogChanges, hiddenApps,
-    ) { categories, _, hidden -> categories to hidden }
-        .mapLatest { (categories, hidden) ->
+    ) { categories, _, hidden -> Triple(categories, hidden, keepHidden) }
+        .mapLatest { (categories, hidden, keep) ->
             appRepository.apps(
                 // The sort picker was removed; the main list always shows the freshest apps first.
                 sortOrder = SortOrder.UPDATED,
                 searchQuery = search,
                 categoriesToInclude = categories.toList(),
-            ).excludingHidden(hidden)
+            ).let { list -> if (keep) list else list.excludingHidden(hidden) }
         }
         // Off the main thread, and skip re-emitting an identical list (the catalogue flow fires
         // repeatedly during a sync) so the grid doesn't needlessly re-diff and re-animate.
@@ -349,7 +349,9 @@ class AppListViewModel @Inject constructor(
     private val unsearchedApps = queryCatalogue("").asHomeState(emptyList())
 
     private fun queriedApps(tab: AppTab) = activeSearch(tab).flatMapLatest { search ->
-        if (search.isEmpty()) unsearchedApps else queryCatalogue(search)
+        // Typing a search is an explicit lookup: a hidden app still comes up, while an empty query
+        // stays an idle browse list that leaves hidden apps out.
+        if (search.isEmpty()) unsearchedApps else queryCatalogue(search, keepHidden = true)
     }
 
     // Applied to the queried list rather than being part of what triggers the query: tvPackageNames

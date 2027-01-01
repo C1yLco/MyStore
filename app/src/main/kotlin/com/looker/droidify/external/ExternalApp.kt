@@ -513,13 +513,16 @@ data class ExternalApp(
     }
 }
 
-/**
- * The sources the External tab lists, on the phone and on the television alike: those switched on,
- * minus the apps the user hid one by one ([hiddenKeys]). A disabled source stays out of the catalogue
- * and the updates exactly like a disabled repository, so it must stay out of this list too.
+/** The sources the External tab lists, on the phone and on the television alike: those switched on,
+ *  minus the apps the user hid one by one ([hiddenKeys]) when [includeHidden] is false (idle browse).
+ *  Search passes [includeHidden] = true so a hidden app can still be found by name. A disabled source
+ *  stays out either way, exactly like a disabled repository.
  */
-fun List<ExternalApp>.shownOnExternalTab(hiddenKeys: Set<String>): List<ExternalApp> =
-    filter { it.enabled && it.key !in hiddenKeys }
+fun List<ExternalApp>.shownOnExternalTab(
+    hiddenKeys: Set<String>,
+    includeHidden: Boolean = false,
+): List<ExternalApp> =
+    filter { it.enabled && (includeHidden || it.key !in hiddenKeys) }
 
 /**
  * [name] as an [ExternalApp.variant]: lower case, every run of anything but letters and digits turned
