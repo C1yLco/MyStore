@@ -947,10 +947,8 @@ fun AppListScreen(
                 if (isTelevision) !catalogReady && tab != AppTab.EXTERNAL else (isSyncing || isSyncScheduled) && pageCatalogEmpty ->
                     RepoFetchingState(modifier = Modifier.padding(pagePadding))
                 else -> {
-            // [overHome]: the flat list the Explore tab shows over its home, rather than the tab's own grid.
-            val tabGrid: @Composable (overHome: Boolean) -> Unit = { overHome ->
-            val gridState = if (tab == AppTab.AVAILABLE && !overHome) exploreGridState else gridStateOf(tab)
-            val inFront = page == pagerState.currentPage && (tab != AppTab.AVAILABLE || overHome == (exploreSearching || sectionView))
+            val gridState = gridStateOf(tab)
+            val inFront = page == pagerState.currentPage
             val buildStage = rememberBuildStage(gridState)
             LazyVerticalGrid(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
