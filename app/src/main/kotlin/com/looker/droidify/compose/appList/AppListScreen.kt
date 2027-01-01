@@ -306,7 +306,7 @@ fun AppListScreen(
     val sectionView = openedSection != null
 
     // Each flat list opens at its top, whatever the last one was scrolled to.
-    val exploreListState = key(openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching }) {
+    val exploreListState = key(openedSection ?: "search-results".takeIf { exploreSearching }) {
         rememberLazyGridState()
     }
     // Collapse the in-header search on system back (folds it back into the magnifier).
