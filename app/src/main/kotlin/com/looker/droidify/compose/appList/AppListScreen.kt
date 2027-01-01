@@ -165,7 +165,6 @@ import com.looker.droidify.compose.components.AccentTabRow
 import com.looker.droidify.compose.components.CatalogOfflineState
 import com.looker.droidify.compose.components.DiagnosticLogDialog
 import com.looker.droidify.compose.components.BuildAllowance
-import com.looker.droidify.compose.components.KeptBuilt
 import com.looker.droidify.compose.components.HeaderBadge
 import com.looker.droidify.compose.components.HeaderTitleOrSync
 import com.looker.droidify.compose.components.NoSourcesState
@@ -1580,14 +1579,8 @@ fun AppListScreen(
                 }
             }
             }
-            }
-            if (tab == AppTab.AVAILABLE) {
-                KeptBuilt(isCovered = { exploreSearching || sectionView }, isOnTop = !(exploreSearching || sectionView)) { tabGrid(false) }
-                if (exploreSearching || sectionView) tabGrid(true)
-            } else {
-                tabGrid(false)
-            }
                 }
+            }
             }
         }
         if (showDownloads) {
@@ -2711,7 +2704,6 @@ private fun BackgroundChecksBanner(onOpenSettings: () -> Unit, onDismiss: () -> 
 
 /** How long the Updates tab's "Update all" button takes to fade out with the last update, or in with the first. */
 internal const val UPDATE_ALL_FADE_MS = 250
-
 
 /** The share of the button's content colour its progress ring's track takes, on the accent. */
 private const val PROGRESS_TRACK_ALPHA = 0.3f

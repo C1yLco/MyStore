@@ -130,7 +130,6 @@ fun TabPager(
 
 @Composable
 private fun TabPages.isBuilt(page: Int, isIdle: () -> Boolean): Boolean {
-    val isCovered = LocalScreenCovered.current
     val currentIsIdle by rememberUpdatedState(isIdle)
     val showing by remember(page) {
         derivedStateOf {
@@ -143,7 +142,7 @@ private fun TabPages.isBuilt(page: Int, isIdle: () -> Boolean): Boolean {
         LaunchedEffect(showing) {
             if (!showing) {
                 delay(BUILD_AHEAD_MS * abs(page - pager.currentPage))
-                snapshotFlow { currentIsIdle() && !isCovered() && !pager.isScrollInProgress }.first { it }
+                snapshotFlow { currentIsIdle() && !pager.isScrollInProgress }.first { it }
             }
             built = true
         }
