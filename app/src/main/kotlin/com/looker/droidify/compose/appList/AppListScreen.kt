@@ -1581,6 +1581,7 @@ fun AppListScreen(
             }
             }
         }
+            }
         if (showDownloads) {
             DownloadedApksDialog(
                 onInstall = viewModel::installDownloadedApk,
