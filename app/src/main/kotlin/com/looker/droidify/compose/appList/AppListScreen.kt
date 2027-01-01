@@ -140,6 +140,8 @@ import com.looker.droidify.compose.components.AccentIconPillTab
 import com.looker.droidify.compose.components.AccentPillTabRow
 import com.looker.droidify.compose.components.TabPager
 import com.looker.droidify.compose.components.rememberBuildStage
+import com.looker.droidify.compose.components.rememberReplacedByRow
+import com.looker.droidify.compose.components.StayAtTop
 import com.looker.droidify.compose.components.FirstSyncProgress
 import com.looker.droidify.compose.components.NoWave
 import com.looker.droidify.compose.components.SpinnerOrDots
@@ -964,6 +966,8 @@ fun AppListScreen(
             val gridState = gridStateOf(tab)
             val inFront = page == pagerState.currentPage
             val buildStage = rememberBuildStage(gridState)
+            val searchResults = rememberReplacedByRow(tabApps, gridState, key = { it.appId })
+            gridState.StayAtTop(tabApps)
             LazyVerticalGrid(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
                 columns = if (listRows) GridCells.Fixed(1) else
@@ -1367,7 +1371,7 @@ fun AppListScreen(
                     // this page can never disagree.
                     val flatList = when {
                         sectionView -> openedSectionApps
-                        exploreSearching -> tabApps
+                        exploreSearching -> searchResults
                         else -> emptyList()
                     }
                     // A "see all" page runs its query after opening, so on a slow device it's briefly empty.
