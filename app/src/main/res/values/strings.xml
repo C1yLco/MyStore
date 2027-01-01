@@ -607,6 +607,7 @@
     <string name="scroll_to_top">回到顶部</string>
     <string name="readme_render_failed">无法显示 README 预览，您仍可以在项目自己的页面上查看</string>
     <string name="author">作者</string>
+    <string name="author_bio">MyStore 维护者，热爱开源。</string>
     <string name="author_repo_subtitle">MyStore 仓库</string>
     <string name="follow_on_github">在 GitHub 上关注</string>
     <string name="force_sync_repositories">强制同步仓库</string>
