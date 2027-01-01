@@ -304,7 +304,7 @@ fun CatalogAppTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isUpdating: Boolean = false,
-    updateFraction: Float? = null,
+    updateFraction: () -> Float? = { null },
     installedSource: InstalledSourceInfo? = null,
     asRow: Boolean = false,
     installedVersion: String? = null,

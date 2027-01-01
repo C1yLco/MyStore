@@ -51,7 +51,7 @@ fun ExternalAppTile(
     // Both passed straight through to [AppTile], which draws the ring: a batch update covers external
     // sources as well as catalogue apps, so their tiles show it the same way.
     isUpdating: Boolean = false,
-    updateFraction: Float? = null,
+    updateFraction: () -> Float? = { null },
     installedSource: InstalledSourceInfo? = null,
     asRow: Boolean = false,
     installedVersion: String? = null,
