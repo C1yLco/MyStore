@@ -47,14 +47,20 @@ class RepoCatalogue @Inject constructor(
         ).first()
     }
 
-    /** Writes [index] as [repoId]'s catalogue, unless the repository has been disabled. True if written. */
-    suspend fun save(repoId: Int, fingerprint: Fingerprint, index: IndexV2): Boolean {
+    /** Writes [index] as [repoId]'s catalogue, unless the repository has been disabled. True if written.
+     *  [onProgress] hears how much of it is, 0f..1f. */
+    suspend fun save(
+        repoId: Int,
+        fingerprint: Fingerprint,
+        index: IndexV2,
+        onProgress: (Float) -> Unit = {},
+    ): Boolean {
         lock.withLock {
             if (!settingsRepository.isRepoEnabled(repoId)) return false
             // A v1 fallback or a concurrent sync may have fetched an older snapshot.
             val current = repoDao.getRepo(repoId)?.timestamp
             check(current == null || index.repo.timestamp >= current) { "Index predates the saved catalogue" }
-            indexDao.insertIndex(fingerprint = fingerprint, index = index, expectedRepoId = repoId)
+            indexDao.insertIndex(fingerprint = fingerprint, index = index, expectedRepoId = repoId, onProgress = onProgress)
             return true
         }
     }

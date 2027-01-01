@@ -285,7 +285,7 @@ class RepoRepository @Inject constructor(
      * failure, so both answer true and the worker doesn't retry a sync nobody wants any more.
      */
     suspend fun sync(repo: Repo, onState: ((SyncState) -> Unit)? = null): Boolean {
-        val counted = syncProgress.expectRepositories(listOf(repo.id))
+        val counted = syncProgress.expectRepositories(listOf(repo).expectedBytes())
         // Held from the start of reading an index to the end of saving it, so that with several
         // repositories syncing at once only one large index is ever in memory (see syncAll).
         var readingIndex = false
@@ -297,14 +297,17 @@ class RepoRepository @Inject constructor(
         }
         try {
             return syncHolding(repo, beforeReading) { state ->
-                if (state is SyncState.IndexDownload.Progress) {
-                    syncProgress.reportRepository(repo.id, DOWNLOAD_SHARE * state.progress / 100f)
+                when (state) {
+                    is SyncState.IndexDownload.Size -> syncProgress.sizeKnown(repo.id, state.bytes, state.indexBytes)
+                    is SyncState.IndexDownload.Progress -> syncProgress.reportDownload(repo.id, state.progress / 100f)
+                    is SyncState.JsonParsing.Progress -> syncProgress.reportRead(repo.id, state.progress / 100f)
+                    else -> Unit
                 }
                 onState?.invoke(state)
             }
         } finally {
             if (readingIndex) catalogueReading.unlock()
-            syncProgress.reportRepository(repo.id, 1f)
+            syncProgress.repositoryDone(repo.id)
             syncProgress.finishRepositories(counted)
         }
     }
@@ -341,7 +344,8 @@ class RepoRepository @Inject constructor(
                     "sync: repo ${repo.id} index declares icon=${index.repo.icon} " +
                         "name=${index.repo.name} address=${index.repo.address}"
                 }
-                if (!repoCatalogue.save(repo.id, fingerprint, index)) {
+                val saved = repoCatalogue.save(repo.id, fingerprint, index) { syncProgress.reportSaved(repo.id, it) }
+                if (!saved) {
                     Log.i(TAG, "${repo.name} (id=${repo.id}) was disabled during its sync; index dropped")
                     return true
                 }
@@ -428,9 +432,8 @@ class RepoRepository @Inject constructor(
     suspend fun syncAll(): Boolean {
         val repos = getEnabledRepos().first()
         Log.i(TAG, "syncAll: ${repos.size} enabled repo(s): ${repos.joinToString { it.name }}")
-        val counted = syncProgress.expectRepositories(repos.map { it.id })
-        // Bound concurrent downloads while letting small repositories finish independently.
-        // Reading and saving the
+        val counted = syncProgress.expectRepositories(repos.expectedBytes())
+        // Bound concurrent downloads while letting small repositories finish independently. Reading and saving the
         // indexes stays one at a time all the same (see sync): decoding a full index allocates many
         // times the file size, and several at once ran out of memory on a fresh full sync.
         return try {
@@ -452,6 +455,19 @@ class RepoRepository @Inject constructor(
         }
     }
 
+    /**
+     * Names the repositories whose own sync comes after the one running (see [SyncProgress.waitFor]), or
+     * none once no more is coming.
+     */
+    suspend fun expectNext(repoIds: Set<Int>) =
+        syncProgress.waitFor(repoIds.mapNotNull { getRepo(it) }.expectedBytes())
+
+    /** What each of these is expected to download, until its server says (see [SyncProgress]). */
+    private fun List<Repo>.expectedBytes(): Map<Int, Long> = associate { repo ->
+        val readBefore = (repo.versionInfo?.timestamp ?: 0L) > 0L
+        repo.id to if (readBefore) SyncProgress.KNOWN_REPOSITORY_BYTES else SyncProgress.NEW_REPOSITORY_BYTES
+    }
+
     private suspend fun getMirrors(repoId: Int): List<String> =
         repoDao.mirrors(repoId).map { it.url }
 
@@ -470,10 +486,6 @@ class RepoRepository @Inject constructor(
 
         /** One index read and saved at a time, across every instance (see sync). */
         private val catalogueReading = Mutex()
-
-        /** The share of a repository's progress its index download stands for, the rest being the
-         *  reading and saving that follow. */
-        private const val DOWNLOAD_SHARE = 0.9f
 
         /** Temporary: the add-a-repository trail's tag, shared with the screen so one Logcat filter
          *  covers the whole path from the form down to the write. Debug builds only, and it goes away
