@@ -93,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -309,6 +310,11 @@ fun AppListScreen(
     // A curated carousel's "see all" opens it as its own page (a flat list of the whole section);
     // null means we're on the Discover home. Categories, by contrast, expand inline in the accordion.
     val sectionView = openedSection != null
+
+    // Each flat list opens at its top, whatever the last one was scrolled to.
+    val exploreListState = key(openedSection ?: "search-results".takeIf { exploreSearching }) {
+        rememberLazyGridState()
+    }
     // Collapse the in-header search on system back (folds it back into the magnifier).
     BackHandler(enabled = searchExpanded) { search.toggle() }
     // System back leaves a carousel "see all" page and returns to the Discover home.
@@ -334,7 +340,7 @@ fun AppListScreen(
     }
     // Switching tab or opening search must reveal the collapsed header again — otherwise a short
     // tab (e.g. a near-empty Installed list) could leave it stuck hidden with no room to scroll up.
-    header.RevealOnChange(selectedTab, searchExpanded)
+    header.RevealOnChange(selectedTab, searchExpanded, openedSection ?: "search-results".takeIf { exploreSearching })
     // An intent asking for a particular tab (the "updates available" notification), read once and
     // cleared. Goes through selectTab exactly as tapping that tab does, so it lands in the same state.
     val requestedTab by PendingAppListTab.pending.collectAsStateWithLifecycle()
@@ -962,7 +968,7 @@ fun AppListScreen(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
                 columns = if (listRows) GridCells.Fixed(1) else
                     GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
-                state = gridState,
+                state = if (tab == AppTab.AVAILABLE && (exploreSearching || sectionView)) exploreListState else gridStateOf(tab),
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 // Focus target for the header's D-pad "down": as a focus group, requesting focus here
@@ -1589,7 +1595,7 @@ fun AppListScreen(
             }
             }
             }
-        }
+            }
         if (showDownloads) {
             DownloadedApksDialog(
                 onInstall = viewModel::installDownloadedApk,
