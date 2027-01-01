@@ -45,7 +45,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -136,6 +135,8 @@ import com.looker.droidify.BuildConfig
 import com.looker.droidify.R
 import com.looker.droidify.compose.components.AccentIconPillTab
 import com.looker.droidify.compose.components.AccentPillTabRow
+import com.looker.droidify.compose.components.TabPager
+import com.looker.droidify.compose.components.rememberBuildStage
 import com.looker.droidify.compose.components.rememberTabPages
 import com.looker.droidify.compose.components.accentFill
 import com.looker.droidify.compose.components.rememberTvTyping
@@ -163,6 +164,7 @@ import com.looker.droidify.data.model.AppMinimal
 import com.looker.droidify.compose.components.AccentTabRow
 import com.looker.droidify.compose.components.CatalogOfflineState
 import com.looker.droidify.compose.components.DiagnosticLogDialog
+import com.looker.droidify.compose.components.BuildAllowance
 import com.looker.droidify.compose.components.HeaderBadge
 import com.looker.droidify.compose.components.HeaderTitleOrSync
 import com.looker.droidify.compose.components.NoSourcesState
@@ -914,31 +916,12 @@ fun AppListScreen(
             // at its end, so the two never fight.
             val canSwipeTabs = homeScreenSwiping && !isTelevision &&
                 !sectionView && !searchExpanded
-            HorizontalPager(
-                state = pagerState,
-                userScrollEnabled = canSwipeTabs,
-                // Every page is kept once built (see below).
-                beyondViewportPageCount = AppTab.entries.size,
+            TabPager(
+                pages = tabPages,
+                swipeable = canSwipeTabs,
                 key = { AppTab.entries[it] },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = tabPages.alpha },
+                isIdle = { !gridStateOf(selectedTab).isScrollInProgress },
             ) { page ->
-            // Built once it comes within a page of the shown one, then kept: building a page again each
-            // time it came back cost a whole tab's work in one frame, the Explore one with all its
-            // carousels above all.
-            val inReach by remember(page, pagerState, lifecycleState) {
-                derivedStateOf {
-                    shouldBuildHomePage(
-                        page, pagerState.currentPage,
-                        resumed = lifecycleState.value == Lifecycle.State.RESUMED,
-                        scrolling = pagerState.isScrollInProgress,
-                    )
-                }
-            }
-            var built by remember(page) { mutableStateOf(false) }
-            LaunchedEffect(inReach) { if (inReach) built = true }
-            if (!inReach && !built) return@HorizontalPager
             val tab = AppTab.entries[page]
             val activeSearch = when (tab) {
                 AppTab.AVAILABLE -> availableSearch
@@ -964,12 +947,16 @@ fun AppListScreen(
                 isOffline && pageCatalogEmpty -> CatalogOfflineState(modifier = Modifier.padding(pagePadding))
                 if (isTelevision) !catalogReady && tab != AppTab.EXTERNAL else (isSyncing || isSyncScheduled) && pageCatalogEmpty ->
                     RepoFetchingState(modifier = Modifier.padding(pagePadding))
-                else ->
+                else -> {
+            // [overHome]: the flat list the Explore tab shows over its home, rather than the tab's own grid.
+            val gridState = gridStateOf(tab)
+            val inFront = page == pagerState.currentPage
+            val buildStage = rememberBuildStage(gridState)
             LazyVerticalGrid(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
                 columns = if (listRows) GridCells.Fixed(1) else
                     GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
-                state = gridStateOf(tab),
+                state = gridState,
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 // Focus target for the header's D-pad "down": as a focus group, requesting focus here
@@ -980,9 +967,10 @@ fun AppListScreen(
                     // tab (e.g. "Updates" with nothing to update) the swipeable area shrank to the little
                     // centred message and the rest of the screen no longer responded to the page swipe.
                     .fillMaxSize()
-                    .then(if (page == pagerState.currentPage) Modifier.focusRequester(contentFocusRequester) else Modifier)
+                    .then(if (inFront) Modifier.focusRequester(contentFocusRequester) else Modifier)
                     .focusGroup(),
             ) {
+                val allowance = BuildAllowance(buildStage)
                 if (tab == AppTab.INSTALLED) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "installed-filters") {
                         InstalledFilters(sources, sourceFilter) { sourceFilter = it }
@@ -1001,7 +989,7 @@ fun AppListScreen(
                         }
                     }
                     // Install happens on the detail screen; the grid mirrors the catalogue tabs exactly.
-                    items(items = searchedExternalApps, key = { it.key }, contentType = { "ext-tile" }) { app ->
+                    items(items = allowance.of(searchedExternalApps), key = { it.key }, contentType = { "ext-tile" }) { app ->
                         ExternalAppTile(
                             asRow = listRows,
                             app = app,
@@ -1410,7 +1398,7 @@ fun AppListScreen(
                     // Unlike every other section, which is catalogue apps then external apps as two
                     // separate groups, because only this one lets the user reorder them at all.
                     if (openedSection == SECTION_FAVOURITES) {
-                        items(items = sortedFavourites, key = { it.key }, contentType = { "fav-tile" }) { item ->
+                        items(items = allowance.of(sortedFavourites), key = { it.key }, contentType = { "fav-tile" }) { item ->
                             when (item) {
                                 is FavouriteApp.Catalogue -> CatalogAppTile(
                                     asRow = listRows,
@@ -1436,7 +1424,7 @@ fun AppListScreen(
                         }
                     } else {
                         items(
-                            items = flatList,
+                            items = allowance.of(flatList),
                             key = { it.appId },
                             contentType = { "app-tile" },
                         ) { app ->
@@ -1456,7 +1444,7 @@ fun AppListScreen(
                     // order every carousel mixing the two uses.
                     if (exploreSearching && !sectionView) {
                         items(
-                            items = exploreExternalApps,
+                            items = allowance.of(exploreExternalApps),
                             key = { "search-ext-${it.key}" },
                             contentType = { "ext-tile" },
                         ) { app ->
@@ -1474,7 +1462,7 @@ fun AppListScreen(
                     }
                 } else {
                     items(
-                        items = if (tab == AppTab.UPDATES) appTiles else installedTiles,
+                        items = allowance.of(if (tab == AppTab.UPDATES) appTiles else installedTiles),
                         key = { it.item.appId },
                         contentType = { "app-tile" },
                     ) { tile ->
@@ -1518,7 +1506,7 @@ fun AppListScreen(
                 // Tracked sources installed on the device, after the catalogue's own on the Installed tab.
                 if (tab == AppTab.INSTALLED) {
                     items(
-                        items = visibleExternal,
+                        items = allowance.of(visibleExternal),
                         key = { "ext-${it.key}" },
                         contentType = { "ext-tile" },
                     ) { app ->
@@ -1544,7 +1532,7 @@ fun AppListScreen(
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
                         )
                     }
-                    items(items = deviceApps, key = { "device-${it.packageName}" }, contentType = { "device-tile" }) { app ->
+                    items(items = allowance.of(deviceApps), key = { "device-${it.packageName}" }, contentType = { "device-tile" }) { app ->
                         DeviceAppTile(
                             asRow = listRows,
                             app = app,
@@ -1562,7 +1550,7 @@ fun AppListScreen(
                 // External-repo updates, shown alongside the F-Droid ones on the Updates tab.
                 if (tab == AppTab.UPDATES) {
                     items(
-                        items = externalUpdateTiles,
+                        items = allowance.of(externalUpdateTiles),
                         key = { "ext-${it.item.key}" },
                         contentType = { "ext-tile" },
                     ) { tile ->
@@ -1592,6 +1580,7 @@ fun AppListScreen(
             }
             }
                 }
+            }
             }
             }
         }
