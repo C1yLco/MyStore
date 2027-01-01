@@ -34,9 +34,6 @@ private const val SweepMillis = 800
 private const val MinSweep = 0.15f
 private const val MaxSweep = 0.65f
 
-private const val FlatEdge = 0.1f
-private const val LIT_ARC = 0.8f
-
 /** Share of the progress at each end over which the wave flattens, so a full ring closes cleanly. */
 private const val FlatEdge = 0.1f
 

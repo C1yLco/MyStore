@@ -70,6 +70,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1968,7 +1969,7 @@ internal fun UpdateAllButton(
             // run; indeterminate otherwise, which is what it always was.
             val trackColor = onAccent.copy(alpha = PROGRESS_TRACK_ALPHA)
             if (progress != null) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = { progress.overallFraction },
                     color = onAccent,
                     trackColor = trackColor,
