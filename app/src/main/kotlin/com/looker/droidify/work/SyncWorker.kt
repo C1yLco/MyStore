@@ -35,10 +35,13 @@ import com.looker.droidify.utility.diagnostics.StorageReport
 import com.looker.droidify.utility.notifications.showUpdatesAvailableNotification
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -142,10 +145,30 @@ class SyncWorker @AssistedInject constructor(
     private suspend fun syncCatalogue(repoId: Int): Boolean {
         val repo = repoRepository.getRepo(repoId)
         return if (repo != null) {
-            foregroundSync("正在同步仓库：${repo.name}") { repoRepository.sync(repo) }
+            foregroundSync("正在同步仓库：${repo.name}") { countingWhatFollows(repoId) { repoRepository.sync(repo) } }
         } else {
             Log.w(TAG, "Repo not found for id=$repoId; falling back to syncAll")
             foregroundSync("正在同步仓库") { repoRepository.syncAll() }
+        }
+    }
+
+    /**
+     * Runs [repoId]'s [sync] with the repositories queued behind it counted in its progress: switched on
+     * together, as on a first launch, they are one wait to the user. They stop counting unless the sync
+     * succeeds, as the next one then has to wait for a retry, or was cancelled along with this one.
+     */
+    private suspend fun countingWhatFollows(repoId: Int, sync: suspend () -> Boolean): Boolean = coroutineScope {
+        val queue = launch {
+            queuedRepositories(applicationContext).collect { repoRepository.expectNext(it - repoId) }
+        }
+        var success = false
+        try {
+            sync().also { success = it }
+        } finally {
+            withContext(NonCancellable) {
+                queue.cancelAndJoin()
+                if (!success) repoRepository.expectNext(emptySet())
+            }
         }
     }
 
@@ -242,6 +265,7 @@ class SyncWorker @AssistedInject constructor(
         private val fullScan = FullScan()
         private const val TRIGGER_LAUNCH = "launch"
         private const val TAG = "SyncWorker"
+        private const val REPO_TAG_PREFIX = "$TAG.repo."
         private const val SYNC_CHANNEL_ID = "sync_channel"
         // Total tries (initial + retries) before a failing sync gives up so it can't block the ones
         // chained behind it.
@@ -463,7 +487,18 @@ class SyncWorker @AssistedInject constructor(
                 .getWorkInfosByTagFlow(USER_WORK_NAME)
                 .map { infos -> infos.any { !it.state.isFinished } }
 
-        private fun repoSyncTag(repoId: Int): String = "$TAG.repo.$repoId"
+        /** The repositories whose own sync, asked for by the user, has yet to end. */
+        private fun queuedRepositories(context: Context): Flow<Set<Int>> =
+            WorkManager.getInstance(context)
+                .getWorkInfosForUniqueWorkFlow(USER_WORK_NAME)
+                .map { infos ->
+                    infos.filter { !it.state.isFinished }
+                        .flatMap { it.tags }
+                        .mapNotNullTo(HashSet()) { it.substringAfter(REPO_TAG_PREFIX, "").toIntOrNull() }
+                }
+                .distinctUntilChanged()
+
+        private fun repoSyncTag(repoId: Int): String = "$REPO_TAG_PREFIX$repoId"
 
         /**
          * Emits `true` while [repoId]'s own sync is enqueued or running — distinct from [isSyncing],
