@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
@@ -78,7 +77,6 @@ fun OutlineProgressIndicator(
         label = "sweep",
     )
     val animated = animationsEnabled()
-    val motion = if (animated) rememberRingMotion() else null
     val lit = if (animated) null else rememberLitStep()
     // Everything but the animated values is worked out once per size, not on every frame.
     Spacer(

@@ -277,7 +277,6 @@ fun AppListScreen(
     val installedSearch by viewModel.activeSearch(AppTab.INSTALLED).collectAsStateWithLifecycle()
     val updatesSearch by viewModel.activeSearch(AppTab.UPDATES).collectAsStateWithLifecycle()
     val externalSearch by viewModel.activeSearch(AppTab.EXTERNAL).collectAsStateWithLifecycle()
-    val exploreListShown = exploreSearching || sectionView
     // One grid per tab, each keeping its own scroll position across swipes.
     val exploreGridState = rememberLazyGridState()
     val exploreListState = rememberLazyGridState()
@@ -286,7 +285,7 @@ fun AppListScreen(
     val externalGridState = rememberLazyGridState()
     val gridStateOf: (AppTab) -> LazyGridState = { tab ->
         when (tab) {
-            AppTab.AVAILABLE -> if (exploreListShown) exploreListState else exploreGridState
+            AppTab.AVAILABLE -> exploreGridState
             AppTab.INSTALLED -> installedGridState
             AppTab.UPDATES -> updatesGridState
             AppTab.EXTERNAL -> externalGridState
@@ -316,9 +315,7 @@ fun AppListScreen(
     val sectionView = openedSection != null
 
     // Each flat list opens at its top, whatever the last one was scrolled to.
-    val exploreListState = key(openedSection ?: "search-results".takeIf { exploreSearching }) {
-        rememberLazyGridState()
-    }
+    val exploreListShown = exploreSearching || sectionView
     // Collapse the in-header search on system back (folds it back into the magnifier).
     BackHandler(enabled = searchExpanded) { search.toggle() }
     // System back leaves a carousel "see all" page and returns to the Discover home.
@@ -333,7 +330,7 @@ fun AppListScreen(
     // The flat list opens at its top, whatever it showed before. Compare against the last one we handled
     // (saveable) rather than firing on every composition: a recreated activity comes back with the same one,
     // and must not snap the restored scroll position back to the top then.
-    val exploreList = openedSection ?: SEARCH_RESULTS.takeIf { isSearching }
+    val exploreList = openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching }
     var lastHandledList by rememberSaveable { mutableStateOf(exploreList) }
     LaunchedEffect(exploreList) {
         if (exploreList != lastHandledList) {
@@ -969,14 +966,14 @@ fun AppListScreen(
                 else -> {
             // [overHome]: the flat list the Explore tab shows over its home, rather than the tab's own grid.
             val tabGrid: @Composable (overHome: Boolean) -> Unit = { overHome ->
-            val gridState = gridStateOf(tab)
+            val gridState = if (tab == AppTab.AVAILABLE && exploreListShown) exploreListState else gridStateOf(tab)
             val inFront = page == pagerState.currentPage && (tab != AppTab.AVAILABLE || overHome == exploreListShown)
             val buildStage = rememberBuildStage(gridState)
             LazyVerticalGrid(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
                 columns = if (listRows) GridCells.Fixed(1) else
                     GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
-                state = if (tab == AppTab.AVAILABLE && (exploreSearching || sectionView)) exploreListState else gridStateOf(tab),
+                state = gridState,
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 // Focus target for the header's D-pad "down": as a focus group, requesting focus here
