@@ -91,6 +91,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -270,6 +271,10 @@ fun AppListScreen(
     val externalSearch by viewModel.activeSearch(AppTab.EXTERNAL).collectAsStateWithLifecycle()
     // One grid per tab, each keeping its own scroll position across swipes.
     val exploreGridState = rememberLazyGridState()
+    // Each flat list opens at its top, whatever the last one was scrolled to.
+    val exploreListState = key(openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching }) {
+        rememberLazyGridState()
+    }
     val installedGridState = rememberLazyGridState()
     val updatesGridState = rememberLazyGridState()
     val externalGridState = rememberLazyGridState()
@@ -328,7 +333,7 @@ fun AppListScreen(
     }
     // Switching tab or opening search must reveal the collapsed header again — otherwise a short
     // tab (e.g. a near-empty Installed list) could leave it stuck hidden with no room to scroll up.
-    header.RevealOnChange(selectedTab, searchExpanded)
+    header.RevealOnChange(selectedTab, searchExpanded, openedSection ?: SEARCH_RESULTS.takeIf { exploreSearching })
     // An intent asking for a particular tab (the "updates available" notification), read once and
     // cleared. Goes through selectTab exactly as tapping that tab does, so it lands in the same state.
     val requestedTab by PendingAppListTab.pending.collectAsStateWithLifecycle()
@@ -956,7 +961,7 @@ fun AppListScreen(
                 // Phones use full-width rows outside carousels. TV and tablets retain adaptive grids.
                 columns = if (listRows) GridCells.Fixed(1) else
                     GridCells.Adaptive(minSize = if (isTelevision) 150.dp else 100.dp),
-                state = gridState,
+                state = if (tab == AppTab.AVAILABLE && (exploreSearching || sectionView)) exploreListState else gridStateOf(tab),
                 contentPadding = gridContentPadding,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 // Focus target for the header's D-pad "down": as a focus group, requesting focus here
