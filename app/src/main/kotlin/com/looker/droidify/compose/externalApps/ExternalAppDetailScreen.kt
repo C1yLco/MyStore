@@ -43,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.looker.droidify.compose.repoList.EditExternalSourceDialog
 import com.looker.droidify.compose.repoList.SourceAddDialog
 import com.looker.droidify.external.SourceDraft
 import com.looker.droidify.external.apkChannel
@@ -275,6 +276,30 @@ private fun ExternalAppDetailContent(
             editingAddress = false
             onMoved(it)
         }
+    }
+    var editingSource by remember(appKey) { mutableStateOf(false) }
+    if (editingSource && app != null) {
+        val iconCandidates by produceState<List<String>?>(initialValue = null, app.key) {
+            value = viewModel.loadIconCandidates(app)
+        }
+        EditExternalSourceDialog(
+            app = app,
+            iconCandidates = iconCandidates,
+            onDismiss = { editingSource = false },
+            onSave = { customName, muteUpdates, apkFilter, versionIncludeFilter, versionExcludeFilter,
+                iconUrl ->
+                viewModel.updateSource(
+                    app = app,
+                    customName = customName,
+                    muteUpdates = muteUpdates,
+                    apkFilter = apkFilter,
+                    versionIncludeFilter = versionIncludeFilter,
+                    versionExcludeFilter = versionExcludeFilter,
+                    iconUrl = iconUrl,
+                )
+                editingSource = false
+            },
+        )
     }
     // The repositories offering the same app too.
     val catalogueRepoNames by remember(app?.packageName) { viewModel.catalogueRepoNames(app?.packageName) }
@@ -733,13 +758,11 @@ private fun ExternalAppDetailContent(
                 subtitle = stringResource(R.string.by_author_FORMAT, app.owner),
                 isFavorite = app.key in favourites,
                 onToggleFavorite = { viewModel.toggleFavourite(app) },
-                // "App info" as a gear on the hero card itself, same as the F-Droid catalogue detail
-                // screen — frees the action row below for the primary/uninstall buttons alone.
-                onManageClick = if (isInstalled) {
-                    app.packageName?.let { packageName -> { context.openAppInfo(packageName) } }
-                } else {
-                    null
-                },
+                // Source settings as a gear on the hero card itself: pins the tracked APK / version
+                // filters, name and icon without going to the repo list. Always shown — an uninstalled
+                // source is exactly where filters and naming matter.
+                onManageClick = { editingSource = true },
+                manageContentDescription = stringResource(R.string.external_edit_source),
                 // Needs the package id: the install source is set per package, and it can still be unknown
                 // for a source that was never installed (see ensurePackageId above).
                 playStoreSource = app.packageName?.let { packageName ->
