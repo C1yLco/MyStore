@@ -87,7 +87,6 @@ import com.looker.droidify.compose.components.HeroCard
 import com.looker.droidify.compose.components.HeroLabelledStatsRow
 import com.looker.droidify.compose.components.LinkRow
 import com.looker.droidify.compose.components.SectionHeading
-import com.looker.droidify.compose.components.forFloatingBackground
 import com.looker.droidify.compose.components.rememberCollapsibleHeader
 import com.looker.droidify.compose.components.tvDpadDownTo
 import com.looker.droidify.compose.components.TvOverscan
@@ -251,9 +250,7 @@ fun RepoDetailScreen(
             }
         },
     ) { paddingValues ->
-        if (!isTelevision) FloatingAppCardsBackground(
-            Modifier.padding(paddingValues.forFloatingBackground()),
-        )
+        if (!isTelevision) FloatingAppCardsBackground(paddingValues)
         val currentRepo = repo
         when {
             currentRepo == null -> {

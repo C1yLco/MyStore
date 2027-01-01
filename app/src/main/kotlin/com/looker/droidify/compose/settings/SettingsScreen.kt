@@ -93,7 +93,6 @@ import com.looker.droidify.compose.components.FloatingAppCardsBackground
 import com.looker.droidify.compose.components.TvInitialFocus
 import com.looker.droidify.compose.components.TvOverscan
 import com.looker.droidify.compose.components.aroundScroll
-import com.looker.droidify.compose.components.forFloatingBackground
 import com.looker.droidify.compose.components.rememberCollapsibleHeader
 import com.looker.droidify.compose.components.rememberTvEnterContent
 import com.looker.droidify.compose.components.tvBringIntoViewOnFocus
@@ -1121,7 +1120,7 @@ fun SettingsScreen(
                     }
                 },
             ) { contentPadding ->
-                FloatingAppCardsBackground(Modifier.padding(contentPadding.forFloatingBackground()))
+                FloatingAppCardsBackground(contentPadding)
                 val list: @Composable () -> Unit = {
                     CompositionLocalProvider(LocalSettingsTarget provides settingsTarget) {
                         LazyColumn(
