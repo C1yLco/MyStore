@@ -224,12 +224,12 @@ internal val SettingsSection.tint: Color get() = when (this) {
     else -> Color(0xFF697482)
 }
 
-fun LazyListScope.settingsIndex(
+fun SettingsListScope.settingsIndex(
     value: @Composable (SettingsSection) -> String?,
     onOpen: (SettingsSection) -> Unit,
 ) {
     SettingsIndexGroups.forEachIndexed { index, (heading, group) ->
-        item(key = "index-$index") {
+        item(key = "index-$index", isLast = false) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(heading), Modifier.padding(start = 14.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
