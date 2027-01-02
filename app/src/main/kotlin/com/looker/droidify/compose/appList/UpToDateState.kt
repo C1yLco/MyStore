@@ -489,25 +489,27 @@ private fun RecentUpdateRow(update: RecentUpdate, now: Long, onClick: () -> Unit
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        when (val app = update.app) {
-            is FollowedApp.Catalogue -> AppMinimalIcon(
-                app = app.app,
-                isInstalled = true,
-                modifier = Modifier.size(36.dp),
-            )
-            is FollowedApp.External -> if (update.installedLabel != null) {
-                // What is installed is this package's own app: its launcher icon, whatever build the
-                // source record happens to describe.
-                InstalledAppIcon(packageName = app.packageName, size = 36.dp)
-            } else {
-                ExternalAppIcon(app = app.app, isInstalled = true, size = 36.dp)
+        if (update.installedLabel != null) {
+            // What is installed is this package's own app: its launcher icon and label, whatever
+            // name a catalogue entry or another source sharing the package id happens to carry
+            // (e.g. AnhePlayer under OuterTune's id, or Shizuku-Next under Shizuku's id). Catalogue
+            // entries win followedApps' dedup, so this must apply to both branches.
+            InstalledAppIcon(packageName = update.app.packageName, size = 36.dp)
+        } else {
+            when (val app = update.app) {
+                is FollowedApp.Catalogue -> AppMinimalIcon(
+                    app = app.app,
+                    isInstalled = true,
+                    modifier = Modifier.size(36.dp),
+                )
+                is FollowedApp.External -> ExternalAppIcon(app = app.app, isInstalled = true, size = 36.dp)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = when (val app = update.app) {
+                text = update.installedLabel ?: when (val app = update.app) {
                     is FollowedApp.Catalogue -> app.app.name
-                    is FollowedApp.External -> update.installedLabel ?: app.app.label
+                    is FollowedApp.External -> app.app.label
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
